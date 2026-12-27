@@ -202,7 +202,11 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         if(!empty_payload(header,request_size))break;
         result=service_->file_drag_status(session_,object);break;
     case message_type::file_drop_poll: {
-        if(!empty_payload(header,request_size))break;
+        if (!empty_payload(header, request_size)) break;
+        // Taking the drop consumes its one delivery. Confirm that the
+        // transport can carry a successful reply before changing that state.
+        if (response_capacity < sizeof(wire_header) + sizeof(file_drop_payload))
+            return static_cast<i32>(dispatch_result::resources);
         file_drop_payload drop{};
         if(service_->take_file_drop(session_,object,drop)) {
             last_sequence_=header.sequence;

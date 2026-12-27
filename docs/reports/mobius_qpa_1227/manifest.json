@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "files": {
+    "applications.png": "a2bb8a5604e049db94304af6c9b676fff2fb6571abac8c96ce2f06932980c4a6",
+    "checks.json": "ab4d52970a2c7bee94c731605ce0d59e4716aae8a6870f8ecc39c4584c8f6e26",
+    "drop_into_notes.png": "51bdd1fd8558ad2ab2deab1e41db3e624ab4f533fe3eb442772cc1b0e75f9df8",
+    "graphics.json": "0cc67aac3c5f8adf8ea34df3a38970808082abbf582e0d599738ac222e876c6d",
+    "reboot.png": "6c6d80d9bbaefb9bddaead680af72df10b4da93d1210d619c04656edf1f221c5",
+    "search.png": "b7beb9b0260e259a609daf9d55130f6d8c81ff59ebb36c40b5a1cdaf3f7681c6",
+    "settings.png": "7fe484b85acacb606259c9324cae3db2af60d66c118c1471e79a2d0bc3d067fa"
+  }
+}

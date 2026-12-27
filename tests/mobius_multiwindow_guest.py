@@ -174,6 +174,12 @@ def main():
                              b'kind=exited code=0', timeout=30)
             assert b'MOBIUS_RESOURCE_DENIED role=resource-launcher' in denied
 
+            lifecycle = command(guest, f'interactium-run /bin/mobwin.elf shared-lifecycle {service}',
+                                b'kind=exited code=0', timeout=60)
+            assert b'MOBIUS_SHARED_LIFECYCLE_PASS role=shared-lifecycle cycles=24 retained_revoke=1' in lifecycle
+            reclaim(baseline)
+            mark('named_peer_and_shared_upload_lifecycle', cycles=24, revoked=1)
+
             occupied = command(guest, f'interactium-run --background /bin/mobwin.elf saturate {service}',
                                b'MOBIUS_SATURATED role=saturate', timeout=30)
             worker = int(re.search(rb'\[loader\] started pid=(\d+)', occupied)[1])

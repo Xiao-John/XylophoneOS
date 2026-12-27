@@ -96,14 +96,19 @@ public:
         return 0;
     }
 
-    i64 open(u64 expected_service_pid, u64 deadline, u32 capabilities = 0) {
-        if (channel_.send != 0 || expected_service_pid == 0) return process_error_invalid;
+private:
+    i64 connect(u64 expected_service_pid, u64 deadline, u32 capabilities) {
+        if (channel_.send != 0) return process_error_invalid;
         if (capabilities & ~capability_shared_tiles) return process_error_invalid;
         const i64 cleanup = recover_shared_buffer();
         if (cleanup) return cleanup;
         i64 result = sdk::ipc_name_connect("interactium", channel_);
         if (result != 0) return result;
         service_pid_ = expected_service_pid;
+        if (!service_pid_ && (sdk::ipc_endpoint_peer(channel_.send, service_pid_) || !service_pid_))
+            return fail(process_error_denied);
+        // exchange checks both endpoints against this PID before and after
+        // every request, including hello. No message supplies the peer PID.
         const hello_payload hello{protocol_version, capabilities, 800, 600};
         hello_reply_payload body{}; wire_header reply{}; u32 bytes = 0;
         result = exchange(message_type::hello, 0, &hello, sizeof(hello), nullptr, 0,
@@ -116,6 +121,18 @@ public:
         session_ = reply.session;
         capabilities_ = body.capabilities;
         return 0;
+    }
+
+public:
+    i64 open(u64 expected_service_pid, u64 deadline, u32 capabilities = 0) {
+        if (!expected_service_pid) return process_error_invalid;
+        return connect(expected_service_pid, deadline, capabilities);
+    }
+
+    // Ordinary window clients that receive no controller channel can bind to
+    // the named channel's kernel-reported peer. This grants no management role.
+    i64 open_named(u64 deadline, u32 capabilities = 0) {
+        return connect(0, deadline, capabilities);
     }
 
     i64 acquire_shared_buffer(u64 address, u64 deadline) {

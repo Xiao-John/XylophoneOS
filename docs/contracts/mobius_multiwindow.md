@@ -42,8 +42,14 @@ no shared mapping. The optional F29 upload mapping is connection-scoped and
 never the accepted front buffer. No GPU queue, screen capture, clipboard or
 cross-application readback is provided.
 
-Existing Qt QPA clients use zero flags/reserved fields, copied tiles and the same
-operations, after explicit launcher admission. Legacy `display_client` and
+The Qt Widgets QPA uses zero flags and reserved fields. It requests shared
+uploads at hello and retains copied tiles when the service advertises no
+shared support. Its ordinary named connection binds to the kernel-reported
+peer on both endpoints before hello. The client rechecks that peer around
+each exchange. Launcher admission remains mandatory. Each call has one
+absolute five-second deadline, shared by send and receive. A lost connection
+is closed without retry. See the [Qt guest results](../work_log/06b4381e_qt_shared_interactium.md).
+Legacy `display_client` and
 `gfxdemo` keep their exclusive v1 path: a direct second display client remains
 busy while the compositor owns scanout. This profile does not change legacy
 display-v1 ABI or relabel its old single-surface evidence as multiwindow evidence.
@@ -258,3 +264,17 @@ The SDK retains an unfinished consent ID or holder when local cleanup fails;
 `recover_shared_buffer()` can retry before reopening. Destruction attempts
 cleanup once, with process exit as the final kernel fallback. No cleanup path
 queries or cancels another thread's process-wide consent.
+
+
+## File offers and cursor messages
+
+Wire v1 operation 18 starts a bounded file-reference drag from the
+press-owning surface. Operations 19 and 21 cancel or inspect it. A release
+selects the destination by hit test. Operation 20 takes its one pending
+drop and returns the 3096-byte payload (up to 3072 bytes of references).
+An undersized reply buffer leaves the drop pending. Operation 22 carries
+the serial and signed completion result. Only the matching live target may
+acknowledge it once. A reference conveys no file authority. The receiving
+application resolves and validates it in its own Files session. Operation
+24 selects a cursor using an eight-byte shape and reserved-zero payload.
+These messages use the existing 48-byte header and endpoint identity.

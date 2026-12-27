@@ -12,12 +12,13 @@ import subprocess
 import sys
 import threading
 import time
-from PIL import Image, ImageChops
+from PIL import ImageChops
 
 GUEST_HOME = PurePosixPath("/Users") / "Developer"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from run_qemu import qemu_command
+from mobius_guest_frames import add_load_timeout, capture, desktop_ready
 
 
 def main():
@@ -30,7 +31,10 @@ def main():
                         help='Check the first desktop icon on a newly seeded work disk')
     parser.add_argument('--setting-launch-only', action='store_true',
                         help='Verify the migrated Setting window from its Dock entry')
+    add_load_timeout(parser)
     args = parser.parse_args()
+    if args.load_timeout <= 0:
+        parser.error('--load-timeout must be positive')
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     with socket.socket() as reservation:
@@ -76,7 +80,7 @@ def main():
         serial('interactium-start')
         expect('[interactium-service] ready')
         serial(('interactium-run --background' if args.desktop_caption_only else 'interactium-run') + ' /MOBIUS_DESKTOP.ELF')
-        expect('[mobius] ready', timeout=120)
+        expect('[mobius] ready', timeout=args.load_timeout)
         sock = socket.create_connection(('127.0.0.1', port), timeout=15)
         stream = sock.makefile('rwb', buffering=0)
         json.loads(stream.readline())
@@ -92,12 +96,10 @@ def main():
                 if 'return' in response:
                     return response['return']
         qmp('qmp_capabilities')
-        def snapshot(name):
-            time.sleep(1)
-            qmp('screendump', {'filename': str(out / (name + '.ppm'))})
-            image = Image.open(out / (name + '.ppm')).convert('RGB')
-            image.save(out / (name + '.png'))
-            return image
+        def snapshot(name, condition=None):
+            if condition is None:
+                time.sleep(1)
+            return capture(qmp, out, name, condition)
         def event(kind, data):
             qmp('input-send-event', {'events': [{'type': kind, 'data': data}]})
         def move(x, y):
@@ -146,8 +148,7 @@ def main():
                 if light_pixels(image, (110, 120, 690, 480)) > 90000:
                     return image
             raise AssertionError('Setting content did not appear')
-        time.sleep(2)
-        baseline=snapshot('01-desktop')
+        baseline = snapshot('01-desktop', desktop_ready)
         assert baseline.size==(800,600)
         if args.setting_launch_only:
             click(358,570)
@@ -218,12 +219,15 @@ def main():
             return
         click(316,570)
         expect(f'[mobius-file] directory={GUEST_HOME}')
-        snapshot('02-file-home')
+        snapshot('02-file-home', lambda frame: min(frame.getpixel((250, 170))) > 180)
         click(105,213)
         expect(f'[mobius-file] directory={GUEST_HOME}/Documents')
-        snapshot('03-documents')
+        snapshot('03-documents', lambda frame: min(frame.getpixel((445, 165))) > 235 and min(frame.getpixel((575, 165))) > 235)
         right_click(445,165)
-        snapshot('04-file-context')
+        # The File canvas is itself light gray. Wait for the brighter menu
+        # surface before sending the first hover to its separate QPA window.
+        snapshot('04-file-context', lambda frame: sum(min(pixel) > 235 for pixel in
+                 frame.crop((452, 246, 606, 430)).get_flattened_data()) > 20000)
         scale=600/768
         menu_x,menu_y=445,165
         menu_width=round(220*scale);margin=round(8*scale)
@@ -231,15 +235,16 @@ def main():
         cell=(menu_width-2*margin)//3
         quick_point=(menu_x+margin+cell//2,menu_y+margin+header//2)
         move_by(quick_point[0]-445,quick_point[1]-165)
-        quick_hover=snapshot('05-quick-hover')
         quick_rect=(menu_x+margin,menu_y+margin,menu_x+margin+cell,menu_y+margin+header)
+        quick_hover = snapshot('05-quick-hover', lambda frame: blue_pixels(frame, quick_rect) > 100)
         assert blue_pixels(quick_hover,quick_rect)>100,'top action hover highlight'
         list_top=margin+header+8
         open_point=(menu_x+margin+menu_width//2,menu_y+list_top+row//2)
         move_by(open_point[0]-quick_point[0],open_point[1]-quick_point[1])
-        list_hover=snapshot('06-list-hover')
-        assert blue_pixels(list_hover,quick_rect)==0,'list hover clears top action highlight'
         open_rect=(menu_x+margin,menu_y+list_top,menu_x+menu_width-margin,menu_y+list_top+row)
+        list_hover = snapshot('06-list-hover', lambda frame: blue_pixels(frame, quick_rect) == 0 and
+                              blue_pixels(frame, open_rect) > 100)
+        assert blue_pixels(list_hover,quick_rect)==0,'list hover clears top action highlight'
         assert blue_pixels(list_hover,open_rect)>100,'list row receives hover highlight'
         # Open As opens the application chooser; Compress owns the submenu.
         trigger_top=list_top+5*row
@@ -248,13 +253,14 @@ def main():
         submenu_point=(menu_x+menu_width+margin+menu_width//2,
                        menu_y+trigger_top+margin+row//2)
         move_by(submenu_point[0]-trigger_point[0],submenu_point[1]-trigger_point[1])
-        submenu_hover=snapshot('07-submenu-hover')
         submenu_row=(menu_x+menu_width+margin+2,menu_y+trigger_top+2,
                      menu_x+2*menu_width-margin-2,menu_y+trigger_top+row-2)
+        submenu_hover = snapshot('07-submenu-hover', lambda frame: light_pixels(frame, submenu_row) > 100)
         assert light_pixels(submenu_hover,submenu_row)>100,'disabled submenu option aligns with Compress row'
         if not args.context_menu_only:
             qmp('human-monitor-command',{'command-line':'sendkey esc'})
-            time.sleep(.4)
+            snapshot('07b-menu-dismissed', lambda frame: sum(min(pixel) > 235 for pixel in
+                     frame.crop((452, 246, 606, 430)).get_flattened_data()) < 1000)
         if args.context_menu_only:
             # Rounded popup corners must show the underlying File surface.
             assert min(list_hover.getpixel((menu_x,menu_y)))>30, 'transparent corner must not be opaque black'
@@ -281,42 +287,48 @@ def main():
             (out/'result.json').write_text(json.dumps({'result':'PASS','checks':checks},indent=2))
             print('PASS: Mobius context menu real QEMU',flush=True)
             return
-        # Drag the third sorted document to exposed Desktop space.
-        move(575,165)
-        event('btn',{'button':'left','down':True})
-        time.sleep(.15)
-        event('rel',{'axis':'x','value':-80})
-        time.sleep(.1)
-        for _ in range(6):
-            event('rel',{'axis':'x','value':-80});time.sleep(.08)
-        event('rel',{'axis':'x','value':5})
-        event('rel',{'axis':'y','value':80})
-        event('rel',{'axis':'y','value':55})
+        # Keep the press live until the compositor has admitted the drag.
+        # The first motion starts a file lookup; releasing before that
+        # request arrives would end pointer capture on a slow guest.
+        marker = len(output)
+        move(575, 165)
+        event('btn', {'button': 'left', 'down': True})
+        time.sleep(.25)
+        move_by(-55, 0)
+        expect('[mobius-files] drag-ipc begin=0', marker, timeout=30)
+        move_by(-500, 135)
         time.sleep(.4)
-        event('btn',{'button':'left','down':False})
-        expect(f'[mobius-files] move items=1 destination={GUEST_HOME}/Desktop')
+        event('btn', {'button': 'left', 'down': False})
+        expect(f'[mobius-files] move items=1 destination={GUEST_HOME}/Desktop', marker)
         snapshot('04-document-to-desktop')
-        # Double-click another text document to open Notes through association.
-        click(445,165)
-        event('btn',{'button':'left','down':True})
-        event('btn',{'button':'left','down':False})
-        time.sleep(.10)
-        event('btn',{'button':'left','down':True})
-        event('btn',{'button':'left','down':False})
-        expect(f'[mobius-files] open path={GUEST_HOME}/Documents/archive.notes.txt')
-        time.sleep(2)
-        snapshot('05-open-notes')
-        # Hide both apps, then inspect the desktop and its configurable menu.
-        click(483,570)
-        click(316,570)
-        snapshot('06-desktop-files')
-        move(400,250)
-        event('btn',{'button':'right','down':True})
-        event('btn',{'button':'right','down':False})
-        time.sleep(1)
-        expect('[mobius-files] menu=desktop')
-        menu=snapshot('07-desktop-menu')
-        assert menu.crop((400,250,650,360)).tobytes()!=baseline.crop((400,250,650,360)).tobytes()
+        # Exercise a single double click, with distinct PS/2 button packets.
+        move(445, 165)
+        marker = len(output)
+        for _ in range(2):
+            event('btn', {'button': 'left', 'down': True})
+            time.sleep(.06)
+            event('btn', {'button': 'left', 'down': False})
+            time.sleep(.08)
+        expect(f'[mobius-files] open path={GUEST_HOME}/Documents/archive.notes.txt', marker)
+        # The file-open marker precedes Notes creation and animation. Wait
+        # for the black Notes client and its separate white edit surfaces.
+        snapshot('05-open-notes', lambda frame: frame.getpixel((315, 350)) == (0, 0, 0) and
+                 min(frame.getpixel((550, 357))) > 235 and min(frame.getpixel((550, 454))) > 235)
+        click(483, 570)
+        snapshot('05b-notes-hidden', lambda frame: min(frame.getpixel((315, 350))) > 180 and
+                 min(frame.getpixel((250, 170))) > 180 and max(frame.getpixel((550, 454))) < 235)
+        click(316, 570)
+        desktop = snapshot('06-desktop-files', lambda frame: all(
+            frame.getpixel(point) == baseline.getpixel(point) for point in
+            ((250, 170), (550, 454), (85, 145), (700, 425))))
+        # The moved file and Welcome.txt now occupy two separate cells.
+        assert min(desktop.getpixel((50, 55))) > 230 and min(desktop.getpixel((150, 55))) > 230
+        right_click(400, 250)
+        # The current ContextMenu draws its own panel. The older popup's
+        # console message cannot confirm that any of these pixels appeared.
+        menu_box = (410, 260, 560, 375)
+        menu = snapshot('07-desktop-menu', lambda frame: light_pixels(frame, menu_box) > 12000)
+        assert menu.crop(menu_box).tobytes() != baseline.crop(menu_box).tobytes()
         (out/'result.json').write_text(json.dumps({'result':'PASS','checks':[
             'XOS Mobius desktop','File Dock launch','Documents navigation',
             'PS/2 file drag to Desktop','double-click text association to Notes',

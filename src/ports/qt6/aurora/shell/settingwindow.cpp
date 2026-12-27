@@ -634,7 +634,11 @@ void SettingWindow::showPage()
             note("XOS build and Mobius version information is unavailable.");
         }
         auto *status=label(m_status.value(id).isEmpty()?part.detail:m_status.value(id),14);
-        status->setObjectName("Status_"+id); status->setVisible(!status->text().isEmpty()); box->addWidget(status);
+        // A parentless label shown here becomes a real top-level window and
+        // takes the activation intended for the shell. Parent it first.
+        status->setObjectName("Status_"+id);
+        box->addWidget(status);
+        status->setVisible(!status->text().isEmpty());
         requests.append(id);
     }
     stack->addStretch(); m_scroll->setWidget(body); body->setAutoFillBackground(false);

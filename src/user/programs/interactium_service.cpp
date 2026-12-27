@@ -37,7 +37,7 @@ void draw_arc(u32* pixels, u32 width, u32 height, i32 cx, i32 cy, i32 radius, i3
         for(i32 dy=-1;dy<=1;++dy)for(i32 dx=-1;dx<=1;++dx) {
             const i32 px=x+dx,py=y+dy;if(px<0||py<0||px>=static_cast<i32>(width)||py>=static_cast<i32>(height))continue;
             const u32 old=pixels[static_cast<u32>(py)*width+static_cast<u32>(px)];
-            const u32 a=(alpha*(12-step))/12;
+            const u32 a=(alpha*static_cast<u32>(12-step))/12;
             pixels[static_cast<u32>(py)*width+static_cast<u32>(px)]=0xff000000u|
                 (blend_channel((old>>16)&255,(color>>16)&255,a)<<16)|
                 (blend_channel((old>>8)&255,(color>>8)&255,a)<<8)|blend_channel(old&255,color&255,a);

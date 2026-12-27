@@ -359,6 +359,11 @@ in the [shared upload contract](mobius_multiwindow.md#shared-upload-buffer-f29).
 Kernel numbers and syscall layouts are unchanged; matching guest qualification
 must accompany the new source/SDK/image, not the historical P1-G report.
 
+The #699 user-space wire also carries file_drag_begin=18, file_drag_cancel=19,
+file_drop_poll=20, file_drag_status=21, file_drop_complete=22 and cursor_shape=24.
+The [file and cursor contract](mobius_multiwindow.md#file-offers-and-cursor-messages)
+describes the 3096-byte drop reply, owner checks and one-shot completion.
+
 The separate [desktop admission protocol](desktop_admission.md) uses existing
 sys81 control channels and sys90 observation. `interactium_control_abi.hpp`
 registers user-space version 1, 56-byte requests / 32-byte responses and operations

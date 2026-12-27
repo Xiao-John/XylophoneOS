@@ -1,0 +1,373 @@
+{
+  "desktop_shared": {
+    "result": "PASS",
+    "checks": [
+      "800x600 real XOS frame",
+      "Dock hover name capsule",
+      "Dock launch",
+      "minimize",
+      "restore",
+      "left-edge partial window drag and recovery",
+      "maximize",
+      "Dock autohide / bottom-edge reveal",
+      "unmaximize",
+      "application browser",
+      "keyboard search filters to example",
+      "Escape dismissal"
+    ]
+  },
+  "desktop_copied": {
+    "result": "PASS",
+    "checks": [
+      "800x600 real XOS frame",
+      "Dock hover name capsule",
+      "Dock launch",
+      "minimize",
+      "restore",
+      "left-edge partial window drag and recovery",
+      "maximize",
+      "Dock autohide / bottom-edge reveal",
+      "unmaximize",
+      "application browser",
+      "keyboard search filters to example",
+      "Escape dismissal"
+    ]
+  },
+  "caption": {
+    "result": "PASS",
+    "selection_bands": [
+      [
+        0,
+        57
+      ],
+      [
+        58,
+        81
+      ]
+    ],
+    "caption_bounds": [
+      2,
+      58,
+      98,
+      81
+    ],
+    "editor_bounds": [
+      2,
+      58,
+      98,
+      81
+    ],
+    "caret_columns": [
+      9,
+      90
+    ],
+    "committed_by_click": "new.txt"
+  },
+  "setting": {
+    "result": "PASS",
+    "checks": [
+      "Setting Dock launch",
+      "SettingWindow renders",
+      "Setting remains alive"
+    ]
+  },
+  "context": {
+    "result": "PASS",
+    "checks": [
+      "File context menu",
+      "quick action highlight",
+      "exclusive hover highlight",
+      "submenu first row alignment",
+      "transparent rounded corner",
+      "outside dismissal",
+      "View/Create switch",
+      "SettingWindow launch"
+    ]
+  },
+  "files_v3": {
+    "result": "PASS",
+    "checks": [
+      "XOS Mobius desktop",
+      "File Dock launch",
+      "Documents navigation",
+      "PS/2 file drag to Desktop",
+      "double-click text association to Notes",
+      "desktop context menu"
+    ]
+  },
+  "disk": {
+    "result": "PASS",
+    "checks": [
+      "real XOS work disk provider",
+      "System disk root browse, independent File/Notes/desktop drag in both directions"
+    ]
+  },
+  "reboot": {
+    "result": "PASS",
+    "checks": [
+      "real XOS work disk provider",
+      "reboot and read persisted file without reseeding"
+    ]
+  },
+  "notes_interactive": [
+    "untitled_document_starts_clean_with_empty_undo_history PASSED",
+    "real_ps2_multiline_shift_selection_delete_insert_arrows_ctrl_s PASSED",
+    "ps2_mouse_positions_real_text_cursor PASSED",
+    "long_document_scroll_and_viewport_clipping PASSED",
+    "inline_unsaved_cancel_discard_and_full_resource_recovery PASSED",
+    "bom_crlf_empty_and_no_trailing_newline_roundtrip PASSED",
+    "new_file_creation PASSED",
+    "sync_reboot_byte_exact_readback PASSED"
+  ],
+  "notes_lifecycle": [
+    "three_widget_create_exit_cycles_resources_exact PASSED",
+    "killed_editor_reclaims_input_surface_and_heap PASSED",
+    "display_death_exits_widgets_client_and_serial_survives PASSED",
+    "display_restart_new_editor_recovers PASSED"
+  ],
+  "notes_no-vga": [
+    "no_graphics_explicit_failure_and_serial_rescue PASSED"
+  ],
+  "ordinary_sdk": {
+    "checks": [
+      {
+        "case": "named_peer_and_shared_upload_lifecycle",
+        "status": "passed",
+        "cycles": 24,
+        "revoked": 1
+      },
+      {
+        "case": "authenticated_owner_reads_drawable_reservation_and_recovery",
+        "status": "passed",
+        "empty": {
+          "sampled_at_ns": 3400000000,
+          "grants": {
+            "used": 0,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 0,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 0,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 0,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 0,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        },
+        "full": {
+          "sampled_at_ns": 5700000000,
+          "grants": {
+            "used": 1,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 1,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 1,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 5,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 5,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        },
+        "recovered": {
+          "sampled_at_ns": 5940000000,
+          "grants": {
+            "used": 1,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 0,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 0,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 0,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 0,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        }
+      },
+      {
+        "case": "delegated_launcher_denied_aggregate_resources",
+        "status": "passed"
+      },
+      {
+        "case": "owner_sees_two_live_window_sessions",
+        "status": "passed",
+        "resources": {
+          "sampled_at_ns": 8660000000,
+          "grants": {
+            "used": 2,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 2,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 2,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 2,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 2,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        }
+      },
+      {
+        "case": "two_independent_pids_render",
+        "status": "passed",
+        "pids": [
+          15,
+          16
+        ],
+        "windows": [
+          8,
+          9
+        ]
+      },
+      {
+        "case": "foreign_tokens_alpha_resize_retirement_and_stale_tokens",
+        "status": "passed",
+        "checks": 11
+      },
+      {
+        "case": "wrong-peer",
+        "status": "passed"
+      },
+      {
+        "case": "malformed",
+        "status": "passed"
+      },
+      {
+        "case": "focus_exclusive_keyboard_and_z_order",
+        "status": "passed"
+      },
+      {
+        "case": "copy_commit_and_cancel_front_visibility",
+        "status": "passed"
+      },
+      {
+        "case": "key_release_retains_press_owner_after_focus_change",
+        "status": "passed"
+      },
+      {
+        "case": "pointer_drag_capture_retains_press_owner",
+        "status": "passed"
+      },
+      {
+        "case": "resize_and_move_restore_old_extents",
+        "status": "passed"
+      },
+      {
+        "case": "fault_during_pending_frame_preserves_other_app_and_resources",
+        "status": "passed"
+      },
+      {
+        "case": "close_revokes_surface_and_restores_exact_resources",
+        "status": "passed"
+      },
+      {
+        "case": "service_death_wakes_client_and_revokes_session",
+        "status": "passed"
+      },
+      {
+        "case": "live_unresponsive_service_obeys_original_deadline",
+        "status": "passed"
+      },
+      {
+        "case": "fresh_service_epoch_two_clients_and_cleanup",
+        "status": "passed"
+      },
+      {
+        "case": "legacy_exclusive_display_compatibility",
+        "status": "passed"
+      }
+    ],
+    "initial_resources": [
+      129441,
+      2,
+      0
+    ],
+    "service_resources": [
+      123193,
+      4,
+      2
+    ],
+    "final_resources": [
+      129441,
+      2,
+      0
+    ],
+    "system_build_id": "69fb58379d5cd0b8"
+  },
+  "host": {
+    "cases": [
+      "interactium_admission_test",
+      "interactium_admission_test",
+      "interactium_control_test",
+      "interactium_control_test",
+      "interactium_model_test",
+      "interactium_model_test",
+      "interactium_transport_test",
+      "interactium_transport_test",
+      "interactium_demo_host_test",
+      "interactium_demo_host_test",
+      "interactium_file_drag_test",
+      "interactium_file_drag_test",
+      "mobius_multiwindow_host",
+      "mobius_multiwindow_host"
+    ],
+    "syntax": [
+      "interactium_service",
+      "interactium_client",
+      "xsh",
+      "dynamic_spawn",
+      "aurora_session",
+      "ssg_session",
+      "pumpkin_login_desktop"
+    ]
+  }
+}

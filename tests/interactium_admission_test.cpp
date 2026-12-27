@@ -23,9 +23,9 @@ public:
         if (incoming.empty()) return transport_again;
         assert(incoming.size() <= capacity);
         size = static_cast<u32>(incoming.size());
-        std::memcpy(out, incoming.data(), size); incoming.clear(); return size;
+        std::memcpy(out, incoming.data(), size); incoming.clear(); return static_cast<i32>(size);
     }
-    i32 send(const u8* data, u32 size) override { outgoing.assign(data, data + size); return size; }
+    i32 send(const u8* data, u32 size) override { outgoing.assign(data, data + size); return static_cast<i32>(size); }
     void message(message_type kind, u64 sequence, u64 session = 0, u64 object = 0,
                  const void* body = nullptr, u32 bytes = 0) {
         const wire_header header{protocol_version, u32(sizeof(wire_header) + bytes), kind, 0,

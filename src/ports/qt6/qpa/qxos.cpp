@@ -23,7 +23,7 @@
 #include <qpa/qwindowsysteminterface.h>
 #include <private/qfreetypefontdatabase_p.h>
 #include "qeventdispatcher_xos_p.h"
-#include <xos/interactium_abi.hpp>
+#include <xos/interactium_client.hpp>
 #include <xos/process_abi.hpp>
 #include <xos/sdk.hpp>
 #include <xos/thread_core.hpp>
@@ -136,125 +136,74 @@ Key mapKey(xos::u32 code, xos::u32 mods) {
 std::atomic<xos::u64> pauseUntil{0};
 
 class interactium_connection {
-    xos::ipc_channel channel_{};
+    xos::interactium::client transport_;
     QMutex transaction_;
-    xos::u64 session_ = 0;
-    xos::u64 sequence_ = 0;
-    xos::u32 width_ = 0, height_ = 0;
+    xos::u32 capacity_ = 0;
+    std::unique_ptr<xos::u8[]> packed_;
 
-    template <unsigned N>
-    xos::i64 exchange(xos::interactium::message_type type, xos::u64 object,
-                      const void* payload, xos::u32 payload_length,
-                      const xos::u8* data, xos::u32 data_length,
-                      xos::interactium::wire_header& reply, xos::u8 (&reply_payload)[N],
-                      xos::u32& reply_length, bool hello = false) {
-        using namespace xos;
-        using namespace xos::interactium;
-        const u64 total = sizeof(wire_header) + u64(payload_length) + data_length;
-        if (total > process_pipe_bytes || (payload_length && !payload) || (data_length && !data))
-            return process_error_invalid;
-        QMutexLocker lock(&transaction_);
-        alignas(8) u8 request[process_pipe_bytes]{};
-        wire_header header{protocol_version, static_cast<u32>(total), type, 0, ++sequence_,
-                           hello ? 0 : session_, object, payload_length + data_length, 0};
-        auto* out = request;
-        const auto* header_bytes = reinterpret_cast<const u8*>(&header);
-        for (u32 i = 0; i < sizeof(header); ++i) out[i] = header_bytes[i];
-        const auto* payload_bytes = static_cast<const u8*>(payload);
-        for (u32 i = 0; i < payload_length; ++i) out[sizeof(header) + i] = payload_bytes[i];
-        for (u32 i = 0; i < data_length; ++i)
-            out[sizeof(header) + payload_length + i] = data[i];
-        if (sdk::ipc_wait(channel_.send, ipc_wait_mode::send) != 0 ||
-            sdk::ipc_send(channel_.send, request, total) != 0 ||
-            sdk::ipc_wait(channel_.receive, ipc_wait_mode::receive) != 0) return process_error_state;
-        alignas(8) u8 response[process_pipe_bytes]{};
-        const i64 received = sdk::ipc_recv(channel_.receive, response, sizeof(response));
-        if (received < static_cast<i64>(sizeof(wire_header))) return process_error_state;
-        for (u32 i = 0; i < sizeof(reply); ++i)
-            reinterpret_cast<u8*>(&reply)[i] = response[i];
-        if (reply.version != protocol_version || reply.size != static_cast<u32>(received) ||
-            reply.sequence != header.sequence || reply.payload_length !=
-                static_cast<u32>(received) - sizeof(wire_header) || reply.session !=
-                (hello ? reply.session : session_) || reply.payload_length > N) return process_error_invalid;
-        reply_length = reply.payload_length;
-        for (u32 i = 0; i < reply_length; ++i) reply_payload[i] = response[sizeof(wire_header) + i];
-        return 0;
-    }
-
+    static xos::u64 deadline() { return xos::thread::clock() + 5000000000ull; }
     xos::i64 status_call(xos::interactium::message_type type, xos::u64 object,
                          const void* payload, xos::u32 length) {
-        using namespace xos;
-        using namespace xos::interactium;
-        wire_header reply{};
-        u8 body[sizeof(input_payload)]{};
-        u32 body_length = 0;
-        const i64 rc = exchange(type, object, payload, length, nullptr, 0,
-                                reply, body, body_length);
-        if (rc != 0) return rc;
-        if (reply.type != message_type::ack || body_length != sizeof(status_payload))
-            return process_error_invalid;
-        status_payload status{};
-        for (u32 i = 0; i < sizeof(status); ++i) reinterpret_cast<u8*>(&status)[i] = body[i];
-        return status.result;
+        QMutexLocker lock(&transaction_);
+        return transport_.status(type, object, payload, length, deadline());
     }
 
 public:
     ~interactium_connection() {
-        if (session_ != 0) (void)status_call(xos::interactium::message_type::disconnect, 0, nullptr, 0);
-        if (channel_.send) (void)xos::sdk::ipc_channel_close(channel_.send);
+        QMutexLocker lock(&transaction_);
+        if (transport_.shared_buffer_handle()) (void)transport_.release_shared_buffer(deadline());
+        if (transport_.session())
+            (void)transport_.status(xos::interactium::message_type::disconnect, 0, nullptr, 0, deadline());
     }
     xos::i64 open() {
         using namespace xos;
         using namespace xos::interactium;
-        const i64 connected = sdk::ipc_name_connect("interactium", channel_);
-        if (connected != 0) return connected;
-        const hello_payload hello{protocol_version, 0, 800, 600};
-        wire_header reply{};
-        u8 body[sizeof(hello_reply_payload)]{};
-        u32 body_length = 0;
-        const i64 rc = exchange(message_type::hello, 0, &hello, sizeof(hello), nullptr, 0,
-                                reply, body, body_length, true);
-        if (rc != 0 || reply.type != message_type::hello_reply ||
-            body_length != sizeof(hello_reply_payload)) return process_error_state;
-        hello_reply_payload hello_reply{};
-        for (u32 i = 0; i < sizeof(hello_reply); ++i)
-            reinterpret_cast<u8*>(&hello_reply)[i] = body[i];
-        if (hello_reply.server_version != protocol_version || hello_reply.session_epoch == 0 ||
-            hello_reply.screen_width == 0 || hello_reply.screen_height == 0 ||
-            hello_reply.screen_width > 800 || hello_reply.screen_height > 600)
-            return process_error_invalid;
-        session_ = reply.session;
-        width_ = hello_reply.screen_width;
-        height_ = hello_reply.screen_height;
+        const auto result = transport_.open_named(deadline(), capability_shared_tiles);
+        if (result) return result;
+        if (transport_.capabilities() & capability_shared_tiles) {
+            // Keep the single connection-scoped mapping at the high end of the
+            // arena, away from low first-fit allocations and net2. grant_map
+            // refuses collisions. Never retry a lost or malformed session.
+            const auto rc = transport_.acquire_shared_buffer(vm_arena_end - shared_buffer_bytes, deadline());
+            if (rc && (!transport_.session() || (rc != -4 && rc != process_error_resources)))
+                return rc;
+        }
+        capacity_ = transport_.tile_capacity();
+        packed_.reset(new u8[capacity_]);
+        std::printf("[qpa] upload=%s capacity=%u\n",
+                    transport_.shared_buffer_handle() ? "shared" : "copied", capacity_);
         return 0;
     }
     xos::i64 fileCall(xos::interactium::message_type type,xos::u64 id,const void* bytes=nullptr,xos::u32 length=0) {
         return status_call(type,id,bytes,length);
     }
     bool fileDrop(xos::u64 id,xos::interactium::file_drop_payload &drop) {
-        using namespace xos;using namespace xos::interactium;
-        wire_header reply{};u8 body[sizeof(file_drop_payload)]{};u32 length=0;
-        if(exchange(message_type::file_drop_poll,id,nullptr,0,nullptr,0,reply,body,length)!=0||
-           reply.type!=message_type::file_drop_poll||length!=sizeof(drop))return false;
-        for(u32 i=0;i<length;++i)reinterpret_cast<u8*>(&drop)[i]=body[i];
-        return drop.length>0&&drop.length<=max_file_offer;
+        using namespace xos;
+        using namespace xos::interactium;
+        QMutexLocker lock(&transaction_);
+        wire_header reply{};
+        u32 length = 0;
+        const auto rc = transport_.exchange(message_type::file_drop_poll, id, nullptr, 0, nullptr, 0,
+                                            reply, &drop, sizeof(drop), length, deadline());
+        if (rc) return false;
+        if (reply.type == message_type::ack && length == sizeof(status_payload)) return false;
+        if (reply.type != message_type::file_drop_poll || length != sizeof(drop) ||
+            !drop.serial || !drop.length || drop.length > max_file_offer) {
+            transport_.close();
+            return false;
+        }
+        return true;
     }
-    xos::u32 width() const { return width_; }
-    xos::u32 height() const { return height_; }
+    // The SDK checks the negotiated screen geometry during hello.
+    xos::u32 width() const { return 800; }
+    xos::u32 height() const { return 600; }
     xos::i64 create_window(const QRect& geometry, xos::u64& id, bool desktop) {
         using namespace xos;
         using namespace xos::interactium;
         const create_window_payload create{geometry.x(), geometry.y(), u32(geometry.width()),
                                            u32(geometry.height()), desktop?window_role::desktop:window_role::normal, 0, 0};
-        wire_header reply{}; u8 body[sizeof(status_payload)]{}; u32 length = 0;
-        const i64 rc = exchange(message_type::create_window, 0, &create, sizeof(create), nullptr, 0,
-                                reply, body, length);
-        if (rc != 0 || reply.type != message_type::ack || length != sizeof(status_payload))
-            return process_error_state;
-        status_payload status{};
-        for (u32 i = 0; i < sizeof(status); ++i) reinterpret_cast<u8*>(&status)[i] = body[i];
-        id = reply.object;
-        return status.result != 0 ? status.result : (id != 0 ? 0 : process_error_invalid);
+        QMutexLocker lock(&transaction_);
+        return transport_.create(create, id, deadline());
     }
     xos::i64 configure(xos::u64 id, const QRect& geometry, bool visible) {
         const xos::interactium::configure_payload payload{0, geometry.x(), geometry.y(),
@@ -275,38 +224,30 @@ public:
     xos::i64 begin_frame(xos::u64 id, const xos::interactium::frame_payload& frame) {
         return status_call(xos::interactium::message_type::begin_frame, id, &frame, sizeof(frame));
     }
+    xos::u32 tile_capacity() const { return capacity_; }
     xos::i64 write_tile(xos::u64 id, const xos::interactium::tile_payload& tile,
-                        const xos::u8* pixels, xos::u32 length) {
+                        const QImage& image) {
         using namespace xos;
-        using namespace xos::interactium;
-        wire_header reply{}; u8 body[sizeof(status_payload)]{}; u32 reply_length = 0;
-        const i64 rc = exchange(message_type::write_tile, id, &tile, sizeof(tile), pixels, length,
-                                reply, body, reply_length);
-        if (rc != 0 || reply.type != message_type::ack || reply_length != sizeof(status_payload))
-            return process_error_state;
-        status_payload status{};
-        for (u32 i = 0; i < sizeof(status); ++i) reinterpret_cast<u8*>(&status)[i] = body[i];
-        return status.result;
+        // Only the GUI thread prepares pixels. Serialize the shared upload
+        // and its acknowledgement against the input thread's channel traffic.
+        const u32 row_bytes = tile.width * 4;
+        const u8* pixels = image.constScanLine(int(tile.y)) + tile.x * 4;
+        if (tile.height > 1 && row_bytes != u32(image.bytesPerLine())) {
+            for (u32 row = 0; row < tile.height; ++row)
+                std::memcpy(packed_.get() + row * row_bytes,
+                            image.constScanLine(int(tile.y + row)) + tile.x * 4, row_bytes);
+            pixels = packed_.get();
+        }
+        QMutexLocker lock(&transaction_);
+        return transport_.tile(id, tile, pixels, tile.source_length, deadline());
     }
     xos::i64 commit_frame(xos::u64 id, xos::u64 serial) {
-        const xos::interactium::commit_payload commit{serial, 0, 0};
-        return status_call(xos::interactium::message_type::commit_frame, id, &commit, sizeof(commit));
+        QMutexLocker lock(&transaction_);
+        return transport_.commit(id, serial, deadline());
     }
     xos::i64 input(xos::u64 id, xos::interactium::input_payload& event) {
-        using namespace xos;
-        using namespace xos::interactium;
-        wire_header reply{}; u8 body[sizeof(input_payload)]{}; u32 length = 0;
-        const i64 rc = exchange(message_type::input, id, nullptr, 0, nullptr, 0,
-                                reply, body, length);
-        if (rc != 0) return rc;
-        if (reply.type == message_type::ack && length == sizeof(status_payload)) {
-            status_payload status{};
-            for (u32 i = 0; i < sizeof(status); ++i) reinterpret_cast<u8*>(&status)[i] = body[i];
-            return status.result;
-        }
-        if (reply.type != message_type::input || length != sizeof(event)) return process_error_invalid;
-        for (u32 i = 0; i < sizeof(event); ++i) reinterpret_cast<u8*>(&event)[i] = body[i];
-        return 0;
+        QMutexLocker lock(&transaction_);
+        return transport_.input(id, event, deadline());
     }
 };
 
@@ -557,27 +498,19 @@ public:
                                   u64(image.sizeInBytes())};
         auto rc=client_->begin_frame(id_,frame);
         if(rc) return rc;
-        u8 packed[4008];
-        for(const QRect& rect:region) {
-            for(int y=rect.y();y<rect.y()+rect.height();) {
-                const int tile_width=qMin(rect.width(),1002);
-                const int tile_height=qMax(1,qMin(rect.y()+rect.height()-y,4008/(tile_width*4)));
-                for(int x=rect.x();x<rect.x()+rect.width();) {
-                    const int width=qMin(tile_width,rect.x()+rect.width()-x);
-                    const int height=qMin(tile_height,rect.y()+rect.height()-y);
-                    const auto bytes=u32(width*height*4);
-                    for(int row=0;row<height;++row) {
-                        const auto* source=image.constScanLine(y+row)+x*4;
-                        for(int column=0;column<width*4;++column)
-                            packed[row*width*4+column]=source[column];
-                    }
-                    const tile_payload tile{serial,u32(x),u32(y),u32(width),u32(height),
-                        u32(y*image.bytesPerLine()+x*4),bytes,0};
-                    rc=client_->write_tile(id_,tile,packed,bytes);
-                    if(rc) return rc;
-                    x+=width;
-                }
-                y+=tile_height;
+        for (const QRect& rect : region) {
+            // A complete 800-pixel row fits both transports. Preserve the
+            // original stride/offset while sending tightly packed damage.
+            const u32 width = u32(rect.width());
+            if (!width) continue;
+            const int rows = int(client_->tile_capacity() / (width * 4));
+            if (!rows) return process_error_invalid;
+            for (int y = rect.y(); y <= rect.bottom(); y += rows) {
+                const u32 height = u32(qMin(rows, rect.bottom() - y + 1));
+                const tile_payload tile{serial, u32(rect.x()), u32(y), width, height,
+                    u32(y * image.bytesPerLine() + rect.x() * 4), width * height * 4, 0};
+                rc = client_->write_tile(id_, tile, image);
+                if (rc) return rc;
             }
         }
         return client_->commit_frame(id_,serial);

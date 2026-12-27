@@ -175,7 +175,14 @@ int application_main(int argc, const char* const* argv) {
     const u64 began = now();
     const bool shared = sdk::equal(role, "shared-lifecycle") ||
         (argc >= 4 && sdk::equal(argv[argc - 1], "shared"));
-    const i64 opened = connection.open(number(argv[2]), deadline(), shared ? capability_shared_tiles : 0);
+    if (connection.open(0, deadline()) != process_error_invalid || connection.session())
+        return failure("zero_expected_peer", 0);
+    const bool discover = sdk::equal(role, "saturate") || sdk::equal(role, "shared-lifecycle");
+    const auto capabilities = shared ? capability_shared_tiles : 0;
+    const i64 opened = discover ? connection.open_named(deadline(), capabilities)
+                                : connection.open(number(argv[2]), deadline(), capabilities);
+    if (!opened && discover && connection.service_pid() != number(argv[2]))
+        return failure("named_peer_mismatch", 0);
     if (sdk::equal(role, "timeout")) {
         if (opened != thread_error_timeout || now() - began > 5500000000ull)
             return failure("original_deadline", opened);

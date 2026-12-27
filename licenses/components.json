@@ -4,6 +4,21 @@
   "legacy_inventory": "legacy_mit_files.json",
   "components": [
     {
+      "name": "MWH external Ubuntu Linux reference tools",
+      "version": "Ubuntu 22.04 amd64 Linux 5.15.0-25-generic, busybox-static 1:1.30.1-7ubuntu3, Xvfb 2:21.1.3-2ubuntu2, XTEST 1.14-3ubuntu3 and dependencies pinned by package",
+      "path": "tests/fixtures/mwh/linux_control_inputs.json",
+      "source": "https://archive.ubuntu.com/ubuntu/",
+      "source_lock": "tests/fixtures/mwh/linux_control_inputs.json",
+      "license": "Upstream per-package and per-file terms. The lock pins each unmodified Debian copyright notice at usr/share/doc/<package>/copyright inside its original archive.",
+      "used_in": [
+        "Offline QEMU Linux controls for the process and XCB probes. These external tools are used only by the independent reference system."
+      ],
+      "modifications": "Unmodified upstream test tools and selected data. The reference runner verifies package and copyright bytes before use. No reference binaries, headers, or generated initramfs are committed or included in XOS or its SDK.",
+      "artifact_sha256": {
+        "tests/fixtures/mwh/linux_control_inputs.json": "d4ae35fc815e895d883728bb2cc6f445aba95aed368cdca84bbdc4eda6281c84"
+      }
+    },
+    {
       "name": "MWH Ubuntu X11 application qualification inputs",
       "version": "Ubuntu 22.04 amd64 libxcb1 and libxcb1-dev 1.14-3ubuntu3, libxau6 1:1.0.9-1build5, libxdmcp6 1:1.1.3-0ubuntu5, libbsd0 0.11.5-1, libmd0 1.0.4-1build1",
       "path": "tests/fixtures/mwh/x11_inputs.json",

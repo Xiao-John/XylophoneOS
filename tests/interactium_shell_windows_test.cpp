@@ -131,8 +131,9 @@ int main() {
     service model(pool);
     admission_table grants;
     peer shell(model, grants, 2, 11, client_role::desktop, known_capabilities,
-               capability_shell_windows | capability_close_event);
-    peer app(model, grants, 2, 12, client_role::application, known_capabilities, capability_close_event);
+               capability_shell_windows | capability_close_event | capability_input_state);
+    peer app(model, grants, 2, 12, client_role::application, known_capabilities,
+             capability_close_event | capability_input_state);
     peer other(model, grants, 2, 13, client_role::application, 0, 0);
     peer foreign(model, grants, 3, 14, client_role::application, capability_shell_windows, 0);
     const auto desktop = shell.create(window_role::desktop);
@@ -143,6 +144,29 @@ int main() {
     const auto two = app.create(window_role::normal, -3);
     const auto three = other.create();
     const auto elsewhere = foreign.create();
+    assert(other.call(message_type::input_state, three) == i64(dispatch_result::unsupported));
+    assert(app.call(message_type::input_state, three) == i64(dispatch_result::denied));
+    assert(!app.call(message_type::input_state, one));
+    const auto idle = app.read<input_state_reply>();
+    const input_state_reply empty_state{};
+    assert(!std::memcmp(&idle, &empty_state, sizeof(idle)));
+    assert(!shell.manage(12, one, window_action::activate));
+    key(model, 1, 30);
+    assert(app.call(message_type::input_state, one, nullptr, 0,
+                    sizeof(wire_header) + sizeof(input_state_reply) - 1) == i64(dispatch_result::resources));
+    assert(!app.call(message_type::input_state, one));
+    const auto down = app.read<input_state_reply>();
+    assert(down.flags == (input_focused | input_present) && !down.reserved &&
+           down.event.kind == input_kind::key_press && down.event.code == 30);
+    assert(!shell.manage(12, two, window_action::activate));
+    key(model, 2, 30);
+    assert(!app.call(message_type::input_state, one));
+    const auto up = app.read<input_state_reply>();
+    assert(up.flags == input_present && up.event.kind == input_kind::key_release &&
+           up.event.code == 30 && up.event.input_sequence > down.event.input_sequence);
+    assert(!app.call(message_type::input_state, two) && app.read<input_state_reply>().flags == input_focused);
+    assert(!shell.manage(13, three, window_action::activate));
+    mark("focus_snapshot_includes_idle_windows_and_preserves_press_ownership");
     const auto list = shell.windows(12);
     assert(list.count == 2 && list.windows[0].object == one && list.windows[1].object == two);
     assert(list.windows[0].flags == (window_visible | window_accepts_close));

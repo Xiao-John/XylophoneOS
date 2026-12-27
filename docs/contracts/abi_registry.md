@@ -373,6 +373,12 @@ and 26 `manage_window`, and input kind 6 `close`. These are user-space
 messages. See the [MU2 contract](mobius_multiwindow.md#resident-desktop-window-control-mu2).
 The existing owner-only focus and close messages keep their original meaning.
 
+MU2 also reserves hello bit3 `capability_input_state` and operation 27
+`input_state` for a focus snapshot with one ordinary owner-only input poll.
+The request is empty. The response is u32 flags (bit0 focused, bit1 event
+present), u32 reserved-zero, then the unchanged input payload or zeroes.
+The service never returns another client's focused object or identity.
+
 The separate [desktop admission protocol](desktop_admission.md) uses existing
 sys81 control channels and sys90 observation. `interactium_control_abi.hpp`
 registers user-space version 1, 56-byte requests / 32-byte responses and operations

@@ -41,8 +41,9 @@ bool paint(client& app, u64 id, u32 color) {
 
 int application() {
     client app;
-    if (app.open_named(deadline(), capability_shell_windows | capability_close_event) ||
-        app.capabilities() != capability_close_event) return failure("application_caps");
+    const auto caps = capability_close_event | capability_input_state;
+    if (app.open_named(deadline(), capability_shell_windows | caps) ||
+        app.capabilities() != caps) return failure("application_caps");
     u64 ids[2]{};
     if (app.create({30, 30, 20, 20, window_role::normal, 0, 0}, ids[0], deadline()) ||
         !paint(app, ids[0], 0xff228844) ||
@@ -56,10 +57,10 @@ int application() {
     while (now() < end) {
         for (u32 i = 0; i < 2; ++i) {
             if (!ids[i]) continue;
-            input_payload event{};
-            const auto status = app.input(ids[i], event, deadline());
-            if (status == -3) continue;
-            if (status) return failure("poll");
+            input_state_reply poll{};
+            if (app.input_state(ids[i], poll, deadline())) return failure("poll");
+            if (!(poll.flags & input_present)) continue;
+            const auto& event = poll.event;
             if (event.kind == input_kind::close) {
                 if (!switched) return failure("early_close");
                 if (!i && !cancelled) {

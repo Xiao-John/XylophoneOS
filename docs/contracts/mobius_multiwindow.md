@@ -24,7 +24,7 @@ object, type, sizes and reserved fields.
 
 The wire header remains 48 bytes, little-endian, with messages at most 4096 bytes.
 Header flags and reserved fields are zero. Legacy capability requests are zero;
-bit0 explicitly requests F29 shared uploads. Bits 1 and 2 opt into the
+bit0 explicitly requests F29 shared uploads. Bits 1 through 3 opt into the
 [MU2 desktop and close protocols](#resident-desktop-window-control-mu2). Unknown bits are rejected;
 the only pixel format is premultiplied ARGB8888. Titles are not transmitted in
 the current fixed create payload, so `title_length` must be zero. Each session
@@ -326,3 +326,15 @@ order through visible normal application windows under the same issuer,
 wrapping at the end. Interactium consumes the selected Tab press, repeats
 and release together. The original Alt owner receives its release. Without
 an eligible target, ordinary keyboard routing applies.
+
+Hello bit3 enables operation 27, `input_state`. The existing input operation
+cannot tell an idle Qt popup that another process took focus. A client using
+this extension polls its own window with an empty body and receives the
+current focus flag (bit0), event-present flag (bit1), a reserved-zero u32 and
+one input payload. A poll without an event returns a zeroed payload. Reject
+foreign objects, short response buffers and missing negotiation before
+dequeueing anything. The snapshot is taken on the service's input loop and
+may already have changed when received. This represents current focus,
+independent of the press owner of the dequeued input. Qt drops the popup
+when it loses focus. No notification queue or extra polling thread is needed.
+Old clients keep using operation 10.

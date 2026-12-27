@@ -269,6 +269,34 @@ public:
         const commit_payload request{serial, 0, 0};
         return status(message_type::commit_frame, object, &request, sizeof(request), deadline);
     }
+    i64 input_state(u64 object, input_state_reply& state, u64 deadline) {
+        if (!(capabilities_ & capability_input_state)) return -4;
+        wire_header reply{};
+        input_state_reply value{};
+        u32 bytes = 0;
+        const auto result = exchange(message_type::input_state, object, nullptr, 0, nullptr, 0,
+                                     reply, &value, sizeof(value), bytes, deadline);
+        if (result) return result;
+        if (reply.type == message_type::ack && bytes == sizeof(status_payload)) {
+            status_payload status{};
+            copy(&status, &value, sizeof(status));
+            return status.result < 0 ? status.result : fail(process_error_invalid);
+        }
+        if (reply.type != message_type::input_state || bytes != sizeof(value) || value.reserved ||
+            (value.flags & ~(input_focused | input_present))) return fail(process_error_invalid);
+        if (value.flags & input_present) {
+            if (!value.event.input_sequence || value.event.kind < input_kind::key_press ||
+                value.event.kind > input_kind::close ||
+                (value.event.kind == input_kind::close && !(capabilities_ & capability_close_event)))
+                return fail(process_error_invalid);
+        } else {
+            const auto* empty = reinterpret_cast<const u8*>(&value.event);
+            for (u32 i = 0; i < sizeof(value.event); ++i)
+                if (empty[i]) return fail(process_error_invalid);
+        }
+        state = value;
+        return 0;
+    }
     i64 input(u64 object, input_payload& event, u64 deadline) {
         wire_header reply{}; u8 body[sizeof(input_payload)]{}; u32 bytes = 0;
         const i64 result = exchange(message_type::input, object, nullptr, 0, nullptr, 0,

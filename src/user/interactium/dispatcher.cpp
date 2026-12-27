@@ -208,10 +208,25 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         if (!object.valid() || !empty_payload(header, request_size)) break;
         result = service_->focus_window(session_, object) ? 0 : static_cast<i64>(dispatch_result::denied);
         break;
+    case message_type::input_state:
     case message_type::input: {
         if (!object.valid() || !empty_payload(header, request_size)) break;
         const auto* window = service_->get_window(object);
         if (!window || window->owner != owner_) { result = static_cast<i64>(dispatch_result::denied); break; }
+        if (header.type == message_type::input_state) {
+            if (!(capabilities_ & capability_input_state)) {
+                result = static_cast<i64>(dispatch_result::unsupported);
+                break;
+            }
+            if (response_capacity < sizeof(wire_header) + sizeof(input_state_reply))
+                return static_cast<i32>(dispatch_result::resources);
+            input_state_reply state{};
+            if (window->focused) state.flags |= input_focused;
+            if (service_->take_input(session_, object, state.event)) state.flags |= input_present;
+            last_sequence_ = header.sequence;
+            return write_reply(header, message_type::input_state, object, 0, &state, sizeof(state),
+                               response, response_capacity, response_size);
+        }
         if (response_capacity < sizeof(wire_header) + sizeof(input_payload))
             return static_cast<i32>(dispatch_result::resources);
         input_payload event{};

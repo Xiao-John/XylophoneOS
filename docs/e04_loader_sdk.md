@@ -507,6 +507,13 @@ Interactium 另外执行[显式桌面准入](contracts/desktop_admission.md)：�
 管理通道和原有子启动权，GUI 子进程不继承二者。普通 exec/Dash 不自动获得桌面准入。
 sys84–86 的成功 exec 撤销和 sys81 控制通道的镜像代次检查共同阻止旧会话继承。
 
+SDK 的 `interactium_client.hpp` 在 hello 时按需协商
+[常驻窗口协议](contracts/mobius_multiwindow.md#resident-desktop-window-control-mu2)。
+bit1 允许已准入的桌面按 PID 与镜像代次列出、管理同一会话应用的普通窗口（op25、26）。
+bit2 允许应用接收并自行处理关闭请求。bit3 的 op27 在轮询自己的窗口时同时返回焦点
+和最多一个输入事件。松键仍交给最初按键的窗口。旧客户端继续使用 op10。
+原生客体入口为 `tests/interactium_shell_windows_guest.py`。
+
 
 ## C2 单线程完整复制fork
 

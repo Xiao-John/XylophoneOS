@@ -235,6 +235,16 @@ u64 exception_idt_address() {
 }
 }
 
+// The kernel gate protects scheduler state, not return addresses on a stack
+// after the gate opens. A ring-3 entry starts with an unused permanent CPU
+// stack. Nested kernel IRQs must grow the interrupted call chain in place.
+// NMI and double fault retain their dedicated IST stacks regardless of CPL.
+extern "C" xos::u64 interrupt_dispatch_stack(const xos::arch::interrupt_frame* frame) {
+    if ((frame->cs & 3) == 3 && frame->vector != 2 && frame->vector != 8)
+        return xos::arch::scheduler_idle_stack();
+    return reinterpret_cast<xos::u64>(frame);
+}
+
 static void* dispatch_interrupt(void* raw_frame) {
     auto* frame = static_cast<xos::arch::interrupt_frame*>(raw_frame);
     const xos::u32 vector = static_cast<xos::u32>(frame->vector);

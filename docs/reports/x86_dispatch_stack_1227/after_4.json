@@ -1,0 +1,42 @@
+{
+  "status": "passed",
+  "cpus": 4,
+  "build_id": "4f7270741907c74d",
+  "artifacts": {
+    "xos-install.iso": "c94abcd8796d9044c2f8cd5045c7a473e745b8eab42cdb516886e13a273d39ed",
+    "kernel.elf": "623beda5158b3d23d5306089d354478be5d2efd29df5a466ee1ebc8b6b1869f5"
+  },
+  "runner_sha256": "6da805e59527787451b178d3f8a48c623759de6d9acf9eeeb304a0a7af0efe02",
+  "return_pc": "0x14fbb5",
+  "top_call_samples": [
+    [
+      0,
+      1,
+      2,
+      3
+    ]
+  ],
+  "observed_stack_bytes": [
+    1520,
+    1808,
+    1824,
+    1856
+  ],
+  "baseline": [
+    129435,
+    2,
+    0
+  ],
+  "children": [
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "final": [
+    129435,
+    2,
+    0
+  ]
+}

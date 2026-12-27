@@ -2,9 +2,11 @@
 #include "runtime.hpp"
 #include "page_update.hpp"
 #include "linux_descriptors.hpp"
+#include "linux_display.hpp"
 #include "linux_identity.hpp"
 #include "linux_threads.hpp"
 #include <string.h>
+#include <xos/interactium_client.hpp>
 #include <xos/thread_abi.hpp>
 #include <xos/vm_abi.hpp>
 namespace xos::mwh {
@@ -14,6 +16,7 @@ static launch_message identity;
 static ed::event event;
 static u8 buffer[4096];
 static linux_descriptors descriptors;
+static linux_display display;
 static bool shared_pages_available;
 struct mapped_page {
     u64 address;
@@ -465,8 +468,9 @@ static i64 dispatch() {
     case 16: {
         const auto* endpoint = descriptors.get(fd);
         if (!endpoint) return -9;
-        if (!endpoint->is_pipe() || static_cast<u32>(a[1]) != 0x541b) return -25;
-        u32 pending = endpoint->pipe_bytes();
+        if (static_cast<u32>(a[1]) != 0x541b || (!endpoint->is_pipe() && !endpoint->is_display()))
+            return -25;
+        u32 pending = endpoint->is_pipe() ? endpoint->pipe_bytes() : endpoint->socket_bytes();
         return copy(a[2], &pending, sizeof(pending), true) == sizeof(pending) ? 0 : -14;
     }
     case 17:
@@ -535,6 +539,11 @@ static i64 dispatch() {
         return descriptors.dup(fd);
     case 33:
         return descriptors.dup2(fd, static_cast<u32>(a[1]));
+    case 41:
+        return identity.display_service ? display.socket(descriptors, fd, static_cast<u32>(a[1]),
+                                                     static_cast<u32>(a[2])) : -38;
+    case 42:
+        return identity.display_service ? display.connect(descriptors, fd, a[1], static_cast<u32>(a[2]), copy) : -38;
     case 72:
         return descriptors.fcntl(fd, static_cast<u32>(a[1]), a[2]);
     case 77:
@@ -623,6 +632,8 @@ int broker_main() {
         return 125;
     if (identity.area_count > 32)
         return 125;
+    interactium::client desktop;
+    if (identity.display_service) x11_bridge::bind(desktop, identity.display_service);
     for (u32 i = 0; i < identity.area_count; ++i) {
         const auto &area = identity.areas[i];
         if (area.end <= area.begin || !valid_range(area.begin, area.end - area.begin))
@@ -656,6 +667,21 @@ int broker_main() {
         if (!service_linux_deadlines(identity.binding, next_deadline)) {
             status = 125;
             break;
+        }
+        if (display.active()) {
+            if (!display.service(identity.binding, notify_linux_display)) {
+                status = 125;
+                break;
+            }
+            // Interactium input is independent of execution-domain activity.
+            // Sample it while every Linux thread is parked, without moving an
+            // earlier timer or spinning on an empty display connection.
+            if (display.active()) {
+                const auto now = sdk::syscall(sys_clock_monotonic);
+                if (now < 0) { status = 125; break; }
+                const u64 sample = static_cast<u64>(now) + 10000000;
+                if (sample < next_deadline) next_deadline = sample;
+            }
         }
         auto kind = ed::event_kind::syscall;
         i64 got;
@@ -721,6 +747,7 @@ int broker_main() {
             continue;
         const i64 result = handled.action == thread_action::reply ? handled.value : dispatch();
         if ((event.number == 3 || event.number == 33 || event.number == 292 ||
+             (event.number == 42 && !result) ||
              result == -23 || result == -28) &&
             !notify_linux_pollers(identity.binding)) {
             status = 125;

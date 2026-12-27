@@ -35,7 +35,7 @@ struct pending_io {
     bool write;
     bool attached = false;
     bool vectored() const { return number == 46 || number == 47; }
-    bool pipe_vectors() const { return number == 19 || number == 20; }
+    bool io_vectors() const { return number == 19 || number == 20; }
     bool ready() const {
         if (description->is_pipe()) return description->pipe_can_transfer(write, size);
         if (description->is_socket())
@@ -702,9 +702,10 @@ thread_result transfer_io(u64 binding, linux_thread& current, const pending_io& 
         // A zero-byte record changes readiness. EOF has no record to consume.
         const bool packet = description.is_seqpacket() && (io.write || description.socket_has_packet());
         i64 result;
-        if (description.is_pipe()) {
-            result = io.pipe_vectors() ? vectors_for(current).transfer(description, io.write, io.size, copy)
-                                       : description.pipe_transfer(io.write, io.data, io.size, copy);
+        if (io.io_vectors()) {
+            result = vectors_for(current).transfer(description, io.write, io.size, copy);
+        } else if (description.is_pipe()) {
+            result = description.pipe_transfer(io.write, io.data, io.size, copy);
         } else if (io.vectored()) {
             result = message_for(current).transfer(*io_descriptors, description, copy);
         } else {
@@ -751,7 +752,9 @@ thread_result io_call(u64 binding, const ed::event& event, linux_thread& thread,
     const bool addressed = event.number == 44 || event.number == 45;
     const bool vectored = event.number == 46 || event.number == 47;
     const bool vector_io = event.number == 19 || event.number == 20;
-    if (vector_io && (!description || !description->is_pipe())) return {thread_action::unhandled, 0};
+    if (vector_io && (!description || (!description->is_pipe() && !description->is_socket()) ||
+                      description->is_seqpacket()))
+        return {thread_action::unhandled, 0};
     if (addressed || vectored) {
         if (!description) return reply(-9);
         if (!description->is_socket()) return reply(-88);
@@ -763,7 +766,7 @@ thread_result io_call(u64 binding, const ed::event& event, linux_thread& thread,
     pending_io io{description, args[1], args[2], event.number, flags,
                   event.number == 1 || event.number == 20 || event.number == 44 || event.number == 46};
     if (vector_io) {
-        if (description->pipe_writer() != io.write) return reply(-9);
+        if (description->is_pipe() && description->pipe_writer() != io.write) return reply(-9);
         const auto error = vectors_for(thread).load(args[1], args[2], copy, io.size);
         if (error) return reply(error);
     } else if (vectored) {
@@ -1052,6 +1055,11 @@ bool service_linux_deadlines(u64 binding, u64& next_deadline) {
     }
     return true;
 }
+bool notify_linux_display(u64 binding, const linux_description& peer, bool input, bool output) {
+    if (input) subscriptions.socket_changed(peer, true);
+    if (output) subscriptions.socket_changed(peer, false);
+    return notify_linux_pollers(binding);
+}
 bool notify_linux_pollers(u64 binding, u64 except_tid) {
     if (!io_descriptors || binding != current_binding) return false;
     subscriptions.prune();
@@ -1304,7 +1312,8 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         const auto* endpoint = io_descriptors ? io_descriptors->get(static_cast<u32>(args[0])) : nullptr;
         if (!endpoint) return reply(-9);
         if (!endpoint->is_socket()) return reply(-88);
-        if (static_cast<u32>(args[1]) != 1 || static_cast<u32>(args[2]) != 17) return reply(-92);
+        if (endpoint->is_display() || static_cast<u32>(args[1]) != 1 || static_cast<u32>(args[2]) != 17)
+            return reply(-92);
         i32 length = 0;
         if (!args[4] || copy(args[4], &length, sizeof(length), false) != sizeof(length)) return reply(-14);
         if (length < 0) return reply(-22);

@@ -40,6 +40,7 @@ FIXTURE = r'''
 #include <vector>
 #include "linux_descriptors.hpp"
 #include "linux_threads.cpp"
+#include "linux_display.hpp"
 using namespace xos;
 namespace ed = xos::execution_domain;
 struct native_wait { u64 tid, address; bool active; };
@@ -1990,7 +1991,188 @@ static void pipe_signal_races() {
     std::puts("MWH_THREAD_HOST pipe_read_eintr_restart_and_blocked_writer_sigpipe PASS");
 }
 
+
+// Stub only the far side of the byte stream. All descriptor, vectored I/O,
+// signal, wait and subscription processing above it uses production code.
+namespace xos::mwh::x11_bridge {
+static u32 opens, closes, send_limit, incoming;
+static bool eof, connected, reject;
+static u8 source[2048];
+static std::vector<u8> sent;
+i64 open() {
+    assert(!connected);
+    if (reject) return -111;
+    ++opens;
+    connected = true;
+    eof = false;
+    incoming = send_limit = 0;
+    sent.clear();
+    return 0;
+}
+void close() { assert(connected); connected = false; ++closes; }
+i64 send(const u8* data, u32 bytes) {
+    assert(connected && bytes);
+    if (!send_limit) return -11;
+    const auto count = bytes < send_limit ? bytes : send_limit;
+    sent.insert(sent.end(), data, data + count);
+    send_limit -= count;
+    return count;
+}
+i64 receive(u8* data, u32 capacity) {
+    assert(connected && capacity);
+    if (!incoming) return eof ? 0 : -11;
+    const auto count = incoming < capacity ? incoming : capacity;
+    std::memcpy(data, source, count);
+    incoming -= count;
+    std::memmove(source, source + count, incoming);
+    return count;
+}
+}
+struct display_scenario : host_descriptors {
+    xos::mwh::linux_display display{};
+    struct { u16 family; char path[108]; } name{1, "/tmp/.X11-unix/X0"};
+    static constexpr u32 length = 2 + sizeof("/tmp/.X11-unix/X0");
+    display_scenario() { start_io(table, true); }
+    ~display_scenario() {
+        using namespace xos::mwh;
+        assert(release_linux_io_waits() && !table.close_all());
+        assert(!display.active() && !x11_bridge::connected && x11_bridge::opens == x11_bridge::closes);
+    }
+    i64 connect(u32 fd, u32 bytes = length) {
+        return display.connect(table, fd, reinterpret_cast<u64>(&name), bytes, copy_target);
+    }
+    void service() { assert(display.service(1, xos::mwh::notify_linux_display)); }
+    void open() {
+        assert(display.socket(table, 1, 1, 0) == 3 && !connect(3));
+    }
+};
+static void display_admission() {
+    using namespace xos::mwh;
+    namespace bridge = x11_bridge;
+    display_scenario s;
+    auto& t = s.table;
+    auto& display = s.display;
+    assert(display.socket(t, 2, 1, 0) == -97 && display.socket(t, 1, 2, 0) == -94);
+    assert(display.socket(t, 1, 0x101, 0) == -22 && display.socket(t, 1, 1, 1) == -93);
+    assert(display.socket(t, 1, 0x80801, 0) == 3);
+    assert(t.fcntl(3, 1, 0) == 1 && t.fcntl(3, 3, 0) == 0x802);
+    assert(s.connect(0) == -88 && s.connect(4) == -9 && s.connect(3, 2) == -22 && s.connect(3, 111) == -22);
+    assert(display.connect(t, 3, 1, s.length, copy_target) == -14);
+    expect_reply(call(100, 0, 3, 0, 1), -107);
+    expect_reply(call(100, 1, 3, 0, 1), -107);
+    expect_reply(call(100, 48, 3, 0), -107);
+    s.name.family = 2;
+    assert(s.connect(3) == -97);
+    s.name.family = 1;
+    s.name.path[sizeof("/tmp/.X11-unix/X0") - 2] = '1';
+    assert(s.connect(3) == -111);
+    s.name.path[sizeof("/tmp/.X11-unix/X0") - 2] = '0';
+    assert(s.connect(3, s.length - 2) == -111);
+    bridge::reject = true;
+    assert(s.connect(3) == -111 && !display.active() && !bridge::connected);
+    bridge::reject = false;
+    assert(!s.connect(3, sizeof(s.name)) && s.connect(3) == -106);
+    assert(display.socket(t, 1, 1, 0) == 4 && s.connect(4) == -111);
+    assert(t.eventfd(1, 0) == 5);
+    host_rights_message rights;
+    expect_reply(call(100, 46, 3, rights.address()), -95);
+    assert(t.get(5)->references == 1);
+    expect_reply(call(100, 55, 3, 1, 17), -92);
+    assert(!t.close(3) && !display.active());
+    std::memmove(s.name.path + 1, s.name.path, sizeof("/tmp/.X11-unix/X0"));
+    s.name.path[0] = 0;
+    assert(s.connect(4, s.length + 1) == -111 && !s.connect(4));
+    assert(t.dup(4) == 3 && !t.close(4) && display.active());
+    auto* held = t.pin(3);
+    assert(held && !t.close(3) && display.active() && !t.unpin(*held) && !display.active());
+    for (u32 i = 0; i < linux_descriptors::socket_limit; ++i) assert(display.socket(t, 1, 1, 0) >= 0);
+    assert(display.socket(t, 1, 1, 0) == -23);
+    assert(!t.close(3) && display.socket(t, 1, 1, 0) == 3 && !s.connect(3));
+    std::puts("MWH_THREAD_HOST display_admission_names_rights_capacity_and_last_pin PASS");
+}
+static void display_vectors() {
+    using namespace xos::mwh;
+    namespace bridge = x11_bridge;
+    display_scenario s;
+    s.open();
+    u8 bytes[2048]{};
+    for (u32 index = 0; index < sizeof(bytes); ++index) bytes[index] = static_cast<u8>(index);
+    const auto address = reinterpret_cast<u64>(bytes);
+    expect_reply(call(100, 1, 3, address, 2048), 2048);
+    u64 vectors[]{address + 1, 1, address, 2};
+    const auto vector_address = reinterpret_cast<u64>(vectors);
+    assert(call(101, 20, 3, vector_address, 2).action == thread_action::consumed);
+    vectors[0] = address;
+    s.service();
+    assert(interrupted_tids.empty() && bridge::sent.empty());
+    bridge::send_limit = 2;
+    s.service();
+    capture_poll(101);
+    assert(completion_values.back() == 2 && bridge::sent.size() == 2);
+    bridge::send_limit = 2048;
+    s.service();
+    s.service();
+    assert(bridge::sent.size() == 2050 && !std::memcmp(bytes, bridge::sent.data(), 2048));
+    assert(bridge::sent[2048] == 1 && bridge::sent[2049] == 0);
+    vectors[0] = address + 1;
+    assert(call(101, 19, 3, vector_address, 2).action == thread_action::consumed);
+    vectors[0] = address;
+    assert(!s.table.close(3) && s.display.active() && s.table.eventfd(71, 0) == 3);
+    bridge::source[0] = 79;
+    bridge::source[1] = 43;
+    bridge::incoming = 2;
+    s.service();
+    capture_poll(101);
+    assert(completion_values.back() == 2 && bytes[0] == 43 && bytes[1] == 79);
+    assert(!s.display.active() && s.table.get(3)->counter == 71);
+    std::puts("MWH_THREAD_HOST display_blocked_vector_snapshot_short_write_wrap_and_fd_reuse PASS");
+}
+static void display_readiness() {
+    using namespace xos::mwh;
+    namespace bridge = x11_bridge;
+    display_scenario s;
+    s.open();
+    expect_reply(call(100, 291), 4);
+    host_epoll_event interest{0x80000001, 12, 34}, output{};
+    expect_reply(call(100, 233, 4, 1, 3, reinterpret_cast<u64>(&interest)), 0);
+    const auto out = reinterpret_cast<u64>(&output);
+    assert(call(101, 232, 4, out, 1, 250).action == thread_action::consumed);
+    s.service();
+    assert(interrupted_tids.empty());
+    bridge::source[0] = 65;
+    bridge::incoming = 1;
+    s.service();
+    capture_poll(101);
+    assert(output.events == 1 && output.low == 12 && output.high == 34 && completion_values.back() == 1);
+    expect_reply(call(101, 232, 4, out, 1, 0), 0);
+    bridge::source[0] = 66;
+    bridge::incoming = 1;
+    s.service();
+    expect_reply(call(101, 232, 4, out, 1, 0), 1);
+    u8 bytes[2]{};
+    const auto dst = reinterpret_cast<u64>(bytes);
+    u64 vectors[]{dst, 1, 1, 1};
+    expect_reply(call(100, 19, 3, reinterpret_cast<u64>(vectors), 2), -14);
+    assert(s.table.get(3)->socket_bytes() == 2);
+    expect_reply(call(100, 45, 3, dst, 2, 2), 2);
+    assert(bytes[0] == 65 && bytes[1] == 66);
+    expect_reply(call(100, 0, 3, dst, 2), 2);
+    host_poll_fd row{3, 1, 0};
+    assert(call(101, 7, reinterpret_cast<u64>(&row), 1, 250).action == thread_action::consumed);
+    bridge::eof = true;
+    s.service();
+    capture_poll(101);
+    assert(row.revents == 0x11 && !s.display.active());
+    expect_reply(call(100, 0, 3, dst, 2), 0);
+    expect_reply(call(100, 44, 3, dst, 1, 0x4000), -32);
+    assert(s.display.socket(s.table, 1, 1, 0) == 5 && !s.connect(5));
+    assert(!s.table.close(3) && s.display.active());
+    std::puts("MWH_THREAD_HOST display_poll_epoll_repeated_edges_efault_eof_and_reconnect PASS");
+}
 int main() {
+    display_admission();
+    display_vectors();
+    display_readiness();
     namespaces();
     futex_updates();
     robust_pending();

@@ -12,12 +12,13 @@ struct initial_area {
 struct launch_message {
     u64 binding, target;
     u32 ack_token, area_count;
+    u64 display_service;
     initial_area areas[32];
 };
 static_assert(sizeof(launch_message) <= process_pipe_bytes);
 bool read_exact(file::client &files, u32 handle, u64 offset, void *buffer, u32 length);
 
 int broker_main();
-int launch(int argc, const char *const *argv);
+int launch(int argc, const char *const *argv, bool enable_x11);
 void diagnostic(const char *message, i64 value);
 } // namespace xos::mwh

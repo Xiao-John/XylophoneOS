@@ -13,6 +13,9 @@
 Linux x86-64 ET_DYN 主程序基址 0x40000000，PT_INTERP 基址 0x50000000。
 用户态 reader 校验 PHDR/LOAD 几何、溢出、权限、入口、解释器与页重叠；不改输入 ELF。
 launcher 提供 argc/argv、LC_ALL=C、auxv、实际随机字节与无 vDSO 的启动栈。
+受控桌面可使用 `interactium-session /bin/mwh --x11 /bin/program [args]`。此时
+launcher 给 Linux 启动环境加入 `DISPLAY=:0`，只向原生 broker 授予普通窗口客户身份。
+[显示连接的范围与寿命](mwh_linux_descriptors.md#显示连接)由 broker 管理。
 HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖。
 其 glibc/TLS 与 XOS broker 运行库分别构建、分别锁定。
 
@@ -51,7 +54,7 @@ HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖
    失败事务、mremap、madvise 和文件截断/SIGBUS。目前固定页替换中途失败会撤销实例，
    不向应用返回成功或允许应用在半更新状态继续。文件 EOF 后整页暂设 NONE，访问为
    执行域故障，尚未转换为 Linux SIGBUS。原生栈等受保留区不纳入本片页操作。
-5. 网络、X11/Mobius、输入法、剪贴板及微信交互与持久化。
+5. 网络、X11/Mobius 完整协议及真实应用验收、输入法、剪贴板及微信交互与持久化。
 
 FD 上限256，read 每次最多4096字节，console write/writev按原生256字节上限返回
 真实短写，writev最多16项，受 sys128 每 token
@@ -66,3 +69,25 @@ FD 上限256，read 每次最多4096字节，console write/writev按原生256字
 探针；单核/四核分别执行 true、VM 语义、echo、损坏 ELF、缺失文件、父目录路径和
 再次 true，每次核对页/任务/完成记录回到基线，保留原始串口。完整微信能力依照
 [初版设计](../plans/mwh_initial_design.md) 的后续模块验收。
+
+## 私有 X11 连接
+
+`--x11` 仅在有桌面委托时启用。Linux 客户使用本地显示 0，协议桥独占
+Interactium 客户会话，Linux 端只见 XID。每个 broker 同时容纳一条活动连接、
+一个根屏、一个无边框子窗口（至多 800 × 600，24 位 TrueColor）和 16 个 GC。
+连接重开会清空 XID、输入和回复队列。窗口映射时按背景色首次提交并投递所选事件，
+取消映射时销毁原生窗口，重新映射时重画背景。
+
+- 接受小端 X11.0，认证名称和数据长度都为零。身份由私有桌面委托提供。
+  请求允许分片、合并和短写，单个请求最多 16 KiB，回复队列 2 KiB。
+  无法确定下一帧边界的长度、错误握手或原生传输中断会关闭连接。
+- 支持创建和修改窗口的背景色、无边框颜色及有限事件掩码，映射、取消映射、
+  销毁、几何、逻辑输入焦点、GC 前景色、ClearArea、PolyFillRectangle、
+  QueryExtension 和 NoOperation。扩展查询均答不存在。未知操作返回核心错误。
+  填充先裁剪并核完整工作量，单请求最多绘制四个整屏的像素。
+- 输入覆盖 PS/2 普通键码 1–88、三键和指针移动，按掩码分派。
+  GetInputFocus 返回已映射的逻辑子窗口或根，不赋予原生抢焦点权限。
+  客体证据覆盖原版 XCB 映射、Expose、按键、矩形绘制、销毁和资源回收。
+  多客户、任意 X 应用、扩展、输入法与微信仍需各自的运行证据。
+
+[实测与重放](../work_log/7fea72db_mwh_x11_interactium.md)

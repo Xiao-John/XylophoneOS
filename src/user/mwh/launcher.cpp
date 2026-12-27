@@ -3,6 +3,7 @@
 #include "linux_identity.hpp"
 #include "runtime.hpp"
 #include <string.h>
+#include <xos/interactium_control.hpp>
 #include <xos/thread_abi.hpp>
 namespace xos::mwh {
 namespace ed = execution_domain;
@@ -80,7 +81,7 @@ static bool load_image(u64 pid, const char *path, u64 base, image_plan &plan) {
     return ok;
 }
 static bool make_stack(u64 pid, int argc, const char *const *argv, const image_plan &main,
-                       const image_plan &interp, u64 &sp) {
+                       const image_plan &interp, u64 &sp, bool enable_x11) {
     memset(stack, 0, sizeof(stack));
     u64 top = sizeof(stack), pointers[32]{};
     if (argc < 1 || argc > 24)
@@ -97,7 +98,8 @@ static bool make_stack(u64 pid, int argc, const char *const *argv, const image_p
         if (!(pointers[i] = put(argv[i])))
             return false;
     u64 env = put("LC_ALL=C"), exec_name = pointers[0];
-    if (!env)
+    const u64 display = enable_x11 ? put("DISPLAY=:0") : 0;
+    if (!env || (enable_x11 && !display))
         return false;
     top = (top - 16) & ~u64{15};
     u64 random = process_stack_bottom + top;
@@ -110,6 +112,7 @@ static bool make_stack(u64 pid, int argc, const char *const *argv, const image_p
         words[n++] = pointers[i];
     words[n++] = 0;
     words[n++] = env;
+    if (enable_x11) words[n++] = display;
     words[n++] = 0;
     auto aux = [&](u64 key, u64 value) {
         words[n++] = key;
@@ -156,7 +159,7 @@ static i64 prepare_broker(u64 child, void *context) {
         setup.target = request.entries[0].target;
     return result;
 }
-int launch(int argc, const char *const *argv) {
+int launch(int argc, const char *const *argv, bool enable_x11) {
     ed::information_waits info{};
     if (!ed::available_waits(info) || !files.init())
         return 125;
@@ -165,6 +168,15 @@ int launch(int argc, const char *const *argv) {
     int result = 125;
     u64 binding = 0;
     broker_setup setup{};
+    interactium::desktop_controller controller{};
+    interactium::desktop_launch admission{controller};
+    if (enable_x11) {
+        const auto error = controller.adopt_launcher();
+        if (error) {
+            diagnostic("MWH_X11_LAUNCHER_DENIED ", error);
+            return 125;
+        }
+    }
     if (sdk::syscall(sys_pipe_create, reinterpret_cast<u64>(&input)) ||
         sdk::syscall(sys_pipe_create, reinterpret_cast<u64>(&output)))
         goto done;
@@ -174,8 +186,12 @@ int launch(int argc, const char *const *argv) {
         setup.source = output.write_token;
         options.prepare_child = prepare_broker;
         options.prepare_context = &setup;
+        // Chain desktop admission after transferring the acknowledgement
+        // pipe. Only the native broker becomes a window client.
+        if (enable_x11) admission.install(options);
         const char *args[] = {"mwh", "--broker"};
         broker = sdk::spawn_file_options("/bin/mwh", 2, args, options);
+        if (enable_x11) admission.finish(broker);
     }
     if (broker < 0)
         goto done;
@@ -187,7 +203,7 @@ int launch(int argc, const char *const *argv) {
         u64 sp = 0;
         if (!load_image(target, argv[0], 0x40000000, main) || !main.interpreter[0] ||
             !load_image(target, main.interpreter, 0x50000000, interp) || interp.interpreter[0] ||
-            !make_stack(target, argc, argv, main, interp, sp)) {
+            !make_stack(target, argc, argv, main, interp, sp, enable_x11)) {
             diagnostic("MWH_LOAD_FAILED target=", target);
             goto done;
         }
@@ -205,6 +221,7 @@ int launch(int argc, const char *const *argv) {
         message.binding = binding;
         message.target = static_cast<u64>(target);
         message.ack_token = setup.target;
+        message.display_service = enable_x11 ? controller.service_pid() : 0;
         const image_plan *images[] = {&main, &interp};
         for (const auto *image : images)
             for (u32 i = 0; i < image->count; ++i) {
@@ -255,6 +272,7 @@ done:
         process_status s{};
         sdk::wait(broker, s);
     }
+    if (admission.pid) (void)controller.revoke(admission.pid, admission.generation);
     const u32 tokens[] = {input.read_token, input.write_token, output.read_token, output.write_token};
     for (u32 token : tokens)
         if (token)
@@ -267,9 +285,12 @@ extern "C" int xos_user_main(const xos::startup_info *startup) {
     int argc = static_cast<int>(startup->argc);
     if (argc == 2 && !strcmp(argv[1], "--broker"))
         return xos::mwh::broker_main();
-    if (argc < 2) {
-        xos::sdk::write(2, "usage: mwh /bin/program [args]\n", 30);
+    const bool enable_x11 = argc >= 2 && !strcmp(argv[1], "--x11");
+    const int first = enable_x11 ? 2 : 1;
+    if (argc <= first) {
+        constexpr char usage[] = "usage: mwh [--x11] /bin/program [args]\n";
+        xos::sdk::write(2, usage, sizeof(usage) - 1);
         return 2;
     }
-    return xos::mwh::launch(argc - 1, argv + 1);
+    return xos::mwh::launch(argc - first, argv + first, enable_x11);
 }

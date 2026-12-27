@@ -88,7 +88,8 @@ poll 也可等待已有就绪项的队列。
 
 每实例最多 64 对 AF_UNIX、SOCK_STREAM、protocol 0 的已连接端点。创建可附
 SOCK_NONBLOCK 和 SOCK_CLOEXEC。先预留两个描述和 FD，成功写回两项后一起发布。
-每向独立 2048 字节队列，按实际容量短读写。支持 read、write、地址参数为空的
+每向独立 2048 字节队列，按实际容量短读写。流支持 read、write、最多 16 项的
+readv、writev，以及地址参数为空的
 sendto、recvfrom，调用级 DONTWAIT、发送 NOSIGNAL 及接收 PEEK。跨环边界的
 两段都复制成功才推进队列。若第二段复制失败，先前写到用户缓冲的字节仍可能可见。
 
@@ -106,7 +107,31 @@ poll 和 epoll 可混合监听 eventfd 和本地套接字。读端有数据或�
 [shutdown(2)](https://man7.org/linux/man-pages/man2/shutdown.2.html)、
 [send(2)](https://man7.org/linux/man-pages/man2/send.2.html) 与
 [Linux 6.12 的 Unix 就绪处理](https://github.com/torvalds/linux/blob/v6.12/net/unix/af_unix.c#L3036-L3077)。
-本阶段只覆盖同一实例内的已连接端点。
+socketpair 的两端均属于同一实例。
+
+## 显示连接
+
+显式执行 `interactium-session /bin/mwh --x11 /bin/program [args]` 时，launcher
+采用由父进程委托的 Interactium 会话，通过既有子任务准备回调给原生 broker
+登记普通应用身份。Linux 目标仅在启动环境里取得 `DISPLAY=:0`。默认执行模式的
+socket 和 connect 返回 ENOSYS。
+
+- 显示模式只接受 AF_UNIX、SOCK_STREAM、protocol 0，允许 NONBLOCK 和 CLOEXEC。
+  每个 socket 占一个本地套接字对槽位。连接前读写和 shutdown 返回 ENOTCONN。
+- connect 只识别 `/tmp/.X11-unix/X0` 及其前置 NUL 的抽象地址。普通路径以首个 NUL
+  或传入长度为界，抽象名严格匹配长度。每个 broker 只允许一个活动连接。
+  其他显示地址或第二个连接返回 ECONNREFUSED。连接建立失败可重试。
+- 双向队列、短读写、阻塞引用和就绪等待与本地流共用。支持无附件的
+  sendmsg、recvmsg 和 FIONREAD。发送 SCM_RIGHTS 返回 EOPNOTSUPP，
+  查询 SO_PEERCRED 返回 ENOPROTOOPT。最后一个别名和阻塞引用释放后归还显示会话。
+- broker 每轮各处理一个连续的收发片段。所有线程停驻时，将下一次等待的绝对时限
+  限制在当前单调时间加 10 ms 以内，保留原有较早时限。收到数据和腾出写空间会
+  分别唤醒读写等待及相应的边沿订阅。对端断开后仍能读完队列，随后读返回 EOF，
+  非空写返回 EPIPE。重连使用新 socket。
+
+实现见 [linux_display.hpp](../../src/user/mwh/linux_display.hpp) 和
+[原生桥接口](../../src/user/mwh/x11_bridge.hpp)。这条通道只传输显示字节流，
+通用 Unix 路径服务、跨实例 FD 传递及桌面协议覆盖范围另行验收。
 
 ## 消息、身份与 SCM_RIGHTS
 
@@ -115,7 +140,7 @@ sendmsg、recvmsg 按 x86-64 的 56 字节 msghdr 解码。至多 8 个 iovec，
 4096 字节，仅接受 SOL_SOCKET 的 SCM_RIGHTS。每次合并为一批，至多 8 个
 普通文件、memfd、管道端点或 eventfd 引用，每向至多 4 批待取，满批返回 ENOBUFS。
 流式发送附件需要至少一字节负载。拒绝转送套接字、控制台及 epoll 队列。
-SO_PEERCRED 返回这一实例的虚拟进程身份，PID 1、UID 和 GID 1000。
+socketpair 上 SO_PEERCRED 返回这一实例的虚拟进程身份，PID 1、UID 和 GID 1000。
 启动辅助向量和 getuid 等调用取自同一份配置。
 
 - 等待前快照消息头和向量，并为发送附件保留独立引用。成功后引用移交队列。

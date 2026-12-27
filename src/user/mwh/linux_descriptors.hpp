@@ -53,6 +53,14 @@ struct linux_description {
     }
     bool is_epoll() const { return event_queue; }
     bool is_socket() const { return socket != nullptr; }
+    bool is_display() const { return socket && socket->display_; }
+    u32 socket_bytes() const { return socket ? socket->incoming_[socket_side].used : 0; }
+    template<class Copy>
+    i64 socket_transfer_parts(bool write, u64 length, Copy copy) {
+        if (!socket) return -88;
+        if (!socket->connected_) return -107;
+        return socket->incoming_[socket_side ^ (write ? 1 : 0)].transfer_parts(length, 0, copy, !write);
+    }
     bool is_seqpacket() const { return socket && socket->incoming_[socket_side].sequenced; }
     bool socket_has_packet() const { return socket && socket->incoming_[socket_side].packet_count != 0; }
     u32 socket_packet_size() const {
@@ -65,12 +73,16 @@ struct linux_description {
     }
     u32 socket_ready() const { return socket ? socket->ready(socket_side) : 0; }
     i64 socket_read(u64 address, u64 count, u32 flags_in, socket_copy copy) {
+        if (socket && !socket->connected_) return -107;
         return socket ? socket->incoming_[socket_side].transfer(address, count, flags_in, copy, true) : -88;
     }
     i64 socket_write(u64 address, u64 count, u32 flags_in, socket_copy copy) {
+        if (socket && !socket->connected_) return -107;
         return socket ? socket->incoming_[socket_side ^ 1].transfer(address, count, flags_in, copy, false) : -88;
     }
     i64 socket_writable(u64 count, bool attached) const {
+        if (socket && !socket->connected_) return -107;
+        if (attached && is_display()) return -95;
         return socket ? socket->incoming_[socket_side ^ 1].writable(count, attached) : -88;
     }
     bool socket_write_ready(u64 amount, bool attached = false) const {
@@ -78,13 +90,16 @@ struct linux_description {
         return socket && socket_writable(amount, attached) != -11;
     }
     i64 socket_write(u64 address, u64 count, u32 flags_in, socket_copy copy, linux_rights& held) {
+        if (socket && !socket->connected_) return -107;
         if (!socket) return -88;
+        if (held.count && is_display()) return -95;
         if (held.count > linux_rights::limit) return -90;
         if (held.count && held.owner != socket->table_) return -22;
         return socket->incoming_[socket_side ^ 1].transfer(address, count, flags_in, copy, false, &held);
     }
     i64 socket_peek(u64 count, const linux_rights*& attached) const {
         attached = nullptr;
+        if (socket && !socket->connected_) return -107;
         return socket ? socket->incoming_[socket_side].preview(count, attached) : -88;
     }
     i64 socket_consume(u32 amount) {
@@ -118,6 +133,7 @@ struct linux_description {
 };
 
 class linux_descriptors {
+    friend class linux_display;
 public:
     static constexpr u32 limit = 256;
     static constexpr u32 socket_limit = 64;

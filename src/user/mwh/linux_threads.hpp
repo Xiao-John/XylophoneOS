@@ -16,6 +16,8 @@ void configure_linux_signal_frames(bool available, bool interrupt_available = fa
                                    bool deadlines_available = false);
 void configure_linux_word_updates(bool available);
 class linux_descriptors;
+struct linux_description;
+bool notify_linux_display(u64 binding, const linux_description& peer, bool input, bool output);
 void configure_linux_descriptors(linux_descriptors* table);
 bool notify_linux_pollers(u64 binding, u64 except_tid = 0);
 bool service_linux_deadlines(u64 binding, u64& next_deadline);

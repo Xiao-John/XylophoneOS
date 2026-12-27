@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "profile": "ubuntu_22_04_amd64_x11_xcb",
+  "runtime_lock_sha256": "ed7da7883a8b0907813187343efeba293b7f36fed3e668c0e3d09f5dcce84498",
+  "thread_lock_sha256": "d7d2903837c5a0d98274f75813d3a88fc70a11be7a2af5cc4ed3efd5b08d2d13",
+  "thread_files_sha256": "4583c5ade531969365c5ee7681d4ef6fc4d214293ffc6d28d3da05c14b8d5dff",
+  "archives": [
+    {
+      "package": "libxcb1-dev",
+      "version": "1.14-3ubuntu3",
+      "url": "https://snapshot.ubuntu.com/ubuntu/20261209T000000Z/pool/main/libx/libxcb/libxcb1-dev_1.14-3ubuntu3_amd64.deb",
+      "bytes": 86470,
+      "sha256": "ca0c2bb04bd1e21a9087f03b28ff9f3aa8f77eb7294dc5be867bc9336c8bc9cc",
+      "members": {
+        "sysroot/usr/include/xcb/xcb.h": {
+          "path": "./usr/include/xcb/xcb.h",
+          "bytes": 22260,
+          "sha256": "c392acd168f8f5c7aefa87c16636c1fe6791115b4ca50e91d6d89a68a92d0a44"
+        },
+        "sysroot/usr/include/xcb/xproto.h": {
+          "path": "./usr/include/xcb/xproto.h",
+          "bytes": 385800,
+          "sha256": "23d9f86b65c003f615bf5448809e1e1fbcf97a8dee8eca3337f42dc445d79b63"
+        }
+      },
+      "notice": "licenses/mwh_x11_libxcb1_copyright.txt"
+    },
+    {
+      "package": "libxcb1",
+      "version": "1.14-3ubuntu3",
+      "url": "https://snapshot.ubuntu.com/ubuntu/20261209T000000Z/pool/main/libx/libxcb/libxcb1_1.14-3ubuntu3_amd64.deb",
+      "bytes": 49030,
+      "sha256": "9258f04136434e7a0ccd76041505421934284209693373cfa9c24acb3a641ec5",
+      "members": {
+        "rootfs/lib/x86_64-linux-gnu/libxcb.so.1": {
+          "path": "./usr/lib/x86_64-linux-gnu/libxcb.so.1.1.0",
+          "bytes": 166504,
+          "sha256": "aabc489094abd96c876d1c989a2da8a8aa6d28f5a676c4a84dd6d0a0c34aec5d"
+        }
+      },
+      "notice": "licenses/mwh_x11_libxcb1_copyright.txt"
+    },
+    {
+      "package": "libxau6",
+      "version": "1:1.0.9-1build5",
+      "url": "https://snapshot.ubuntu.com/ubuntu/20261209T000000Z/pool/main/libx/libxau/libxau6_1.0.9-1build5_amd64.deb",
+      "bytes": 7634,
+      "sha256": "551fa4101394af894f5f401285eeca9756da94bb31ecb08ed36a549ec580cd10",
+      "members": {
+        "rootfs/lib/x86_64-linux-gnu/libXau.so.6": {
+          "path": "./usr/lib/x86_64-linux-gnu/libXau.so.6.0.0",
+          "bytes": 18720,
+          "sha256": "98343a8324ea62ed75a13c923ed5dea96b7a8ad41aeba9f18126c4cbf7178064"
+        }
+      },
+      "notice": "licenses/mwh_x11_libxau6_copyright.txt"
+    },
+    {
+      "package": "libxdmcp6",
+      "version": "1:1.1.3-0ubuntu5",
+      "url": "https://snapshot.ubuntu.com/ubuntu/20261209T000000Z/pool/main/libx/libxdmcp/libxdmcp6_1.1.3-0ubuntu5_amd64.deb",
+      "bytes": 10904,
+      "sha256": "6f6c869dcfc072fa77d24b72ba127bdf15d606bdffbeba4314fb39f4f324363d",
+      "members": {
+        "rootfs/lib/x86_64-linux-gnu/libXdmcp.so.6": {
+          "path": "./usr/lib/x86_64-linux-gnu/libXdmcp.so.6.0.0",
+          "bytes": 26800,
+          "sha256": "1dc3ff1269a5ede69ef9a8ec2436d73fccbcd10531055b359292e0bde4e29b46"
+        }
+      },
+      "notice": "licenses/mwh_x11_libxdmcp6_copyright.txt"
+    },
+    {
+      "package": "libbsd0",
+      "version": "0.11.5-1",
+      "url": "https://snapshot.ubuntu.com/ubuntu/20261209T000000Z/pool/main/libb/libbsd/libbsd0_0.11.5-1_amd64.deb",
+      "bytes": 44760,
+      "sha256": "09367acdf59f28ffb71ba7bc36c516cff03b2765930cf9be7bb7ea7273e4c312",
+      "members": {
+        "rootfs/lib/x86_64-linux-gnu/libbsd.so.0": {
+          "path": "./usr/lib/x86_64-linux-gnu/libbsd.so.0.11.5",
+          "bytes": 89096,
+          "sha256": "e4ad21c203d8e8b9b7f49071311339af6b438026e1ad236403e3b379b022f23d"
+        }
+      },
+      "notice": "licenses/mwh_x11_libbsd0_copyright.txt"
+    },
+    {
+      "package": "libmd0",
+      "version": "1.0.4-1build1",
+      "url": "https://snapshot.ubuntu.com/ubuntu/20261209T000000Z/pool/main/libm/libmd/libmd0_1.0.4-1build1_amd64.deb",
+      "bytes": 22964,
+      "sha256": "bcdad5e400aeb660f0337a1c5c1a77e3effa91d0803e64ce2d000e9006f67cdb",
+      "members": {
+        "rootfs/lib/x86_64-linux-gnu/libmd.so.0": {
+          "path": "./usr/lib/x86_64-linux-gnu/libmd.so.0.0.5",
+          "bytes": 47472,
+          "sha256": "bb376813876bb214535bbbdac70f2c0c4b00baecb81557dab78a79518248df06"
+        }
+      },
+      "notice": "licenses/mwh_x11_libmd0_copyright.txt"
+    }
+  ]
+}

@@ -4,6 +4,32 @@
   "legacy_inventory": "legacy_mit_files.json",
   "components": [
     {
+      "name": "MWH Ubuntu X11 application qualification inputs",
+      "version": "Ubuntu 22.04 amd64 libxcb1 and libxcb1-dev 1.14-3ubuntu3, libxau6 1:1.0.9-1build5, libxdmcp6 1:1.1.3-0ubuntu5, libbsd0 0.11.5-1, libmd0 1.0.4-1build1",
+      "path": "tests/fixtures/mwh/x11_inputs.json",
+      "source": "https://snapshot.ubuntu.com/ubuntu/20261209T000000Z/",
+      "source_lock": "tests/fixtures/mwh/x11_inputs.json",
+      "license": "X11/MIT-style notices for XCB, Xau and Xdmcp, per-file terms for libbsd and libmd in package copyright notices",
+      "notices": [
+        "licenses/mwh_x11_libxcb1_copyright.txt",
+        "licenses/mwh_x11_libxau6_copyright.txt",
+        "licenses/mwh_x11_libxdmcp6_copyright.txt",
+        "licenses/mwh_x11_libbsd0_copyright.txt",
+        "licenses/mwh_x11_libmd0_copyright.txt"
+      ],
+      "used_in": [
+        "Local X11 guest qualification with the upstream Linux XCB headers and shared objects"
+      ],
+      "modifications": "No changes to the Ubuntu headers or shared objects. The temporary test root uses the verified regular file bytes under each library SONAME. No Ubuntu binaries are committed or included in a system release.",
+      "artifact_sha256": {
+        "licenses/mwh_x11_libxcb1_copyright.txt": "4f7cb9db6bf6542f5417e3d674c780d3a5fd12291a54d63054fb576ee0cfae80",
+        "licenses/mwh_x11_libxau6_copyright.txt": "118dd263a7b91c8f21c489f949bf13281dff9e766deea92b829dac4dce66601a",
+        "licenses/mwh_x11_libxdmcp6_copyright.txt": "1bcbb50f8603fe8b86d330bfa460b772ea04fbd3c70e4499f0768b5340b9fd6e",
+        "licenses/mwh_x11_libbsd0_copyright.txt": "3761714adb9c45fa588b77b372d6e75dcc9e6822cc2d6baa712007241aec714e",
+        "licenses/mwh_x11_libmd0_copyright.txt": "4365ef6255ad553fce69dd4bc0e093472c5d0e41b8ea493a545cc926ce171aa6"
+      }
+    },
+    {
       "name": "MWH Ubuntu Linux pthread qualification inputs",
       "version": "Ubuntu 22.04 libc6-dev 2.35-0ubuntu3.18; linux-libc-dev 5.15.0-208.218",
       "path": "tests/fixtures/mwh/thread_inputs.json",

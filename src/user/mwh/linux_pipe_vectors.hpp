@@ -32,7 +32,7 @@ public:
     }
 
     i64 transfer(linux_description& endpoint, bool write, u64 length, socket_copy copy) const {
-        return endpoint.pipe_transfer_parts(write, length, [&](u64 offset, void* buffer, u64 amount, bool to_user) -> i64 {
+        auto transfer_part = [&](u64 offset, void* buffer, u64 amount, bool to_user) -> i64 {
             u64 done = 0;
             for (u32 i = 0; i < count_ && done < amount; ++i) {
                 const auto& part = elements_[i];
@@ -48,7 +48,9 @@ public:
                 done += bytes;
             }
             return static_cast<i64>(done);
-        });
+        };
+        return endpoint.is_socket() ? endpoint.socket_transfer_parts(write, length, transfer_part)
+                                    : endpoint.pipe_transfer_parts(write, length, transfer_part);
     }
 };
 }

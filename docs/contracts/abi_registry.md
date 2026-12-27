@@ -385,6 +385,12 @@ The request is empty. The response is u32 flags (bit0 focused, bit1 event
 present), u32 reserved-zero, then the unchanged input payload or zeroes.
 The service never returns another client's focused object or identity.
 
+MU4 reserves hello bit4 `capability_text_clipboard`, operation 28
+`clipboard_write` and 29 `clipboard_read`. The target is the focused
+application window. The 16-byte prefix carries the delivered shortcut
+sequence, offset and total. See [the clipboard contract](mobius_clipboard.md)
+for consent, transfer bounds, atomic publication and session lifetime.
+
 The separate [desktop admission protocol](desktop_admission.md) uses existing
 sys81 control channels and sys90 observation. `interactium_control_abi.hpp`
 registers user-space version 1, 56-byte requests / 32-byte responses and operations

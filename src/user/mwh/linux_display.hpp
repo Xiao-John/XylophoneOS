@@ -10,10 +10,12 @@ namespace xos::mwh {
 class linux_display {
     linux_display_link link_{nullptr, x11_bridge::close};
 
-    static i64 check_address(u64 address, u32 length, socket_copy copy) {
-        constexpr char name[] = "/tmp/.X11-unix/X0";
-        struct unix_address { u16 family; u8 path[108]; } value{};
-        static_assert(sizeof(value) == 110);
+    static constexpr char name[] = "/tmp/.X11-unix/X0";
+    struct unix_address { u16 family; u8 path[108]; };
+    static_assert(sizeof(unix_address) == 110);
+
+    static i64 check_address(u64 address, u32 length, socket_copy copy, bool& abstract) {
+        unix_address value{};
         if (length <= sizeof(value.family) || length > sizeof(value)) return -22;
         if (!copy || !address || address > ~u64{0} - length ||
             copy(address, &value, length, false) != length) return -14;
@@ -26,6 +28,7 @@ class linux_display {
         for (u32 i = 0; i < sizeof(name) - 1; ++i)
             if (value.path[prefix + i] != static_cast<u8>(name[i])) return -111;
         if (bytes > end && value.path[end]) return -111;
+        abstract = prefix != 0;
         return 0;
     }
 
@@ -66,14 +69,45 @@ public:
         auto* pair = description->socket;
         if (!pair) return -88;
         if (pair->display_ != &link_ || pair->connected_) return -106;
-        const auto error = check_address(address, length, copy);
+        bool abstract = false;
+        const auto error = check_address(address, length, copy, abstract);
         if (error) return error;
         if (active()) return -111;
         const auto opened = x11_bridge::open();
         if (opened) return opened;
+        pair->abstract_peer_ = abstract;
         pair->connected_ = true;
         link_.active = pair;
         return 0;
+    }
+
+    // Linux copies a prefix bounded by the caller's signed length, then
+    // reports the full sockaddr length even when the prefix was empty.
+    // A socketpair and an unbound local endpoint have just sa_family_t.
+    static i64 socket_name(linux_descriptors& table, u32 fd, u64 address, u64 length,
+                           bool peer, socket_copy copy) {
+        auto* description = table.get(fd);
+        if (!description) return -9;
+        const auto* pair = description->socket;
+        if (!pair) return -88;
+        if (peer && !pair->connected_) return -107;
+        unix_address value{1, {}};
+        u32 full = sizeof(value.family);
+        if (peer && pair->display_) {
+            const u32 prefix = pair->abstract_peer_ ? 1 : 0;
+            for (u32 i = 0; i < sizeof(name) - 1; ++i)
+                value.path[prefix + i] = static_cast<u8>(name[i]);
+            // The abstract leading zero replaces the pathname's final NUL.
+            full += sizeof(name);
+        }
+        u32 capacity = 0;
+        if (!copy || !length || length > ~u64{0} - sizeof(capacity) ||
+            copy(length, &capacity, sizeof(capacity), false) != sizeof(capacity)) return -14;
+        if (capacity > 0x7fffffff) return -22;
+        const u32 count = capacity < full ? capacity : full;
+        if (count && (!address || address > ~u64{0} - count ||
+                      copy(address, &value, count, true) != count)) return -14;
+        return copy(length, &full, sizeof(full), true) == sizeof(full) ? 0 : -14;
     }
 
     // One contiguous segment per direction per broker turn bounds display

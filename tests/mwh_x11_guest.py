@@ -136,10 +136,14 @@ def run_window(guest, out, mode, baseline, counters, record):
     for marker in (b'MWH_TARGET_CODE 0', b'MWH_TARGET_OUTCOME 1', b'kind=exited code=0'):
         require(marker in reply, 'target, broker or launcher failed: ' + repr(reply[-1000:]))
     calls = Counter(int(number) for number in re.findall(rb'MWH_SYSCALL (\d+)\r?\n', reply))
+    peer = b'MWH_X11_PEER_PATH' if mode == 'path' else b'MWH_X11_PEER_ABSTRACT'
+    require(peer in reply and calls[51] and calls[52] >= 2, 'missing or incorrect X11 socket names')
     require(all(calls[number] for number in (41, 42, 20, 47, 7)), 'missing XCB transport calls')
     record['transport_syscalls'] = {name: calls[number] for name, number in
-                                    [('socket', 41), ('connect', 42), ('writev', 20), ('recvmsg', 47), ('poll', 7)]}
+                                    [('socket', 41), ('connect', 42), ('writev', 20), ('recvmsg', 47), ('poll', 7),
+                                     ('getsockname', 51), ('getpeername', 52)]}
     record['unsupported_syscalls'] = sorted(set(map(int, re.findall(rb'MWH_UNSUPPORTED syscall=(\d+)', reply))))
+    require(not {51, 52}.intersection(record['unsupported_syscalls']), 'socket name fallback')
     record['after'] = reclaim(guest, baseline)
     record['desktop_after'] = vacant(guest)
     require(record['desktop_after'] == counters, 'desktop resource capacity changed')

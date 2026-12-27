@@ -17,6 +17,11 @@ fixture = r'''
 #include <cstring>
 #include "linux_descriptors.hpp"
 #include "linux_socket.hpp"
+#include "linux_display.hpp"
+namespace xos::mwh::x11_bridge {
+i64 open() { return 0; }
+void close() {}
+}
 using namespace xos;
 
 constexpr u32 stream = 1, nonblock = 0x800, cloexec = 0x80000;
@@ -205,6 +210,57 @@ static void pair_rotation() {
     std::puts("MWH_SOCKET_HOST 64_pair_rotation_last_pin_and_recovery PASS");
 }
 
+static void socket_names() {
+    mwh::linux_display display;
+    scenario s;
+    auto& t = s.table;
+    auto query = [&](u32 fd, bool peer, u32 size, i64 expected, u32 full) {
+        std::memset(received, 0x5a, 110);
+        std::memcpy(bytes + 8, &size, 4);
+        assert(display.socket_name(t, fd, destination, base + 8, peer, copy_target) == expected);
+        u32 actual;
+        std::memcpy(&actual, bytes + 8, 4);
+        assert(actual == full && received[size < full ? size : full] == 0x5a);
+    };
+    assert(display.socket_name(t, 3, 0, 0, true, copy_target) == -9);
+    assert(display.socket_name(t, 1, 0, 0, false, copy_target) == -88);
+    assert(display.socket(t, 1, stream, 0) == 3);
+    assert(display.socket_name(t, 3, 0, 0, true, copy_target) == -107);
+    assert(display.socket_name(t, 3, destination, 0, false, copy_target) == -14);
+    query(3, false, 110, 0, 2);
+    assert(received[0] == 1 && !received[1]);
+    const u32 negative = 0xffffffff;
+    std::memcpy(bytes + 8, &negative, 4);
+    assert(display.socket_name(t, 3, destination, base + 8, false, copy_target) == -22);
+    const char path[] = "/tmp/.X11-unix/X0";
+    constexpr u32 full = 2 + sizeof(path);
+    for (u32 prefix = 0; prefix <= 1; ++prefix) {
+        std::memset(sent, 0, 110);
+        sent[0] = 1;
+        std::memcpy(sent + 2 + prefix, path, sizeof(path) - 1);
+        assert(!display.connect(t, 3, source, prefix ? full : full - 1, copy_target));
+        assert(t.dup(3) == 4 && !t.close(3));
+        for (u32 amount = 0; amount <= full + 2; ++amount) {
+            query(4, true, amount, 0, full);
+            assert(!std::memcmp(received, sent, amount < full ? amount : full));
+        }
+        query(4, false, 110, 0, 2);
+        assert(display.socket_name(t, 4, 0, base + 8, true, copy_target) == -14);
+        available = destination - base + 1;
+        assert(display.socket_name(t, 4, destination, base + 8, true, copy_target) == -14);
+        available = sizeof(bytes);
+        assert(!t.get(4)->shutdown(2));
+        query(4, true, 110, 0, full);
+        assert(!t.close(4) && !display.active());
+        if (!prefix) assert(display.socket(t, 1, stream, 0) == 3);
+    }
+    assert(!s.pair(3, 4));
+    query(3, true, 110, 0, 2);
+    assert(!t.close(3));
+    query(4, true, 110, 0, 2);
+    std::puts("MWH_SOCKET_HOST unix_names_truncation_alias_fault_shutdown_and_reuse PASS");
+}
+
 int main() {
     for (u32 i = 0; i < 4096; ++i) sent[i] = static_cast<u8>(17 * i + i / 251);
     flags_and_errors();
@@ -212,6 +268,7 @@ int main() {
     shutdown_and_lifetime();
     admission();
     pair_rotation();
+    socket_names();
 }
 '''
 

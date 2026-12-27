@@ -123,6 +123,30 @@ static int address_connect(const char *path) {
     return fd;
 }
 
+static int socket_names(int fd, int pathname) {
+    const char path[] = "/tmp/.X11-unix/X0";
+    const socklen_t family = offsetof(struct sockaddr_un, sun_path);
+    struct sockaddr_un local, peer;
+    socklen_t length = sizeof(local);
+    memset(&local, 0x5a, sizeof(local));
+    if (getsockname(fd, (struct sockaddr *)&local, &length) || length != family ||
+        local.sun_family != AF_UNIX || local.sun_path[0] != 0x5a) return 0;
+    length = sizeof(peer);
+    memset(&peer, 0x5a, sizeof(peer));
+    if (getpeername(fd, (struct sockaddr *)&peer, &length) || length != family + sizeof(path) ||
+        peer.sun_family != AF_UNIX || peer.sun_path[sizeof(path)] != 0x5a) return 0;
+    int abstract = !peer.sun_path[0];
+    if ((pathname && abstract) || memcmp(peer.sun_path + abstract, path, sizeof(path) - abstract))
+        return 0;
+    socklen_t truncated = family + 3;
+    memset(&local, 0x5a, sizeof(local));
+    if (getpeername(fd, (struct sockaddr *)&local, &truncated) || truncated != length ||
+        memcmp(&local, &peer, family + 3) || local.sun_path[3] != 0x5a) return 0;
+    if (abstract) mark("MWH_X11_PEER_ABSTRACT");
+    else mark("MWH_X11_PEER_PATH");
+    return 1;
+}
+
 int main(int argc, char **argv) {
     const char *display = getenv("DISPLAY");
     if (argc == 2 && !strcmp(argv[1], "--disabled")) {
@@ -145,6 +169,7 @@ int main(int argc, char **argv) {
         return 14;
     }
     if (!connection || xcb_connection_has_error(connection) || screen_index != 0) return 15;
+    if (!socket_names(xcb_get_file_descriptor(connection), argc == 2)) return 18;
     const xcb_setup_t *setup = xcb_get_setup(connection);
     if (!setup || setup->status != 1 || setup->protocol_major_version != 11 ||
         setup->protocol_minor_version || setup->roots_len != 1) return 16;

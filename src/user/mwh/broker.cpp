@@ -544,6 +544,8 @@ static i64 dispatch() {
                                                      static_cast<u32>(a[2])) : -38;
     case 42:
         return identity.display_service ? display.connect(descriptors, fd, a[1], static_cast<u32>(a[2]), copy) : -38;
+    case 51: case 52:
+        return display.socket_name(descriptors, fd, a[1], a[2], event.number == 52, copy);
     case 72:
         return descriptors.fcntl(fd, static_cast<u32>(a[1]), a[2]);
     case 77:

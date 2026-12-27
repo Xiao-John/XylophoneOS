@@ -109,6 +109,13 @@ poll 和 epoll 可混合监听 eventfd 和本地套接字。读端有数据或�
 [Linux 6.12 的 Unix 就绪处理](https://github.com/torvalds/linux/blob/v6.12/net/unix/af_unix.c#L3036-L3077)。
 socketpair 的两端均属于同一实例。
 
+getsockname 和 getpeername 使用 x86-64 Linux 的 2 字节 AF_UNIX family 和
+4 字节 socklen_t。未绑定的本地端及 socketpair 两端只返回 family。未连接的
+端点查询对端返回 ENOTCONN。显示连接保留建连时的名字形式，普通路径以 NUL
+结尾，抽象名以 NUL 开头且无额外尾字节。别名共享同一连接的名字。只复制用户
+容量允许的前缀，成功时写回完整地址长度，零容量不访问地址缓冲区。负容量
+返回 EINVAL，无法读写长度或地址返回 EFAULT。
+
 ## 显示连接
 
 显式执行 `interactium-session /bin/mwh --x11 /bin/program [args]` 时，launcher

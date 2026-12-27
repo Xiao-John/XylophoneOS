@@ -186,6 +186,7 @@ class linux_socket_pair {
     linux_descriptors* table_ = nullptr;
     linux_display_link* display_ = nullptr;
     bool connected_ = false;
+    bool abstract_peer_ = false;
     void disconnect() {
         if (display_ && display_->active == this) {
             display_->active = nullptr;
@@ -205,6 +206,7 @@ class linux_socket_pair {
         }
         table_ = table;
         display_ = nullptr;
+        abstract_peer_ = false;
         connected_ = true;
         endpoints_ = 2;
     }

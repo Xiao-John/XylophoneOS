@@ -102,6 +102,8 @@ def bind_native(build: Path, *, platform: str = "virt") -> dict:
             raise ValueError(f"Stale AArch64 input: {name}")
     required = {"kernel.elf", "BOOTAA64.EFI", ESP_NAME, "sdk/manifest.json",
                 "user_supervisor.elf", "user_files.elf", "user_console.elf"}
+    if platform == "apple_vz":
+        required.add("user_xew_agent.elf")
     if not required <= manifest["artifacts"].keys():
         raise ValueError("Missing native artifacts")
     for name, entry in manifest["artifacts"].items():

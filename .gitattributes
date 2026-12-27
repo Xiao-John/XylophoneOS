@@ -78,3 +78,4 @@ docs/reports/foundation_combined_second_20261129/h2_source_delta.diff whitespace
 src/ports/vim/patches/*.patch whitespace=-blank-at-eol,-space-before-tab
 # Preserve XEW's actual PTY line discipline, serial CRLF and final Xsh prompts.
 docs/reports/xew_apple_vz/*_serial.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/xew_agent/*_serial.log whitespace=-blank-at-eol,cr-at-eol

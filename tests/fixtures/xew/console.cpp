@@ -8,7 +8,7 @@ using namespace xos::virtio_console;
 
 int main() {
     page memory{};
-    queue rx{&memory, 0x2000, 0, true, false};
+    queue rx{&memory, 0x2000, 0, 0, false};
     u32 bytes = 0;
     assert(!rx.submit(0) && !rx.submit(buffer_size - 1) && !rx.submit(buffer_size + 1));
     for (u32 i = 0; i < 65538; ++i) {
@@ -31,7 +31,7 @@ int main() {
     entry = {0, 1};
     ++memory.used.index;
     assert(rx.poll(bytes) == device_io && rx.pending);
-    queue tx{&memory, 0x3000, memory.used.index, false, false};
+    queue tx{&memory, 0x3000, memory.used.index, 1, false};
     assert(tx.submit(1) && !memory.descriptors[0].flags);
     auto& sent = memory.used.entries[tx.head % queue_size];
     sent = {0, 1};

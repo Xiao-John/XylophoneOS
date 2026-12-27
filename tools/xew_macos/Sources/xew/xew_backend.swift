@@ -5,20 +5,7 @@ import Foundation
 import Virtualization
 
 let profile = "apple_vz_aarch64_v1"
-
-struct xew_error: Error {
-    let message: String
-    let status: Int32
-    init(_ message: String, _ status: Int32 = 1) {
-        self.message = message
-        self.status = status
-    }
-}
-
-func error_summary(_ error: Error) -> String {
-    let original = error as NSError
-    return "domain=\(original.domain) code=\(original.code)"
-}
+let trace_agent = ProcessInfo.processInfo.environment["XEW_TRACE"] == "1"
 
 private struct file_identity: Hashable {
     let device: dev_t
@@ -98,7 +85,7 @@ final class instance_files {
         }
     }
 
-    func configuration() throws -> VZVirtualMachineConfiguration {
+    func configuration(agent: Bool) throws -> VZVirtualMachineConfiguration {
         let configuration = VZVirtualMachineConfiguration()
         let platform = VZGenericPlatformConfiguration()
         guard let data = try handles[2].read(upToCount: 4097), data.count <= 4096,
@@ -120,8 +107,15 @@ final class instance_files {
         // Match the guest's two-queue, single-port Virtio console. Apple's
         // multiport configuration expects a separate control handshake.
         let port = VZVirtioConsoleDeviceSerialPortConfiguration()
-        port.attachment = VZFileHandleSerialPortAttachment(
-            fileHandleForReading: .standardInput, fileHandleForWriting: .standardOutput)
+        if agent {
+            configuration.socketDevices = [VZVirtioSocketDeviceConfiguration()]
+            let log = trace_agent ? FileHandle.standardError : FileHandle(forWritingAtPath: "/dev/null")
+            guard let log else { throw xew_error("host_resource command console") }
+            port.attachment = VZFileHandleSerialPortAttachment(fileHandleForReading: nil, fileHandleForWriting: log)
+        } else {
+            port.attachment = VZFileHandleSerialPortAttachment(
+                fileHandleForReading: .standardInput, fileHandleForWriting: .standardOutput)
+        }
         configuration.serialPorts = [port]
         return configuration
     }

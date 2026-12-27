@@ -126,6 +126,7 @@ def build(output: Path, trusted_virtio: bool = False, platform: str = "virt") ->
         scratch = Path(folder)
         (scratch / "build_info.hpp").write_text(
             f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_CAPACITY_PROBE 0\n#define XOS_COW_SELF_CHECK 1\n'
+            f'#define XOS_HOST_AGENT {int(platform == "apple_vz")}\n'
             f'#define XOS_BLOCK_VIRTIO_INSTANCE {17 if trusted_virtio and platform == "virt" else 0}u\n', encoding="ascii")
 
         def run(tool: list[str], *args) -> None:

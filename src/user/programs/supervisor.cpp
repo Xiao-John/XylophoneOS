@@ -18,6 +18,7 @@
 #include <xos/file_abi.hpp>
 #include <xos/file_client.hpp>
 #include <xos/text.hpp>
+#include "../services/persistent_recovery.hpp"
 #include <xos/thread_abi.hpp>
 #include <xos/device.hpp>
 #include <xos/net_client.hpp>
@@ -60,15 +61,6 @@ u64 pcm_service_pid;
 #ifdef XOS_NET_STATIC_INSTANCE
 bool network_service_configured;
 #endif
-
-// The transaction directory is a durable recovery marker. Only a definite
-// not-found result permits ordinary startup or release of the admission guard.
-i64 persistent_marker_status(const char* path) {
-    file::client files;
-    if (!files.init()) { return static_cast<i64>(file::status::io); }
-    u32 size = 0, attributes = 0;
-    return files.stat_info(path, size, attributes);
-}
 
 void show_files_resources() {
     file::client files;
@@ -174,9 +166,8 @@ void show_storage_resources() {
 }
 
 bool marker_is_absent() {
-    return persistent_marker_status("/var/lib/xypm/transaction") == static_cast<i64>(file::status::not_found) &&
-           persistent_marker_status("/var/lib/xypm/txdata") == static_cast<i64>(file::status::not_found) &&
-           persistent_marker_status("/var/lib/xypm/transaction_commit") == static_cast<i64>(file::status::not_found);
+    file::client files;
+    return files.init() && user::transaction_absent(files);
 }
 
 void quiet_boot_demos() {

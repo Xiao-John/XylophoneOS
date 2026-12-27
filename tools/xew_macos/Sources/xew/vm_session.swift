@@ -44,17 +44,23 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
     private let machine: VZVirtualMachine
     private var sources: [DispatchSourceSignal] = []
     private var requested_signal: Int32?
+    private let request: agent_request?
+    private var channel: agent_channel?
+    private var answer: Result<agent_reply, xew_error>?
     private var stopping = false
     private var status: Int32?
     private let session_id = UUID().uuidString
 
-    init(_ configuration: VZVirtualMachineConfiguration) {
+    init(_ configuration: VZVirtualMachineConfiguration, request: agent_request?) {
+        self.request = request
         machine = VZVirtualMachine(configuration: configuration)
         super.init()
         machine.delegate = self
     }
 
     private func event(_ message: String) {
+        if request != nil && !trace_agent && !message.contains("state=failed") &&
+            !message.contains("sync=unconfirmed") { return }
         diagnostic("\(message) profile=\(profile) instance=\(session_id) time_ns=\(DispatchTime.now().uptimeNanoseconds)")
     }
 
@@ -75,14 +81,29 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
     }
 
     private func stop_if_ready() {
-        guard let number = requested_signal, status == nil, !stopping, machine.canStop else { return }
+        guard (requested_signal != nil || answer != nil), status == nil, !stopping, machine.canStop else { return }
         stopping = true
-        event("state=stopping mode=force signal=\(number)")
+        channel?.close()
+        let code: Int32
+        let reason: String
+        if let number = requested_signal {
+            code = 128 + number
+            reason = "reason=forced_stop sync=unconfirmed"
+            event("state=stopping mode=force signal=\(number)")
+        } else if case .success = answer {
+            code = 0
+            reason = "reason=agent_stop sync=confirmed"
+            event("state=stopping mode=agent")
+        } else {
+            code = 125
+            reason = "reason=channel_failure sync=unconfirmed"
+            event("state=stopping mode=force")
+        }
         machine.stop { [self] error in
             if let error {
                 finish(1, "state=failed operation=stop virtualization_error \(error_summary(error))")
             } else {
-                finish(128 + number, "state=stopped reason=forced_stop sync=unconfirmed")
+                finish(code, "state=stopped \(reason)")
             }
         }
     }
@@ -101,10 +122,21 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
             sources.append(source)
         }
         defer {
+            channel?.close()
             terminal.restore()
             for source in sources { source.cancel() }
         }
-        try terminal.enter()
+        if let request {
+            let stream = agent_channel(request) { [weak self] result in
+                guard let self, !self.stopping, self.status == nil else { return }
+                self.answer = result
+                self.stop_if_ready()
+            }
+            channel = stream
+            try stream.start(machine)
+        } else {
+            try terminal.enter()
+        }
         event("state=starting operation=start")
         machine.start { [self] result in
             switch result {
@@ -117,6 +149,9 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
             }
         }
         while status == nil { CFRunLoopRun() }
+        if let request, let answer, status == 0 || status == 125 {
+            return try answer.get().deliver(request)
+        }
         return status ?? 1
     }
 }

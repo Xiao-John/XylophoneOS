@@ -9,6 +9,8 @@ namespace xos::platform {
 u64 console_device_instance();
 u64 console_device_rights();
 u64 work_device_instance();
+// Optional authenticated host-service transport on profiles that select it.
+u64 host_channel_instance();
 void start_console_transport();
 void stop_console_transport();
 i64 take_console_output(u8* bytes, u64 length);

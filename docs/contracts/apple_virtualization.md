@@ -2,8 +2,9 @@
 
 # XEW Apple Virtualization guest profile v1
 
-状态：M2 通过。Apple Silicon 上已实测 EFI、Xsh 双向控制台、独立 SDK 程序和
-工作盘冷启动读回。[复现入口](../../tools/xew_macos/README.md) · [验收](../reports/xew_apple_vz/README.md)
+状态：M4 通过。Apple Silicon 上已实测 EFI、Xsh 双向控制台、独立 SDK 程序、
+文件交换、进程返回和工作盘冷启动读回。[复现入口](../../tools/xew_macos/README.md) ·
+[控制台](../reports/xew_apple_vz/README.md) · [命令](../reports/xew_agent/README.md)
 
 XEW 表示 **XOS Everywhere**。`xew` 是 macOS 宿主侧命令和服务名称。
 本契约只定义 Apple Silicon macOS 宿主上的 AArch64 XOS guest。Intel Mac、x86-64
@@ -30,7 +31,7 @@ EFI 变量、磁盘、控制台和 guest agent。XOS 内核不依赖 Apple API�
 | console | Virtio console，双向 |
 | storage | Virtio block，单个可写工作盘 |
 | network | v1 禁用 |
-| guest_agent | v1 设计，M0–M2 可暂未启用 |
+| guest_agent | 命令启动使用 Virtio socket，交互启动使用控制台 |
 
 该 profile 不复用 `aarch64_virt` 的 QEMU `virt-10.0`、GICv2、PL011 或固定 PCI
 BDF 假设。现有 QEMU virt 仍保留自己的 profile 和资格记录。
@@ -64,7 +65,7 @@ xew_instance_config_v1 {
 
 ## 4. 宿主 backend 接口
 
-下列接口描述目标服务。M2 的 Swift CLI 已实现配置、实例初始化、启动、控制台和强停。
+下列接口描述目标服务。Swift CLI 已实现配置、实例初始化、启动、控制台、命令会话、同步停止和强停。
 常驻实例服务、暂停与恢复接口另行验收。接口是 Swift/Objective-C 宿主层的
 版本化协议，字段使用固定宽度类型，错误不得依赖 Foundation 异常字符串。
 
@@ -108,6 +109,7 @@ starting/running/paused/stopping → failed
 | machine identity | `VZGenericMachineIdentifier.dataRepresentation` |
 | work disk | `VZDiskImageStorageDeviceAttachment` + `VZVirtioBlockDeviceConfiguration` |
 | bidirectional console | `VZVirtioConsoleDeviceSerialPortConfiguration` + `VZFileHandleSerialPortAttachment` |
+| agent | `VZVirtioSocketDeviceConfiguration`、`VZVirtioSocketListener`、`VZVirtioSocketConnection` |
 | lifecycle | `VZVirtualMachine.start`, `pause`, `resume`, `stop` |
 
 宿主必须将 ESP 配置为只读，将工作盘配置为可写，并保证两个镜像是不同的 regular file。
@@ -138,8 +140,7 @@ profile。Apple 的 EL0 驱动使用 VERSION_1、两条 split queue 和轮询。
 guest agent 是 XOS 用户态服务。它不增加 Apple 专用 syscall，也不让宿主直接访问
 guest 内核对象。
 
-传输抽象为 `agent_channel_v1`。Apple backend 的首选承载是 Virtio socket。M0–M2
-可以只提供控制台，直到 XOS guest 具备该通道。
+传输抽象为 `agent_channel_v1`，由 Apple 的 Virtio socket 承载。每个连接绑定当前 VM。
 
 每条消息使用 32 字节小端头：
 
@@ -161,7 +162,7 @@ v1 消息类型：
 | 3 | `exec` | 启动一个用户态程序并返回退出码 |
 | 4 | `import` | 将有限文件内容写入 guest 文件服务 |
 | 5 | `export` | 从 guest 文件服务读取有限文件内容 |
-| 6 | `shutdown` | 请求 guest 进行正常关闭 |
+| 6 | `shutdown` | 停止接单并同步 Files，回执后由宿主停止 VM |
 
 agent 对每个 `request_id` 只发送一个最终结果。宿主断开或 guest agent 退出时，
 所有未完成请求返回 `agent_closed`，迟到的消息不得匹配新实例。
@@ -240,3 +241,46 @@ DMA。初始 console 和 Files 按内核认证身份分别取得唯一 modern Vi
 同类设备歧义拒绝。普通 grant 保持拒绝。允许 64 位 PCI MMIO，DMA 数据页仍限 DMA32。
 首个 DMA 对象之前要求设备 reset 归零，撤权时沿用 BME 清除、状态观察和隔离页机制。
 服务通过已有反向标准流搬运字节。驱动使用轮询，时钟和调度使用 GICv3 的 CNTV PPI 27。
+
+## 13. 命令通道
+
+命令模式可加一块现代 Virtio socket（1af4:1053）。用户态 XEW 服务通过独占 op12
+领取该功能，向宿主 CID 2 的 4050 端口发起 STREAM 连接。每次启动只承载一个有序会话。
+客体从配置空间读取 CID，源端口 4051。用户态服务持有 RX、TX、event 三条 split
+queue，以 STREAM 确认、credit 计数、复位事件和长度检查维护同一条连接。
+命令启动只有 Files、xew_agent、console 三个服务。agent 无 supervisor 身份，
+从单独的普通 Files 会话读取 ELF。一级创建额度只允许启动普通直接子进程。
+缺少设备的交互启动继续使用 M2 的拓扑，控制台只传送串口字节。
+
+XEW1 帧沿用第 7 节，request_id 从 1 起逐次加一。响应的 message_type 为请求类型
+与 0x80000000 按位或的结果。响应体前 32 字节为 i32 result、u32 outcome、i64 code、u64 pid、
+u32 stdout_bytes、u32 stderr_bytes，随后顺序携带两个字节串。所有结构均小端，
+payload 包括固定前缀在内最多 65536 字节。exec 的成功结果来自 wait，outcome 沿用
+process_outcome。其他响应的 outcome、code 和 pid 为零。请求方先等到当前响应才可发下一帧。
+ping、query、shutdown 的请求体为空。exec 为 u32 argc 加 argc 个 NUL 结尾的 UTF-8
+字符串。import 为单个文件名、NUL 和原始字节。export 为单个文件名和 NUL。
+文件传输限 /xew 下的单个普通文件，工作盘由 Files 服务读写。
+
+启动类型由宿主是否提供该设备选择。关闭应答表示受控会话已停止接单且 Files 同步成功，
+宿主随后调用 VZ stop。没有应答时明确返回通道错误或超时。宿主强停与客体自行断电另计。
+
+单次 CLI 调用发送一个操作，收到完整响应后另发 shutdown。文件名、参数和文件上限
+见[用户接口](../../tools/xew_macos/README.md#编译传入执行取回)。四字节 argc 与所有
+NUL 计入 exec 的 15360 字节上限。回复 result 取值定义如下。
+
+| result | 含义 | 宿主行为 |
+|---:|---|---|
+| 0 | 成功 | exec 按 wait 状态交付，其余返回 0 |
+| 1 | invalid | 无效请求，125 |
+| 2 | unavailable | 资源不可用，125 |
+| 3 | io | Files、管道或 wait 失败，125 |
+| 4 | launch | 程序装载或启动失败，127 |
+| 5 | overflow | stdout 与 stderr 总量超过 65504 字节，排空后返回 125 |
+| 6 | recovery | xypm 事务未能确认缺席，125 |
+| 7 | timeout | 程序运行达到 30 秒，125 |
+
+错误响应只含 result，其余字段和输出长度清零。成功 exec 的 outcome 为 exited、
+faulted 或 killed。exited 返回 code 低 8 位，超范围另报完整有符号值，另两者返回 126。
+stdin 为 EOF，两个输出管道交替排空，响应体不携带终端诊断。exec 的 io 或 timeout
+可能仍有活动子进程，立即关闭会话，宿主强停并记录同步未确认。
+宿主连接、首个响应和关闭应答分别有 15、45 和 10 秒期限。

@@ -28,14 +28,14 @@ struct managed_instance {
          directory.appendingPathComponent("machine.id"), directory.appendingPathComponent("work.img")]
     }
 
-    func prepare() throws {
+    func prepare(announce: Bool) throws {
         var info = stat()
         if lstat(directory.path, &info) == 0 {
             guard info.st_mode & S_IFMT == S_IFDIR else { throw xew_error("invalid_config instance directory") }
             return
         }
         guard errno == ENOENT else { throw xew_error("disk_io cannot inspect instance directory") }
-        let template = system.appendingPathComponent("empty_fat32.img")
+        let template = system.appendingPathComponent("work_template.img")
         guard lstat(paths[0].path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size > 0,
               lstat(template.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
               info.st_size == 512 * 1024 * 1024 else {
@@ -60,6 +60,6 @@ struct managed_instance {
             throw xew_error(errno == EEXIST ? "busy instance creation" : "disk_io cannot publish instance")
         }
         published = true
-        diagnostic("initialized instance=\(directory.lastPathComponent) work_mib=512")
+        if announce { diagnostic("initialized instance=\(directory.lastPathComponent) work_mib=512") }
     }
 }

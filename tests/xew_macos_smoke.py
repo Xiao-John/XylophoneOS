@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import plistlib
 import pty
 import re
 import select
@@ -21,15 +22,17 @@ import termios
 import time
 
 import aarch64_native_smoke as native
+import xew_agent_checks as agent
 from aarch64_boot_smoke import bind_native, sha256
 from aarch64_native_smoke import require, xsh
-from build_xew import host, host_sources, root, system
+from build_xew import host, host_sources, host_tools, root, system
 from run_aarch64 import ESP_NAME
 from shell_launch_support import write_report
 from work_disk import transfer
 
 profile = "apple_vz_aarch64_v1"
 esp = system / ESP_NAME
+probes = dict(native.PROBES, command=agent.probe)
 
 
 def binding():
@@ -37,20 +40,20 @@ def binding():
     manifest = bind_native(system, platform="apple_vz")
     require(manifest["trusted_virtio"], "expected trusted Apple VZ profile")
     package = json.loads((system / "host.json").read_text())
-    require(package["sources"] == host_sources() and package["binary"] == sha256(host)
+    require(package["tools"] == host_tools() and package["sources"] == host_sources() and package["binary"] == sha256(host)
             and package["profile"] == profile and package["guest_manifest"] == sha256(system / "manifest.json")
-            and package["template"] == sha256(system / "empty_fat32.img"), "stale XEW package")
+            and package["template"] == sha256(system / "work_template.img"), "stale XEW package")
     subprocess.run(["codesign", "--verify", "--strict", host], check=True)
-    entitlements = subprocess.check_output(["codesign", "-d", "--entitlements", "-", host],
+    entitlements = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", host],
                                           stderr=subprocess.DEVNULL)
-    require(b"com.apple.security.virtualization" in entitlements and b"true" in entitlements,
+    require(plistlib.loads(entitlements).get("com.apple.security.virtualization") is True,
             "missing virtualization entitlement")
-    tests = [Path(__file__), Path(native.__file__), Path(native.demand.__file__),
+    tests = [Path(__file__), Path(agent.__file__), Path(native.__file__), Path(native.demand.__file__),
              *[root / "tests" / name for name in ("aarch64_boot_smoke.py", "process_smoke.py",
                                                    "task_smoke.py", "shell_launch_support.py")],
              root / "scripts/work_disk.py"]
     return {"profile": profile, "build_id": manifest["build_id"], "binary": package["binary"],
-            "host_manifest": sha256(system / "host.json"), "swift": package["swift"],
+            "host_manifest": sha256(system / "host.json"), "tools": package["tools"],
             "macos": platform.mac_ver()[0], "os_build": subprocess.check_output(
                 ["sw_vers", "-buildVersion"], text=True).strip(),
             "runners": {p.name: sha256(p) for p in tests},
@@ -84,6 +87,7 @@ def configuration(scratch, env, report):
     require(not (directory / "work.img").exists(), "incomplete instance was reformatted")
     disk = scratch / "config.img"
     native.create_fat32(disk, 512)
+    clean_disk = sha256(disk)
     alias, link, bad = scratch / "alias", scratch / "link", scratch / "bad"
     os.link(disk, alias)
     link.symlink_to(disk)
@@ -94,7 +98,7 @@ def configuration(scratch, env, report):
             (esp, identity, directory, b"image_not_regular"), (disk, identity, alias, b"invalid_config"),
             (disk, identity, disk, b"invalid_config"), (esp, identity, scratch / "absent", b"missing_image")):
         invoke(env, "validate", boot, store, machine, work, error=error)
-    require((sha256(store), sha256(identity)) == before and sha256(disk) == report["system"]["disk_template"],
+    require((sha256(store), sha256(identity)) == before and sha256(disk) == clean_disk,
             "validation or failed init changed an input")
     require(all(stat.S_IMODE(f.stat().st_mode) == 0o600 for f in (store, identity)), "identity mode")
     invoke(env, "validate", error=b"missing_image")
@@ -211,9 +215,10 @@ def run(output, report):
         scratch = Path(temporary)
         instance = scratch / "fresh instance"
         disk, identity, store = (instance / name for name in ("work.img", "machine.id", "efi.store"))
-        env = dict(os.environ, XEW_INSTANCE=str(instance), XEW_SYSTEM=str(system))
+        env = dict(os.environ, XEW_INSTANCE=str(instance), XEW_SYSTEM=str(system), XEW_TRACE="0")
         configuration(scratch, env, report)
-        native.compile_probes(system, scratch, output, report)
+        agent.local_checks(env, scratch, report)
+        native.compile_probes(system, scratch, output, report, probes=probes)
         with session(output, report, env, "terminal", tty=True) as (guest, _):
             for line, marker in ((b"demo quiet", b"demo tasks stopped"),
                                  (b"exec demo hello world", b"program exited with status 42"),
@@ -223,6 +228,10 @@ def run(output, report):
                 guest.expect(b"xsh> ", start=start)
                 require(marker in guest.output[start:], f"missing TTY marker {marker!r}")
             invoke(env, "run", error=b"busy")
+            invoke(env, "ping", error=b"busy")
+            other = scratch / "incomplete"
+            for efi, work in ((store, scratch / "config.img"), (other / "efi.store", disk)):
+                invoke(env, "run", esp, efi, other / "machine.id", work, error=b"guest_start_failed")
         report["checks"].append({"name": "first_run_tty_paste_busy_ctrl_bracket_and_restore", "status": "passed"})
         invoke(env, "validate")
         require(stat.S_IMODE(instance.stat().st_mode) == 0o700 and stat.S_IMODE(disk.stat().st_mode) == 0o600,
@@ -230,7 +239,10 @@ def run(output, report):
         require(disk.stat().st_size == 512 << 20, "wrong work disk size")
         owners = [item.stat().st_ino for item in (disk, identity, store)]
         report.update(machine=sha256(identity), initial_disk=sha256(disk), initial_store=sha256(store))
+        agent.commands(env, scratch, output, report)
         with session(output, report, env, "install") as (guest, _):
+            xsh(guest, "cat /xew/proof.txt", agent.proof)
+            agent.passed(report, "agent_file_read_by_interactive_xsh")
             native.install_checks(guest, report)
         native.install_programs(disk, output, scratch)
         with session(output, report, env, "execute") as (guest, start_ns):
@@ -245,7 +257,7 @@ def run(output, report):
         report.update(final_disk=sha256(disk), final_store=sha256(store), disk_allocated=disk.stat().st_blocks * 512)
         require(report["disk_after_sync"] != report["initial_disk"], "no work disk changes")
     require(binding() == report["system"], "inputs changed during checks")
-    for name, source in native.PROBES.items():
+    for name, source in probes.items():
         require(report["programs"][name] == {"source": sha256(source), "elf": sha256(output / (name + ".elf"))},
                 "program changed during guest checks")
     report["status"] = "passed"

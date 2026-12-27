@@ -73,7 +73,9 @@ make clean        # 只删除 build/（含验证产物）
 `make run_xew` 构建并启动 XOS Everywhere。以后可直接运行 `build/xew`，
 复用当前用户的 EFI 变量、机器标识和工作盘。在 `xsh>` 下输入 `exec demo hello world`，
 执行 `sync` 并看到 `[files] sync=ok` 后按 Ctrl-] 强制停止。
-[安装、工作盘与命令](tools/xew_macos/README.md) · [Apple 实机验收](docs/reports/xew_apple_vz/README.md)
+也可在 macOS 终端直接运行 `build/xew exec hello` 或 `build/xew exec demo "hello world"`。
+后者返回 42。用 `build/xew import` 和 `build/xew export` 交换工作盘中的文件。
+[安装、工作盘与命令](tools/xew_macos/README.md) · [Apple 实机验收](docs/reports/xew_agent/README.md)
 
 ### AArch64 virt 与统一引导
 

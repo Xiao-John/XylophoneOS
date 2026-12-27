@@ -14,7 +14,7 @@ namespace xos::pci {
 namespace {
 using apple_vz::ecam;
 constexpr u64 reset_mapping_begin = arch::translation::direct + 0x05000000;
-u64 console, work;
+u64 console, work, channel;
 bool host_resources_unchanged() {
     return read32({0, 0, 0}, 0) == apple_vz::host_identity;
 }
@@ -51,6 +51,9 @@ bool initialize_resources(const boot_info& info, const memory_region* regions) {
             } else if (identity == 0x10431af4) {
                 if (console) return false;
                 console = instance;
+            } else if (identity == 0x10531af4) {
+                if (channel) return false;
+                channel = instance;
             } else if (identity == 0x10421af4) {
                 if (work) return false;
                 work = instance;
@@ -62,6 +65,7 @@ bool initialize_resources(const boot_info& info, const memory_region* regions) {
     format::text("[apple_vz] pci=ecam esp="); format::decimal(record.esp_instance);
     format::text(" work="); format::decimal(work);
     format::text(" console="); format::decimal(console);
+    if (channel) { format::text(" socket="); format::decimal(channel); }
     format::text(" dma=trusted\r\n");
     return true;
 }
@@ -83,12 +87,14 @@ bool exclusive_irq(pci::function, u8) { return false; }
 bool assigned(u64 instance) {
     if (!instance || pci::state != pci::resource_state::ready) return false;
     const u32 id = pci::read32(device_function(instance), 0);
-    return (instance == pci::work && id == 0x10421af4) ||
+    return (instance == pci::channel && id == 0x10531af4) ||
+           (instance == pci::work && id == 0x10421af4) ||
            (instance == pci::console && id == 0x10431af4);
 }
 }
 u64 console_device_instance() { return pci::console; }
 u64 console_device_rights() { return device_right_query | device_right_mmio | device_right_dma; }
+u64 host_channel_instance() { return pci::channel; }
 u64 work_device_instance() { return pci::work; }
 bool dma_unisolated_compatibility_enabled() { return pci::state == pci::resource_state::ready; }
 bool dma_isolation_required() { return false; }
@@ -102,7 +108,7 @@ i64 device_bootstrap_inspect(u64 instance, u64 rights, device_grants::descriptio
     out = {};
     if (!assigned(instance) || (instance == pci::console && !debug_serial_attached()))
         return device_no_device;
-    const i64 result = inspect_device(instance, rights, out, true, instance == pci::console);
+    const i64 result = inspect_device(instance, rights, out, true, instance == pci::console || instance == pci::channel);
     // VZ uses BAR0 exclusively for Virtio capabilities. Keep the MSI-X
     // table and PBA in BAR2 outside the driver's grant.
     if (!result)

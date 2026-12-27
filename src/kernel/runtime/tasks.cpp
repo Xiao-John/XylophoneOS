@@ -485,6 +485,9 @@ ipc_connection_record ipc_connections[16];
 u64 files_pid;
 #if XOS_USER_CONSOLE
 u64 console_pid;
+#if XOS_HOST_AGENT
+u64 host_agent_pid;
+#endif
 #endif
 object_table<pipe_object, process_max_pipes> pipes;
 u64 next_pipe_token = process_pipe_token_min;
@@ -8261,6 +8264,9 @@ void* dispatch_syscall(interrupt_frame* frame) {
         if (target == nullptr || target == active_process() || target->supervisor || target->block_access ||
 #if XOS_USER_CONSOLE
             target->pid == console_pid ||
+#if XOS_HOST_AGENT
+            target->pid == host_agent_pid ||
+#endif
 #endif
             target->state == task_state::dead || target->state == task_state::free) {
             result = sys_error_invalid_handle;
@@ -8359,8 +8365,8 @@ void* user_fault(interrupt_frame* frame) {
     return schedule(frame);
 }
 
-bool tasks_create_default() {
-    fpu_init(fpu_template);
+namespace {
+bool create_interactive_tasks() {
     using namespace xos::user_blobs;
     if (create_task("heartbeat", heartbeat, heartbeat_size) == nullptr) { return false; }
     if (create_task("spinner", spinner, spinner_size) == nullptr) { return false; }
@@ -8395,6 +8401,43 @@ bool tasks_create_default() {
     supervisor_task->session_response_handle = response_handle;
     files_task->recv_handle = request_handle;
     files_task->send_handle = response_handle;
+    return true;
+}
+
+#if XOS_HOST_AGENT
+// One-shot host commands have no interactive shell or background demos.
+// Files receives no privileged bootstrap client. The agent uses an ordinary
+// per-process session and can construct only direct, unprivileged children.
+bool create_host_session() {
+    auto* files = create_files_service();
+    if (!files) return false;
+    files_pid = files->pid;
+    auto* agent = create_bootstrap("xew_agent", user_images::xew_agent,
+        user_images::bootstrap_segments_xew_agent, user_images::bootstrap_entry_xew_agent);
+    if (!agent) return false;
+    host_agent_pid = agent->pid;
+    agent->spawn_depth = 1;
+    agent->send_handle = agent->session_request_handle =
+        endpoint_attach(files_pid, agent->pid, agent->pid, file_message_bytes);
+    agent->recv_handle = agent->session_response_handle =
+        endpoint_attach(agent->pid, files_pid, agent->pid, file_message_bytes, true);
+    if (!agent->send_handle || !agent->recv_handle) return false;
+    agent->state = task_state::fresh;
+    format::text("[task] event=created pid="); format::decimal(host_agent_pid);
+    format::text(" name=xew_agent bootstrap=trusted_segments\r\n");
+    return true;
+}
+#endif
+}
+
+bool tasks_create_default() {
+    fpu_init(fpu_template);
+#if XOS_HOST_AGENT
+    const bool created = platform::host_channel_instance() ? create_host_session() : create_interactive_tasks();
+#else
+    const bool created = create_interactive_tasks();
+#endif
+    if (!created) return false;
 #if XOS_USER_CONSOLE
     auto* console = create_bootstrap("console", user_images::console,
         user_images::bootstrap_segments_console, user_images::bootstrap_entry_console);

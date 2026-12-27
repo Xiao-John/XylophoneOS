@@ -88,8 +88,12 @@ bool device_grant_authorized(void*, u64 issuer, u64 target) {
 }
 bool device_bootstrap_authorized(void*, u64 issuer, u64 target) {
 #if XOS_USER_CONSOLE
-    if (active_process() && console_pid && active_process()->pid == console_pid && issuer == console_pid &&
-        target == console_pid && active_process()->image_generation == 1 && !active_process()->closing &&
+    bool stream = console_pid && issuer == console_pid;
+#if XOS_HOST_AGENT
+    stream = stream || (host_agent_pid && issuer == host_agent_pid);
+#endif
+    if (active_process() && stream && active_process()->pid == issuer &&
+        target == issuer && active_process()->image_generation == 1 && !active_process()->closing &&
         !active_process()->replacement_pending) return true;
 #endif
     return active_process() && files_pid && active_process()->pid == files_pid && issuer == files_pid && target == files_pid &&
@@ -190,6 +194,15 @@ i64 device_bootstrap_claim(device_output& out) {
         const device_grant_input serial{console_pid, console, platform::console_device_rights(), 0};
         return device_store.grant(bootstrap_backend, console_pid, serial, out);
     }
+#if XOS_HOST_AGENT
+    if (active_process()->pid == host_agent_pid) {
+        const u64 channel = platform::host_channel_instance();
+        if (!channel) return device_no_device;
+        const device_grant_input grant{host_agent_pid, channel,
+            device_right_query | device_right_mmio | device_right_dma, 0};
+        return device_store.grant(bootstrap_backend, host_agent_pid, grant, out);
+    }
+#endif
     const u64 instance = platform::work_device_instance();
 #elif XOS_BLOCK_NVME_INSTANCE
     constexpr u64 instance = XOS_BLOCK_NVME_INSTANCE;

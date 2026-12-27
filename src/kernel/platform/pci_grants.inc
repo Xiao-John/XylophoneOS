@@ -33,9 +33,10 @@ bool observe_supported_reset(u64 instance, pci::function function,
     const u16 product = static_cast<u16>(identity >> 16);
     const bool sound = product == 0x1059 && (resources.configuration[2] >> 16) == 0x0401;
     const bool nvme = (resources.configuration[2] >> 8) == 0x010802;
-    const bool console = reserved && identity == 0x10431af4 && (resources.configuration[2] >> 16) == 0x0780;
+    const bool stream = reserved && (identity == 0x10431af4 || identity == 0x10531af4) &&
+                        (resources.configuration[2] >> 16) == 0x0780;
     if (!nvme && (static_cast<u16>(identity) != 0x1af4 ||
-        (product != 0x1000 && product != 0x1041 && product != 0x1001 && product != 0x1042 && !console && !sound))) return false;
+        (product != 0x1000 && product != 0x1041 && product != 0x1001 && product != 0x1042 && !stream && !sound))) return false;
     // A prior lifetime must have been disabled and unmapped. A BDF is not a
     // device-generation identity and must never authorize a cached pointer.
     reset_observer* available = reserved;
@@ -75,7 +76,7 @@ bool observe_supported_reset(u64 instance, pci::function function,
     return false;
 }
 i64 inspect_device(u64 instance, u64 rights, device_grants::description& out, bool bootstrap,
-                   bool sealed_console = false) {
+                   bool sealed_stream = false) {
     out = {};
     const auto function = device_function(instance);
     const u32 identity = pci::read32(function, 0);
@@ -89,7 +90,8 @@ i64 inspect_device(u64 instance, u64 rights, device_grants::description& out, bo
     const bool block = class_code == 0x010802 || (device_class == 1 && static_cast<u16>(identity) == 0x1af4 &&
         (product == 0x1001 || product == 0x1042));
     const bool sound = (class_code >> 8) == 0x0401 && identity == 0x10591af4;
-    const bool console = sealed_console && bootstrap && identity == 0x10431af4 && (class_code >> 8) == 0x0780;
+    const bool stream = sealed_stream && bootstrap && (identity == 0x10431af4 || identity == 0x10531af4) &&
+                        (class_code >> 8) == 0x0780;
     // The first isolated profile admits native NVMe on the root bus. Virtio
     // transports that can bypass a platform IOMMU are not admitted as DMA
     // owners until their ACCESS_PLATFORM contract is implemented end to end.
@@ -97,8 +99,8 @@ i64 inspect_device(u64 instance, u64 rights, device_grants::description& out, bo
         if (!dma_isolation_active() && !dma_unisolated_compatibility_enabled()) return device_denied;
         if (dma_isolation_required() && (class_code != 0x010802 || function.bus)) return device_denied;
     }
-    if ((device_class != 2 && !block && !sound && !console) || (pci::read32(function, 12) & 0x7f0000)) return device_denied;
-    if (bootstrap && ((!block && !console) || rights != (device_right_query | device_right_mmio | device_right_dma)))
+    if ((device_class != 2 && !block && !sound && !stream) || (pci::read32(function, 12) & 0x7f0000)) return device_denied;
+    if (bootstrap && ((!block && !stream) || rights != (device_right_query | device_right_mmio | device_right_dma)))
         return device_denied;
     // An unresolved reset or failed unmap also excludes a later MMIO-only
     // grant. Its old observer cannot be erased by changing requested rights.

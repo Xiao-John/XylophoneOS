@@ -43,7 +43,9 @@ INCLUDES = [f"-I{ARCH}/include", "-Isrc/user/include", "-Isrc/shared/include", "
 
 def programs(platform):
     if platform == "apple_vz":
-        return dict(PROGRAMS, console=["src/user/drivers/virtio_console.cpp"])
+        return dict(PROGRAMS, console=["src/user/drivers/virtio_console.cpp"],
+                    xew_agent=["src/user/services/xew_agent.cpp", "src/user/services/xew_execution.cpp",
+                               "src/user/drivers/virtio_socket.cpp"])
     return PROGRAMS
 
 
@@ -121,7 +123,8 @@ def build(scratch, clang, target, ld, ar, objcopy, run, build_id, platform="virt
 
     def compile_source(source, dest=None):
         obj = dest or scratch / (source.replace("/", "_") + ".o")
-        run([clang], *target, *flags(source), f"-ffile-prefix-map={ROOT}=.", "-c", source, "-o", obj)
+        identity = [f'-DXEW_BUILD_ID="{build_id}"'] if source == "src/user/services/xew_agent.cpp" else []
+        run([clang], *target, *flags(source), *identity, f"-ffile-prefix-map={ROOT}=.", "-c", source, "-o", obj)
         return obj
 
     crt = compile_source(START, sdk / "crt0.o")
@@ -161,7 +164,7 @@ def build(scratch, clang, target, ld, ar, objcopy, run, build_id, platform="virt
         metadata[name] = {"entry": entry, "segments": loads, "sha256": hashlib.sha256(data).hexdigest(),
                           "bytes": len(data)}
         header.append(emit_bytes(name, data))
-        if name in BOOTSTRAP:
+        if name in BOOTSTRAP or name == "xew_agent":
             suffix = "" if name == "supervisor" else "_" + name
             header.append(f"inline constexpr segment bootstrap_segments{suffix}[] = {{")
             header.extend("{" + ",".join(map(str, segment)) + "}," for segment in loads)

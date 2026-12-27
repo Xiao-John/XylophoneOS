@@ -191,12 +191,12 @@ def probe(guest, row, *, host_start_ns=None):
     row["flushes"] = storage(guest)
 
 
-def compile_probes(build, scratch, output, report):
+def compile_probes(build, scratch, output, report, *, probes=PROBES):
     # Only the copied SDK and the application source are present in the build directory.
     sdk = scratch / "relocated_sdk"
     shutil.copytree(build / "sdk", sdk)
     require(verify_sdk(sdk)["build_id"] == report["system"]["build_id"], "SDK mismatch")
-    for name, source in PROBES.items():
+    for name, source in probes.items():
         local = scratch / source.name
         shutil.copyfile(source, local)
         program = output / (name + ".elf")

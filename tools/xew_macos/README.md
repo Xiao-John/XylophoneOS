@@ -32,8 +32,53 @@ sync
 Ctrl-C、Escape 和普通输入交给客体。宿主退出时恢复终端设置。
 
 以后直接运行 `build/xew`，只重新构建时使用 `make xew`。
-`make smoke_xew` 使用一次性实例执行固件、队列、交互、SDK 与持久化验收，
+`make smoke_xew` 使用一次性实例执行固件、队列、交互、独立 SDK、命令与持久化验收，
 日志写入 `build/xew_guest/checks_*/`。
+
+## 在 macOS 终端直接运行 XOS 程序
+
+先运行 `make xew`。新实例的工作盘在 `/xew` 下预装了两个普通 XOS 文件程序。
+这些命令在 macOS 终端中运行。
+
+```sh
+build/xew ping
+build/xew query
+build/xew exec hello
+build/xew exec demo "来自 macOS" ""
+echo $?
+```
+
+`ping` 输出 `pong`。最后一条程序显示原样收到的两个参数，并返回 42。
+命令模式按次启动，使用同一实例的磁盘和 EFI 变量。交互会话占用同一实例时返回
+`busy`。使用 `XEW_TRACE=1 build/xew exec hello` 可在 stderr 查看客体串口与宿主事件。
+
+### 编译、传入、执行、取回
+
+```sh
+tmp=$(mktemp -d)
+python3 build/xew_guest/sdk/xos_cxx.py tests/fixtures/xew/command_probe.cpp -o "$tmp/probe.elf"
+build/xew import "$tmp/probe.elf" probe
+build/xew exec probe normal
+build/xew export proof.txt "$tmp/proof.txt"
+cat "$tmp/proof.txt"
+```
+
+可见 `XEW_CHILD_PASS` 和 `written by XOS`。以后进入 Xsh 也可以用
+`cat /xew/proof.txt` 读回。已有实例保留自己的工作盘。若其中缺少上述示例程序，
+可执行 `build/xew import build/xew_guest/user_demo.elf demo` 和
+`build/xew import build/xew_guest/user_hello.elf hello`。
+
+- `import <本地文件> <名称>` 通过客体 Files 替换或创建 `/xew/<名称>`，完成同步再返回。
+  `export <名称> <本地新文件>` 只发布到新路径。两方向均允许空文件，最大 60 KiB。
+- 名称使用 1–96 个 ASCII 字母、数字、点、下划线或短横线，首尾不能为点。
+  FAT 名称大小写等价，`XOS*.TMP` 为恢复保留名。导入和执行仅按文件名查找。
+  程序运行时持有自己的普通 Files 会话。
+- `exec` 直接传入 UTF-8 参数。程序名计入最多 64 项，每项至多 255 字节。
+  标准输入为 EOF，标准输出和错误分开缓存，程序结束时写回，合计最多 65504 字节。
+  正常退出返回低八位，超出 0–255 时另报原始值。客体进程异常返回 126，
+  装载失败返回 127，输出超限、恢复要求、30 秒运行超时和协议错误返回 125。
+- 常规结果等待 Files 同步回执，再由宿主停止 VM。超时或信号强停记录
+  `sync=unconfirmed`。发现 xypm 事务标记时，先在交互模式完成恢复。
 
 ## 实例
 
@@ -64,4 +109,5 @@ xew run <efi_esp> <efi_variables> <machine_id> <work_disk>
 调试单独的 Swift 宿主可运行 `sh scripts/build_xew_macos.sh`，脚本将签名后路径写到 stdout。
 
 [接口契约](../../docs/contracts/apple_virtualization.md) ·
-[实机证据](../../docs/reports/xew_apple_vz/README.md)
+[控制台与持久化](../../docs/reports/xew_apple_vz/README.md) ·
+[命令实测](../../docs/reports/xew_agent/README.md)

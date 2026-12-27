@@ -289,7 +289,9 @@ C20 必要性、现代 PCI profile、用户态队列及可执行验证见
 ### Apple VZ 启动设备
 
 Apple profile 的初始 console 与 Files 分别认领唯一 Virtio console 与唯一非 ESP
-现代块设备。设备选择和权限由平台封存，op12 无参数，各自独占 QUERY | MMIO | DMA。
+现代块设备。命令启动另有唯一的现代 Virtio socket，绑定初始 xew_agent 首代映像，
+该身份与 console、Files 互斥。其直接子进程仅获普通程序能力，不能认领设备。
+设备选择和权限由平台封存，op12 无参数，各自独占 QUERY | MMIO | DMA。
 只交付 BAR0，不交付 MSI-X 表或 IRQ。首次 DMA 前必须在清除 BME 后观察 reset，
 撤权走既有停止验证及隔离流程。实际边界见 [Apple 契约](apple_virtualization.md)。
 

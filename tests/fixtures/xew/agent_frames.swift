@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+import Foundation
+
+@main
+struct agent_frames {
+    static func rejected(_ test: () throws -> Void) {
+        do { try test() } catch is xew_error { return }
+        catch { fatalError("unexpected error: \(error)") }
+        fatalError("accepted invalid input")
+    }
+
+    static func main() throws {
+        let exec = try agent_request.parse("exec", ["demo", "a b", "", "中文"])!
+        let wire = exec.frame(17)
+        precondition(wire.prefix(4) == Data("XEW1".utf8) && wire.number(4) == UInt32(1))
+        precondition(wire.number(8) == UInt32(3) && wire.number(12) == UInt32(0))
+        precondition(wire.number(16) == UInt64(17) && wire.number(24) == UInt64(wire.count - 32))
+        precondition(wire.number(32) == UInt32(4) && wire.dropFirst(36) == Data("demo\0a b\0\0中文\0".utf8))
+        var frame = Data()
+        for field: UInt32 in [0x31574558, 1, 0x80000003, 0] { frame.put(field) }
+        frame.put(UInt64(17))
+        frame.put(UInt64(36))
+        frame.put(UInt32(0))
+        frame.put(UInt32(1))
+        frame.put(Int64(-7))
+        frame.put(UInt64(4))
+        frame.put(UInt32(3))
+        frame.put(UInt32(1))
+        frame.append(contentsOf: [1, 0, 255, 2])
+        for n in 0..<frame.count {
+            let partial = try exec.decode(frame.prefix(n), id: 17)
+            precondition(partial == nil)
+        }
+        let decoded = try exec.decode(frame, id: 17)!
+        precondition(decoded.output == Data([1, 0, 255]) && decoded.errors == Data([2]) && decoded.code == -7)
+        for (offset, value) in [(0, 0), (4, 2), (8, 2), (11, 0), (12, 1), (16, 18), (24, 31),
+                                (26, 2), (32, 8), (32, 1), (36, 0), (36, 4), (48, 0), (56, 4), (60, 2)] {
+            var broken = frame
+            broken[offset] = UInt8(value)
+            rejected { _ = try exec.decode(broken, id: 17) }
+        }
+        rejected { _ = try exec.decode(frame + Data([0]), id: 17) }
+        rejected { _ = try exec.decode(frame, id: 18) }
+        for name in ["", ".", "..", "/abs", "a/b", "a\\b", ".hidden", "a.", "Xos.tmp", "A B",
+                     "a\0b", String(repeating: "x", count: 97)] {
+            rejected { _ = try agent_request.parse("exec", [name]) }
+        }
+
+        // A destination created between parse and publish must win atomically.
+        let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let destination = directory.appendingPathComponent("race")
+        let request = try agent_request.parse("export", ["a", destination.path])!
+        let reply = agent_reply(result: 0, outcome: 0, code: 0, pid: 0, output: Data([1]), errors: Data())
+        try Data([2]).write(to: destination)
+        rejected { _ = try reply.deliver(request) }
+        let saved = try Data(contentsOf: destination)
+        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        precondition(saved == Data([2]) && !names.contains(where: { $0.hasPrefix(".xew-") }))
+        print("[xew] Swift framing, fragmented replies, invalid fields and exclusive export PASS")
+    }
+}

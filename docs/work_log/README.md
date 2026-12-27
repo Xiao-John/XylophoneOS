@@ -161,6 +161,7 @@ F09 存储后端记录：[f03281e5 — Files block backend and user-space modern
 | efc3a5ff | [efc3a5ff_xos_integration_campaign.md](efc3a5ff_xos_integration_campaign.md) | 整合阶段合并、候选资格和最终主线复验入口 |
 | 062b26e7 | [062b26e7_f24_smp_foundation_contract.md](062b26e7_f24_smp_foundation_contract.md) | F24 x86-64 SMP 基础契约前置（docs-only；无 ABI/代码，2026-12-03） |
 | 4d04ef05 | `4d04ef05_xew_apple_virtualization_interface_design.md` | XEW Apple Virtualization.framework 宿主与 AArch64 guest 接口设计及 M0 配置验证 |
+| 4a867c2e | `4a867c2e_xew_virtio_socket_command_channel.md` | XEW 真实 Virtio socket 命令、Files 交换、进程结果与关闭回执 |
 | 8da74a9e | `8da74a9e_xew_apple_silicon_native_console_and_storage.md` | XEW Apple Silicon 原生 Xsh、EL0 控制台、SDK 和工作盘实测 |
 | fb3781a9 | `fb3781a9_xew_apple_virtualization_runtime_m0.md` | XEW Apple Virtualization.framework 最小 VM runtime 与真实启动探针 |
 

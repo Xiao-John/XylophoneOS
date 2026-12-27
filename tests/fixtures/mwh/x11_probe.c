@@ -58,6 +58,34 @@ static int draw(xcb_connection_t *connection, xcb_window_t window, xcb_gcontext_
         && checked(connection, ink) && checked(connection, text);
 }
 
+static int upload(xcb_connection_t *connection, xcb_window_t window, xcb_gcontext_t gc) {
+    // The first odd-width image crosses multiple transport and compositor
+    // tiles. Overlap one corner, clip against all four edges, and include an
+    // entirely invisible request. The final region changes pixel (0, 0).
+    static const struct { int16_t x, y; uint16_t w, h; } regions[] = {
+        {21, 27, 65, 61}, {64, 58, 41, 35}, {302, 186, 37, 28},
+        {-90, 230, 21, 9}, {-7, -5, 35, 23}
+    };
+    static uint8_t pixels[65 * 61 * 4];
+    for (unsigned i = 0; i < sizeof(regions) / sizeof(regions[0]); ++i) {
+        const unsigned w = regions[i].w, h = regions[i].h;
+        for (unsigned y = 0; y < h; ++y) {
+            for (unsigned x = 0; x < w; ++x) {
+                uint8_t *p = pixels + 4 * (y * w + x);
+                p[0] = (uint8_t)(17 + 3 * x + 5 * y + 13 * i);
+                p[1] = (uint8_t)(83 + 2 * x + 7 * y + 19 * i);
+                p[2] = (uint8_t)(203 + 5 * x + y + 23 * i);
+                p[3] = (uint8_t)(x ^ y); // Padding is not alpha on a depth-24 visual.
+            }
+        }
+        xcb_void_cookie_t image = xcb_put_image_checked(connection, XCB_IMAGE_FORMAT_Z_PIXMAP,
+            window, gc, regions[i].w, regions[i].h, regions[i].x, regions[i].y, 0, 24,
+            w * h * 4, pixels);
+        if (!checked(connection, image)) return 0;
+    }
+    return 1;
+}
+
 static int window_loop(xcb_connection_t *connection, xcb_screen_t *screen) {
     const xcb_window_t window = xcb_generate_id(connection);
     const xcb_gcontext_t gc = xcb_generate_id(connection);
@@ -69,7 +97,7 @@ static int window_loop(xcb_connection_t *connection, xcb_screen_t *screen) {
     xcb_void_cookie_t graphics = xcb_create_gc_checked(connection, gc, window, XCB_GC_FOREGROUND, &foreground);
     xcb_void_cookie_t map = xcb_map_window_checked(connection, window);
     if (!checked(connection, create) || !checked(connection, graphics) || !checked(connection, map)) return 20;
-    int exposed = 0, active = 0;
+    int exposed = 0, active = 0, uploaded = 0;
     for (;;) {
         xcb_generic_event_t *event = xcb_wait_for_event(connection);
         if (!event) return 21;
@@ -80,6 +108,7 @@ static int window_loop(xcb_connection_t *connection, xcb_screen_t *screen) {
                 e->width == width && e->height == height && !e->count;
             free(event);
             if (!complete || !draw(connection, window, gc, active)) return 22;
+            if (uploaded && !upload(connection, window, gc)) return 27;
             if (!exposed) mark("MWH_X11_EXPOSE_RED");
             exposed = 1;
         } else if (type == XCB_KEY_PRESS) {
@@ -92,7 +121,11 @@ static int window_loop(xcb_connection_t *connection, xcb_screen_t *screen) {
                 if (!draw(connection, window, gc, 1)) return 24;
                 active = 1;
                 mark("MWH_X11_KEY_A_GREEN");
-            } else if (detail == 24 && active) {
+            } else if (detail == 33 && active && !uploaded) {
+                if (!upload(connection, window, gc)) return 27;
+                uploaded = 1;
+                mark("MWH_X11_PUT_IMAGE");
+            } else if (detail == 24 && uploaded) {
                 break;
             }
         } else {
@@ -176,6 +209,10 @@ int main(int argc, char **argv) {
     xcb_screen_t *screen = xcb_setup_roots_iterator(setup).data;
     if (!screen || screen->width_in_pixels != 800 || screen->height_in_pixels != 600 ||
         screen->root_depth != 24 || !screen->root_visual) return 17;
+    int format = 0;
+    for (xcb_format_iterator_t it = xcb_setup_pixmap_formats_iterator(setup); it.rem; xcb_format_next(&it))
+        if (it.data->depth == 24 && it.data->bits_per_pixel == 32 && it.data->scanline_pad == 32) format = 1;
+    if (!format || setup->image_byte_order != XCB_IMAGE_ORDER_LSB_FIRST) return 19;
     mark("MWH_X11_XCB_CONNECTED");
     int result = window_loop(connection, screen);
     xcb_disconnect(connection);

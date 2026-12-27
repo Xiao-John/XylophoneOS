@@ -40,7 +40,13 @@ static int capture(xcb_connection_t *connection, xcb_window_t window, uint32_t c
         }
         free(reply);
         unsigned rail = card == 0xf26052 ? 96 : 288;
-        if (ink != 5328 || fill != 288 * 142 + rail * 10 - ink || canvas + fill + ink != 64000) continue;
+        if (!card) {
+            // The last checked PutImage clips seven columns and five rows.
+            // Wait for that patch before hashing the complete GetImage reply.
+            if (rgb[0] != 79 || rgb[1] != 208 || rgb[2] != 115) continue;
+        } else if (ink != 5328 || fill != 288 * 142 + rail * 10 - ink || canvas + fill + ink != 64000) {
+            continue;
+        }
         FILE *stream = fopen(name, "wbx");
         if (!stream) return 0;
         size_t written = fwrite(rgb, 1, sizeof(rgb), stream);
@@ -77,6 +83,8 @@ static int drive(xcb_connection_t *connection) {
         if (!capture(connection, window, 0xf26052, "red.rgb")) return 0;
         key(connection, 38);
         if (!capture(connection, window, 0x20c798, "green.rgb")) return 0;
+        key(connection, 33);
+        if (!capture(connection, window, 0, "image.rgb")) return 0;
         key(connection, 24);
         return 1;
     }

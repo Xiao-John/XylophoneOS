@@ -3,6 +3,7 @@
 """Drive an Ubuntu libxcb client through the MWH broker and real Interactium scanout."""
 import argparse
 from collections import Counter
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -51,29 +52,51 @@ def vacant(guest):
     raise AssertionError('desktop objects still live: ' + str(counts))
 
 
-def frame_matches(window, state):
-    # Full 320x200 crop, including the one-pixel edges. The hardware cursor
-    # starts at (400, 300), below the crop. A stale frame cannot match both
-    # the new card colour and the longer progress rail.
-    canvas, white = bytes.fromhex('142338'), bytes.fromhex('f2f6ff')
+@lru_cache(maxsize=4)
+def expected_frame(state):
+    # Construct an independent RGB reference for every pixel in the crop.
+    # The initial hardware cursor at (400, 300) is below the window.
     if state == 'closed':
-        return window == bytes.fromhex('273342') * (320 * 200)
-    active = state == 'green'
-    card = bytes.fromhex('20c798' if active else 'f26052')
-    rail = 288 if active else 96
-    ink_area = 37 * 12 * 12
-    card_area = 288 * 142 + rail * 10
-    expected = {canvas: 64000 - card_area, card: card_area - ink_area, white: ink_area}
-    counts = Counter(window[i:i + 3] for i in range(0, len(window), 3))
+        return bytes.fromhex('273342') * (320 * 200)
+    require(state in ('red', 'green', 'image'), 'unknown X11 state')
+    data = bytearray(bytes.fromhex('142338') * (320 * 200))
 
-    def pixel(x, y):
-        offset = (y * 320 + x) * 3
-        return window[offset:offset + 3]
+    def fill(x, y, w, h, color):
+        row = bytes.fromhex(color) * w
+        for line in range(y, y + h):
+            offset = (line * 320 + x) * 3
+            data[offset:offset + len(row)] = row
 
-    return (counts == expected and pixel(0, 0) == canvas and pixel(319, 199) == canvas
-            and pixel(16, 16) == card and pixel(303, 157) == card and pixel(304, 157) == canvas
-            and pixel(58, 45) == white and pixel(70, 45) == card
-            and pixel(16 + rail - 1, 180) == card and pixel(16 + rail, 180) == canvas)
+    active = state != 'red'
+    card = '20c798' if active else 'f26052'
+    fill(16, 16, 288, 142, card)
+    fill(16, 174, 288 if active else 96, 10, card)
+    for row in range(7):
+        strokes = {max(0, 2 - abs(3 - row)), 4 - max(0, 2 - abs(3 - row)), 8, 14}
+        if row == 1:
+            strokes.update((7, 13))
+        if row == 6:
+            strokes.update((6, 7, 9, 10, 12, 13, 15, 16))
+        for col in strokes:
+            fill(58 + 12 * col, 45 + 12 * row, 12, 12, 'f2f6ff')
+    if state == 'image':
+        # Iterate over destination coordinates to check the source origin,
+        # row pitch, overwrite order, opaque conversion and unchanged margins.
+        regions = ((21, 27, 65, 61), (64, 58, 41, 35), (302, 186, 37, 28),
+                   (-90, 230, 21, 9), (-7, -5, 35, 23))
+        for i, (left, top, width, height) in enumerate(regions):
+            for y in range(max(0, top), min(200, top + height)):
+                for x in range(max(0, left), min(320, left + width)):
+                    dx, dy = x - left, y - top
+                    at = 3 * (320 * y + x)
+                    data[at:at + 3] = bytes(((203 + 5 * dx + dy + 23 * i) & 255,
+                                             (83 + 2 * dx + 7 * dy + 19 * i) & 255,
+                                             (17 + 3 * dx + 5 * dy + 13 * i) & 255))
+    return bytes(data)
+
+
+def frame_matches(window, state):
+    return window == expected_frame(state)
 
 
 def snapshot(guest, out, name, state):
@@ -127,6 +150,11 @@ def run_window(guest, out, mode, baseline, counters, record):
     changed = wait_for(guest, resumed, b'MWH_X11_KEY_A_GREEN')
     parked = wait_for(guest, changed, b'MWH_POLL_PARKED ')
     record['frames'].append(snapshot(guest, out, mode + '_green', 'green'))
+    key(guest, 'p')
+    resumed = wait_for(guest, parked, b'MWH_POLL_WAKE ')
+    uploaded = wait_for(guest, resumed, b'MWH_X11_PUT_IMAGE')
+    parked = wait_for(guest, uploaded, b'MWH_POLL_PARKED ')
+    record['frames'].append(snapshot(guest, out, mode + '_image', 'image'))
     key(guest, 'q')
     resumed = wait_for(guest, parked, b'MWH_POLL_WAKE ')
     destroyed = wait_for(guest, resumed, b'MWH_X11_DESTROYED')
@@ -159,7 +187,14 @@ def run(guest, out, report):
     require(f'[smp] event=runtime online={report["cpus"]}'.encode() in guest.output, 'wrong CPU count')
     command(guest, 'demo quiet', b'demo tasks')
     command(guest, 'audio stop', b'xsh> ')
-    initial = report['initial'] = resources(guest)
+    # On SMP a demo killed before 'audio stop' may still be reclaiming.
+    for _ in range(30):
+        initial = resources(guest)
+        if initial[1:] == (2, 0):
+            break
+        pump(guest, 0.1)
+    require(initial[1:] == (2, 0), 'startup tasks did not settle')
+    report['initial'] = initial
     started = command(guest, 'interactium-start', b'[interactium-service] ready', timeout=60)
     service = int(re.search(rb'\[interactium-start\] pid=(\d+)', started)[1])
     display = int(re.search(rb'\[display-start\] pid=(\d+)', started)[1])
@@ -196,7 +231,7 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     os.environ.setdefault('XOS_QMP_TRANSPORT', 'pipe')
     report = {'status': 'failed', 'cpus': args.cpus, 'checks': [], 'runner_sha256': sha(Path(__file__)),
-              'scope': 'single-window Linux libxcb under MWH and Interactium',
+              'scope': 'Linux libxcb rectangles and depth-24 ZPixmap uploads via MWH and Interactium',
               'not_run': ['full X11 protocol', 'Linux desktop application suite', 'long-duration stress']}
     try:
         identity = report['system'] = system_identity(system)

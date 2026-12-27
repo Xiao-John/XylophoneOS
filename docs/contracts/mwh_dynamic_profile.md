@@ -88,9 +88,16 @@ Interactium 客户会话，Linux 端只见 XID。每个 broker 同时容纳一�
   销毁、几何、逻辑输入焦点、GC 前景色、ClearArea、PolyFillRectangle、
   QueryExtension 和 NoOperation。扩展查询均答不存在。未知操作返回核心错误。
   填充先裁剪并核完整工作量，单请求最多绘制四个整屏的像素。
+- PutImage（核心请求 72）接收该连接窗口上的 ZPixmap。沿用握手公布的
+  24 位 TrueColor、每像素 32 位、32 位行对齐和 LSBFirst，left-pad 为零。
+  GC 仅有默认复制语义。24 字节头之后必须恰有宽 × 高个四字节像素，
+  每请求最多 4,090 像素。先核完整原图和资源，再按有符号目标位置裁到窗口，
+  保持源行距，将 RGB 变为不透明像素。未映射或完全不可见的有效请求不提交帧。
+  Bitmap、XYPixmap、其他深度和非零 left-pad 暂不支持。
 - 输入覆盖 PS/2 普通键码 1–88、三键和指针移动，按掩码分派。
   GetInputFocus 返回已映射的逻辑子窗口或根，不赋予原生抢焦点权限。
-  客体证据覆盖原版 XCB 映射、Expose、按键、矩形绘制、销毁和资源回收。
+  客体证据覆盖原版 XCB 映射、Expose、按键、矩形绘制、图像上传、销毁和资源回收。
   多客户、任意 X 应用、扩展、输入法与微信仍需各自的运行证据。
 
-[实测与重放](../work_log/7fea72db_mwh_x11_interactium.md)
+[矩形与输入实测](../work_log/7fea72db_mwh_x11_interactium.md) ·
+[PutImage 与 Ubuntu Xvfb 像素对照](../work_log/ccfd15b4_mwh_x11_zpixmap_putimage.md)

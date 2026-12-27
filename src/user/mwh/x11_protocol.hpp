@@ -24,6 +24,17 @@ inline u32 values_size(u32 mask) {
 }
 
 struct rect { u32 x, y, width, height; };
+// The setup advertises LSBFirst, 24-bit TrueColor carried in 32-bit pixels.
+// The high byte is padding. Use an opaque alpha for the Interactium surface.
+inline void copy_z_pixmap(u32* destination, u32 stride, rect r, const u8* first, u32 pitch) {
+    for (u32 y = 0; y < r.height; ++y) {
+        const auto* source = first + y * pitch;
+        auto* row = destination + (r.y + y) * stride + r.x;
+        for (u32 x = 0; x < r.width; ++x)
+            row[x] = get32(source + 4 * x) | 0xff000000u;
+    }
+}
+
 struct window {
     u32 id;
     i32 x, y;
@@ -203,6 +214,31 @@ class connection {
         }
         return out.present();
     }
+    bool put_image(Backend& out) {
+        constexpr u32 header = 24;
+        if (used_ < header) return reject(bad_length);
+        const auto* p = request_;
+        const u32 id = get32(p + 4), gc = get32(p + 8);
+        if (!ours(id)) return reject(bad_drawable, id);
+        if (!gc || !context(gc)) return reject(bad_gc, gc);
+        if (p[1] > 2) return reject(bad_value, p[1]);
+        if (p[1] != 2 || p[20] || p[21] != 24) return reject(bad_match);
+
+        // Validate the entire original image before clipping, including for
+        // hidden windows. Request framing already checked four-byte alignment.
+        const u32 width = get16(p + 12), height = get16(p + 14);
+        if (u64(width) * height != (used_ - header) / 4) return reject(bad_length);
+        const i32 x = coordinate(p + 16), y = coordinate(p + 18);
+        const auto clipped = win_.clip(x, y, width, height);
+        if (!win_.mapped || !clipped.width) return true;
+
+        // The wire scanline pitch follows the original width. Top and left
+        // clipping advances the source without changing the distance between rows.
+        const u32 left = u32(i32(clipped.x) - x), top = u32(i32(clipped.y) - y);
+        const u32 first = (top * width + left) * 4;
+        out.image(clipped, p + header + first, width * 4);
+        return out.present();
+    }
     bool dispatch(Backend& out) {
         const auto* p = request_;
         const u32 id = used_ >= 8 ? get32(p + 4) : 0;
@@ -272,6 +308,7 @@ class connection {
             return true;
         }
         case 70: return draw(out);
+        case 72: return put_image(out);
         case 98: // QueryExtension: this core server advertises no extensions.
             if (used_ < 8 || used_ != 8 + padded(get16(p + 4))) return reject(bad_length);
             record(1);

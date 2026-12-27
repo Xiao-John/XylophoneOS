@@ -38,6 +38,13 @@ struct surface {
         for (u32 y = r.y; y < r.y + r.height; ++y)
             for (u32 x = r.x; x < r.x + r.width; ++x)
                 pixels[y * width + x] = color | 0xff000000u;
+        mark_dirty(r);
+    }
+    void image(x11::rect r, const u8* first, u32 pitch) {
+        x11::copy_z_pixmap(pixels, width, r, first, pitch);
+        mark_dirty(r);
+    }
+    void mark_dirty(x11::rect r) {
         if (!dirty.width) { dirty = r; return; }
         const u32 right = dirty.x + dirty.width, bottom = dirty.y + dirty.height;
         if (r.x < dirty.x) dirty.x = r.x;

@@ -80,7 +80,7 @@ if [ "$(busybox cat /tmp/display-id)" = "0" ]; then
         if [ "$mode" = "path" ]; then set -- --path; fi
         busybox timeout 30 /bin/x11_control /bin/x11_probe "$@"
         echo LINUX_RESULT "$mode" "$?"
-        busybox sha256sum red.rgb green.rgb
+        busybox sha256sum red.rgb green.rgb image.rgb
     done
 fi
 kill "$server"
@@ -129,7 +129,7 @@ def reference(guest, expected):
         calls = case['transport_syscalls']
         require(case['status'] == 'passed' and calls['getsockname'] and calls['getpeername'] >= 2 and
                 not {51, 52}.intersection(case['unsupported_syscalls']), 'missing socket name support: ' + mode)
-        for state in ('red', 'green'):
+        for state in ('red', 'green', 'image'):
             name = mode + '_' + state
             frame, = [f for f in case['frames'] if f['frame'] == name]
             path = guest / (name + '.png')
@@ -156,9 +156,10 @@ def check_log(text, cpus, files, frames):
         section = lines[start:end]
         markers = [line for line in section if line.startswith(('MWH_X11_', 'LINUX_XCB_CONTROL_'))]
         require(markers == ['MWH_X11_PEER_' + peer, 'MWH_X11_XCB_CONNECTED', 'MWH_X11_EXPOSE_RED',
-                            'MWH_X11_KEY_A_GREEN', 'MWH_X11_DESTROYED', 'MWH_X11_PROBE_PASS',
+                            'MWH_X11_KEY_A_GREEN', 'MWH_X11_PUT_IMAGE', 'MWH_X11_DESTROYED',
+                            'MWH_X11_PROBE_PASS',
                             'LINUX_XCB_CONTROL_PASS'], 'wrong Xvfb client sequence: ' + mode)
-        for state in ('red', 'green'):
+        for state in ('red', 'green', 'image'):
             require(section.count(f'{frames[mode + "_" + state]}  {state}.rgb') == 1,
                     'different Xvfb and XOS pixels: ' + mode + '_' + state)
 
@@ -222,7 +223,7 @@ def main():
         raise
     finally:
         (out / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
-    print('PASS Xvfb and XOS path/display, red/green', cpus, 'vCPU')
+    print('PASS Xvfb and XOS path/display, red/green/ZPixmap', cpus, 'vCPU')
 
 
 if __name__ == '__main__':

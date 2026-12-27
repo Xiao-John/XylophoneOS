@@ -31,6 +31,8 @@ class WidgetsBinding(unittest.TestCase):
                              "qtbase_features": {"widgets": "ON", "filedialog": "OFF"},
                              "sources": {"qtbase": qt["sha256"]}, "cross_tools": tools,
                              "target_tree_sha256": target, "native_generators": generators}
+        toolchain = widgets_kit.GLIBC_TOOLCHAIN
+        receipt["recipes"] = {toolchain: widgets_kit.sha(ROOT / toolchain)}
         with TemporaryDirectory() as temporary:
             kit = Path(temporary)
             manifest_path = kit / "manifest.json"
@@ -52,7 +54,22 @@ class WidgetsBinding(unittest.TestCase):
                 digest = widgets_kit.sha(manifest_path)
                 self.assertEqual(widgets_kit.verify_kit(kit, digest, sdk, profile, profile_id=widgets_kit.UNIFIED_V2),
                                  digest)
+                # Reissue both digests so this exercises a coherent stale kit,
+                # not an unrelated file vs. manifest mismatch.
+                for recipes in (None, {toolchain: "0" * 64}):
+                    stale = {key: value for key, value in receipt.items() if key != "recipes"}
+                    if recipes is not None:
+                        stale["recipes"] = recipes
+                    target_path.write_bytes(canonical(stale))
+                    manifest["target_receipt_sha256"] = widgets_kit.sha(target_path)
+                    manifest_path.write_bytes(canonical(manifest))
+                    with self.assertRaisesRegex(ValueError, "different glibc toolchain"):
+                        widgets_kit.verify_kit(kit, widgets_kit.sha(manifest_path), sdk, profile,
+                                               profile_id=widgets_kit.UNIFIED_V2)
             for field, replacement in (
+                ("recipes", {toolchain: "0" * 64}),
+                ("recipes", {}),
+                ("recipes", None),
                 ("status", "static_qt_quick_target_installed"),
                 ("qtbase_features", {"widgets": "OFF", "filedialog": "OFF"}),
                 ("sdk_manifest_sha256", "a" * 64),

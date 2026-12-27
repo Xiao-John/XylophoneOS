@@ -24,6 +24,7 @@ MODULES = ("Core", "Gui", "Widgets", "BundledFreetype", "BundledHarfbuzz", "Bund
 TOOLS = ("moc", "rcc")
 UNIFIED_V2 = "xos-x86_64-glibc-unified-cxx-v2"
 TARGET_RECEIPT = "target_receipt.json"
+GLIBC_TOOLCHAIN = "src/ports/qt6/glibc/glibc_toolchain.cmake"
 
 
 def requires_target_receipt(profile_id):
@@ -84,6 +85,11 @@ def verify_target_receipt(path, manifest, expected=None, *, host=None):
             and all(receipt.get("native_generators", {}).get(name) == files["qt_inputs"][name]
                     for name in WIDGETS_GENERATORS),
             "Qt Widgets target or SDK inputs differ from the build receipt")
+    # SDK and library hashes alone cannot establish which dirent definition
+    # QtCore saw. The target and its consumers must use the same header order.
+    recipes = receipt.get("recipes")
+    require(isinstance(recipes, dict) and recipes.get(GLIBC_TOOLCHAIN) == sha(ROOT / GLIBC_TOOLCHAIN),
+            "Widgets target uses a different glibc toolchain. Rebuild QtBase and restage the Widgets kit")
     if "host_qt_tree_sha256" in receipt or "host_platform" in receipt:
         require(host is not None and receipt.get("host_platform") == standalone_widgets_platform(host)
                 and "host_qt_tree_sha256" in receipt

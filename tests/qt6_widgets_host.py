@@ -78,6 +78,8 @@ class WidgetsHost(unittest.TestCase):
                             "sources": {"qtbase": "5" * 64}, "cross_tools": {}, "target_tree_sha256": "6" * 64,
                             "native_generators": generators, "host_platform": "darwin-arm64",
                             "host_qt_tree_sha256": tree}
+        toolchain = widgets_kit.GLIBC_TOOLCHAIN
+        receipt["recipes"] = {toolchain: widgets_kit.sha(ROOT / toolchain)}
         path = self.prefix.parent / (self.prefix.name + "_receipt.json")
         self.addCleanup(path.unlink, missing_ok=True)
         with patch.object(sys, "platform", "darwin"), patch.object(quick_kit.platform, "machine", return_value="arm64"):

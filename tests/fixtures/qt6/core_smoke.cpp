@@ -2,6 +2,7 @@
 // Target-side G03 fixture; a successful build is not a guest qualification.
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QObject>
 #include <QThread>
@@ -24,6 +25,26 @@ int main(int argc, char **argv)
     QFile resource(QStringLiteral(":/probe/message.txt"));
     if (!resource.open(QIODevice::ReadOnly) || resource.readAll() != QByteArray("qt-resource\n"))
         return 2;
+#if defined(__XOS__) && defined(__GLIBC__)
+    // Compare the same on-disk file through stat and QtCore's compiled directory
+    // iterator. Header-only probes cannot detect a stale QtCore in a new app.
+    if (argc < 1 || !argv[0])
+        return 4;
+    const QFileInfo payload(QString::fromLocal8Bit(argv[0]));
+    const auto files = payload.absoluteDir().entryInfoList(
+        QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden, QDir::DirsFirst | QDir::Name);
+    bool found = false;
+    for (const auto &file : files) {
+        if (file.fileName().compare(payload.fileName(), Qt::CaseInsensitive) == 0
+            && file.isFile() && file.size() > 0 && file.size() == payload.size()) {
+            found = true;
+            break;
+        }
+    }
+    if (!found)
+        return 5;
+    std::puts("QT_GLIBC_DIRECTORY_OK");
+#endif
     QThread thread;
     Sender sender;
     sender.moveToThread(&thread);

@@ -111,6 +111,11 @@ python3 -B "$desktop/widgets_kit.py" --sdk-build "$SDK" --sdk-profile "$PROFILE"
   --host-qt "$HOST_QT" --qtbase "$QTBASE_ARCHIVE" --output "$WIDGETS_KIT"
 ```
 
+带目标回执的 Widgets 套件在制作、接收和重链时，都会核对
+`src/ports/qt6/glibc/glibc_toolchain.cmake` 的摘要。glibc 头优先于
+`src/user/include` 中的同名原生头，确保 QtCore 枚举目录时读取正确的
+`dirent` 布局。更新该工具链后，应从新的目标目录重建 QtBase，再制作套件。
+
 将上一步输出的 `widgets_kit_manifest_sha256` 作为独立输入 `KIT_SHA256`。
 `SHELL_PYTHON` 指向装有 PySide6 Essentials 6.8.3 的 Python。
 `--build-shell` 将 SVG、壁纸与配置文件复制到输出目录，调用原资源生成器，

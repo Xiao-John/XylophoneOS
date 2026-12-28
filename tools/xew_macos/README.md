@@ -229,4 +229,5 @@ xew run <efi_esp> <efi_variables> <machine_id> <work_disk>
 [常驻会话与用时](../../docs/reports/xew_resident/README.md) ·
 [独立包与稀疏盘](../../docs/reports/xew_package/README.md) ·
 [常驻终端接入](../../docs/reports/xew_console/README.md) ·
-[标准输入与三路管道](../../docs/reports/xew_stdin/README.md)
+[标准输入与三路管道](../../docs/reports/xew_stdin/README.md) ·
+[命令与终端延迟](../../docs/reports/xew_latency/README.md)

@@ -1,5 +1,12 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-28 · XEW 命令延迟
+
+Apple VZ 客体 `63f12c39c0172ca3` 对活动管道、控制台、socket 和块设备使用有限重试。
+同一宿主、同一工作盘种子交叉测量，常驻 `exec hello` 中位数由 87.84 降至 55.59 ms，
+60 KiB `exec -i cat` 往返由 464.71 降至 55.05 ms。冷启动约 615 ms。
+[原始样本与测量边界](reports/xew_latency/README.md) · [工作记录](work_log/ccabcbf0_xew_command_latency.md)
+
 ## 2026-12-27 · AArch64 原生环境与双目标引导
 
 单核 QEMU `virt-10.0` 已从 AAVMF 进入高地址 EL1 和 EL0 Xsh。
@@ -30,7 +37,7 @@ PC 的启动安装使用内置维护 worker 写入受保护目录，启动恢复
 `./xew start`、`./xew attach`，断开后执行 `./xew exec hello`、`./xew stop`。
 新实例可用 `printf 'hello\n' | ./xew exec -i cat` 传入标准输入，按次和常驻均可用。
 输入先读到 EOF，最多 60 KiB。旧工作盘可用 `./xew import xew_guest/user_cat.elf cat` 补装。
-512 MiB 工作盘首次实占 2 MiB。[最新实机结果](reports/xew_stdin/README.md)包含 36 组 Apple
+512 MiB 工作盘首次实占 2 MiB。[标准输入实测](reports/xew_stdin/README.md)包含 36 组 Apple
 回归、8 组独立包检查，以及同一代 VM 的 72 次 60 KiB 往返和旧实例升级回退。
 
 [使用说明](../tools/xew_macos/README.md) · [控制台](reports/xew_apple_vz/README.md) ·

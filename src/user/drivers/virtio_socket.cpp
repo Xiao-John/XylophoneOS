@@ -10,6 +10,16 @@ port<0x10531af4, packet_bytes> transport;
 flow stream;
 u32 offset, remaining;
 
+// Briefly yield for an in-flight descriptor. After this budget runs out,
+// reuse the normal tick sleep until completion or the original deadline.
+constexpr u32 retry_limit = 8;
+bool wait_packet(u32& retries) {
+    if (!retries) return rest();
+    --retries;
+    sdk::yield();
+    return true;
+}
+
 u64 guest_cid() {
     auto* config = reinterpret_cast<volatile u32*>(transport.config.address);
     for (u32 count = 0; count < 8; ++count) {
@@ -41,21 +51,23 @@ bool send(operation op, const void* data = nullptr, u32 count = 0) {
     if (count) __builtin_memcpy(target + sizeof(packet), data, count);
     if (!transport.post(transport.tx, sizeof(packet) + count)) return false;
     const u64 start = now();
+    u32 retries = retry_limit;
     u32 ignored;
     for (;;) {
         const i64 result = transport.tx.poll(ignored);
         if (result > 0) { stream.sent += count; return true; }
-        if (result < 0 || now() - start > timeout_ns * 5 || !rest() || !healthy()) return false;
+        if (result < 0 || now() - start > timeout_ns * 5 || !wait_packet(retries) || !healthy()) return false;
     }
 }
 bool next_packet(u64 deadline) {
     if (remaining) return false;
+    u32 retries = deadline == ~u64{0} ? 0 : retry_limit;
     u32 size = 0;
     while (healthy() && now() < deadline) {
         const i64 result = transport.rx.poll(size);
         if (result < 0) return false;
         if (!result) {
-            if (!rest()) return false;
+            if (!wait_packet(retries)) return false;
             continue;
         }
         header packet{};

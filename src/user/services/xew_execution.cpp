@@ -67,6 +67,10 @@ result execute(operation op, const u8* data, u32 length, response& out) {
     bool reaped = false, overflow = false;
     u32 written[2]{};
     const auto start = static_cast<u64>(sdk::syscall(sys_clock_monotonic));
+    // Let a runnable child drain or fill a pipe before sleeping a full tick.
+    // Only bytes transferred replenish the budget, never a blocked child.
+    constexpr u32 retry_limit = 4;
+    u32 retries = retry_limit;
     for (;;) {
         bool progress = false;
         // Advance all three bounded pipes once per round. A program may
@@ -97,7 +101,9 @@ result execute(operation op, const u8* data, u32 length, response& out) {
         if (reaped && !channels.handles[1].read_token && !channels.handles[2].read_token) break;
         const auto now = static_cast<u64>(sdk::syscall(sys_clock_monotonic));
         if (now - start >= 30'000'000'000ull) return result::timeout;
-        if (!progress && sdk::syscall(sys_sleep_until, now + thread_tick_ns) < 0) return result::io;
+        if (progress) retries = retry_limit;
+        else if (retries) { --retries; sdk::yield(); }
+        else if (sdk::syscall(sys_sleep_until, now + thread_tick_ns) < 0) return result::io;
     }
     if (status.pid != static_cast<u64>(child)) return result::io;
     if (overflow) return result::overflow;

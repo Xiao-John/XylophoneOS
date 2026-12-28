@@ -165,6 +165,7 @@ F09 存储后端记录：[f03281e5 — Files block backend and user-space modern
 | dc4c79c9 | `dc4c79c9_xew_resident_command_sessions.md` | XEW 常驻命令实例、暂停恢复、停机记录、同盘用时与崩溃后重启 |
 | 611bd0f3 | `611bd0f3_xew_relocatable_apple_silicon_bundle.md` | XEW Apple Silicon 独立包、稀疏盘还原、解压后编译和冷启动读回 |
 | 1937c3ce | `1937c3ce_xew_resident_xsh_console_attachment.md` | XEW 常驻 Xsh 接入、编辑器重连、子进程交还与升级读回 |
+| ccabcbf0 | `ccabcbf0_xew_command_latency.md` | XEW 命令和终端延迟、有限重试与 Apple VZ 交叉实测 |
 | 3303a41e | `3303a41e_xew_bounded_stdin_for_native_commands.md` | XEW 有界命令标准输入、三路管道、独立 SDK 示例与升级回退 |
 | 908fa10a | `908fa10a_files_host_fixture_target_selection.md` | 双架构 Files 宿主夹具的 ELF 目标、存储回归与 Linux CI |
 | 6b608a78 | `6b608a78_aarch64_el0_indirect_branch_preemption.md` | AArch64 间接分支抢占时的 EL0 返回校验与 Apple、virt 实测 |

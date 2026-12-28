@@ -11,6 +11,7 @@ int serve() {
     auto& rx = console.rx;
     auto& tx = console.tx;
     input_buffer input{};
+    u32 retries = 0;
     u64 sent_at = 0;
     u8 bytes[buffer_size];
     for (;;) {
@@ -40,7 +41,10 @@ int serve() {
                 if (!console.post(rx, buffer_size)) return 8;
             }
         }
-        if (!progress && !rest()) return 9;
+        // Give Xsh a chance to respond to the current burst before sleeping.
+        if (progress) retries = 4;
+        else if (retries) { --retries; sdk::yield(); }
+        else if (!rest()) return 9;
     }
 }
 }

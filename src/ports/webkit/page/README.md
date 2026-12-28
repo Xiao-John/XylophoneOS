@@ -115,9 +115,26 @@ ARCHIVE_RECEIPT="$ARCHIVE_OUT/archive.json"
 应在清理编译输出前完成链接。旧图的 2205 个 WebCore、12 个 PAL、649 个 JSC
 成员只对应 [2026-11-27 的归档回执](../../../../docs/reports/clarke_webcore_full_archive_20261127/manifest.json)。
 
+### 本地页面平台
+
+`build_platform.py` 用同一份配置、生成头和 SDK 编译七个 XOS 平台单元。它从
+[QtBase 源锁](../../qt6/source_lock.json)指定的原始压缩包中校验并读取 PSL 查找表、
+查找程序、许可证和 DejaVu 字体。运行前保留上面的配置和已生成的 WebCore 头。
+
+```sh
+python3 src/ports/webkit/page/build_platform.py \
+  --prepared "$PREPARED_OUT" --build "$WEBKIT_OUTPUT" --sdk-kit "$XOS_SDK_KIT" \
+  --qtbase-archive "$QTBASE_ARCHIVE" --output "$PLATFORM_OUT"
+```
+
+同一输出目录中的 `offline_platform.json`、`libclarke_offline.a` 与
+`DEJAVU.TTF` 一起使用。链接器核实七个成员的顺序和目标对象摘要，并将配置、两层源锁、
+SDK 和工具链与引擎归档逐项比较。客体运行器向工作盘写入指定的 ELF 和页面资源，
+在引导前校验 FAT32 目录、簇链、长度和每个文件的摘要。
+
 ### 单组件验收
 
-用 `link_component.py --help` 查看 14 个组件名称。以裁剪复位为例，
+用 `link_component.py --help` 查看 16 个组件名称。以裁剪复位为例，
 生成头和绑定后可以先用 `--compile-only` 代替 `--archive-receipt` 检查编译。
 完整验收使用新输出目录并提供实际归档。
 
@@ -130,6 +147,13 @@ python3 tests/webkit_component_guest.py --component clip_reset --target "$COMPON
   --configure-receipt "$WEBKIT_OUTPUT/xos/configure.json" \
   --archive-receipt "$ARCHIVE_RECEIPT" --output "$COMPONENT_GUEST"
 ```
+
+对于 `offline_page_strategy`、`local_accessibility`、`offline_services` 和
+`offline_viewport`，链接与运行两条命令都加入 `--platform-target "$PLATFORM_OUT"`。
+采用当前软件引擎时，其他组件也可传入同一个平台目标。`offline_viewport` 在页线程上
+加载 [viewport.html](../../../../tests/fixtures/webkit/viewport.html)。它检查 Flex
+重排、字形着墨、内嵌 PNG、WebP、JPEG 与白底上的透明像素、指针按键、键盘重复、
+失焦、视口宽度和往返滚动。单组件记录与整页及 Qt 记录分别保存。
 
 ## 本地整页研究
 
@@ -144,27 +168,21 @@ python3 src/ports/webkit/page/link_local_page.py --compile-only \
   --output "$PAGE_COMPILE_OUT"
 ```
 
-使用同一份已准备源码、静态 glibc C/C++ kit 和保留了编译数据库的 Ninja 构建目录。
-默认归档回执来自 [2026-11-27 的静态构建](../../../../docs/reports/clarke_webcore_full_archive_20261127/archive.json)。
-新构建需给两个命令传入同一份匹配的 `--archive-receipt`，其中包含五个引擎归档、工具生成的
-编译数据库、CMake 缓存、Ninja 图、源清单、SDK 和配置的实际记录。保留原构建路径和 thin
-归档的所有成员对象。把同一 SDK 生成的外部依赖的绝对路径各写一行放入
-`$DEPENDENCY_LIST`。需要 ICU 的 data、uc、i18n，Skia 的 raster、fontconfig，
-HarfBuzz 及 ICU 桥、Fontconfig、FreeType、LibXml2、SQLite3、zlib、PNG、JPEG、
-WebP、WebP demux、SharpYUV 和 OpenSSL Crypto。库名见 `link_local_page.py` 的
-`dependencies`。引擎和 SDK 库由工具按清单选入。
+整页链接使用本轮完整静态归档、同一平台输出和相同的配置。保留原构建路径和
+thin 归档的全部成员对象。脚本从构建目录的 `xos/dependencies.txt` 读取目标库，
+逐个与配置及归档回执核对。启用图像编码时会同时核对 WebP mux。
 
 ```sh
-set --
-while IFS= read -r library; do
-    set -- "$@" --archive "$library"
-done < "$DEPENDENCY_LIST"
 python3 src/ports/webkit/page/link_local_page.py --prepared "$PREPARED_OUT" \
-  --build "$WEBKIT_OUTPUT" --sdk-kit "$XOS_SDK_KIT" \
-  --archive-receipt "$ARCHIVE_RECEIPT" --output "$PAGE_OUT" "$@"
+  --build "$WEBKIT_OUTPUT" --sdk-kit "$XOS_SDK_KIT" --archive-receipt "$ARCHIVE_RECEIPT" \
+  --platform-target "$PLATFORM_OUT" --output "$PAGE_OUT"
 python3 tests/webkit_local_page_guest.py --target "$PAGE_OUT" --sdk-kit "$XOS_SDK_KIT" \
-  --archive-receipt "$ARCHIVE_RECEIPT" --system "$SYSTEM_OUT" --output "$GUEST_OUT"
+  --archive-receipt "$ARCHIVE_RECEIPT" --platform-target "$PLATFORM_OUT" \
+  --system "$SYSTEM_OUT" --output "$GUEST_OUT" --timeout 600
 ```
+
+前期[静态归档记录](../../../../docs/reports/clarke_webcore_full_archive_20261127/archive.json)
+使用显式 `--archive` 传入各依赖，只对应当时的图。当前引擎需要上面的配置、归档与平台。
 
 链接器从真实 WebCore 编译行构建 `local_page.cpp` 与上游 `TestPage.cpp`，用 GNU ld
 分组重扫归档，保留 XOS 分段 CRT。查看 `local_page_link.json` 可区分输入、编译、链接
@@ -173,10 +191,59 @@ python3 tests/webkit_local_page_guest.py --target "$PAGE_OUT" --sdk-kit "$XOS_SD
 只有成功的静态链接产生 `local_page.elf`。启动前还会核对回执、夹具、SDK、构建脚本、
 两层源锁、锁定补丁和平台文件。
 
-夹具通过 WebCore 的测试页加载本地 HTML，检查两个 DOM 元素的 CSS 边界并调用
-`LocalFrameView::paintContents` 绘制到 CPU 位图。客体分别读回原 HTML 和只改
-叠层颜色的 HTML。第二次应到达像素检查、退出码为 11，两个进程退出后资源均须
-回到基线。实际整页链接报告软件平台符号缺口，客体未运行，Qt 视口另行验收。
+整页使用上游 `TestPage.cpp` 加载 HTML，读取 DOM 元素的 CSS 边界，调用
+`LocalFrameView::paintContents` 将完整的 120×90 页面绘制到 CPU 位图。客体分别
+检查原始红蓝叠层、只改成黄色的反例和启用脚本的第三次执行。反例须在像素比较退出 11。
+脚本在禁用 Cookie 的条件下派发 DOM 事件，经 Promise 微任务和定时器改变位置、
+宽高和叠层颜色，写入完成标志。每次退出后都要恢复客体资源基线。
+
+上游空客户默认对主帧启用全部沙箱限制。普通页面沿用该配置。仅当调用者明确选择
+相应的脚本样本，且 PAL 对内存中已读取的 HTML 计算的 SHA-256 与对应的
+`local_page.html` 或 `viewport.html` 固定值相符，才为这个页面移除
+`SandboxFlag::Scripts`。页面装入后再次核对脚本位与源隔离位。
+离线资源加载器只接收内嵌数据和本页拥有的内存 Blob。
+
+## Qt 离线阅读器
+
+`link_qt_viewport.py` 使用带目标构建回执的静态 Qt Widgets 6.8.3 kit。指定可信
+kit 清单的 SHA-256。若需要复现另一份已冻结的系统源，构建和测试同时指定
+`--xos-source`，提供该系统的 QPA、工具链文件及 XOS 头。默认使用当前检出。
+在完整归档就绪前可用 `--compile-only` 替换下列构建命令里的归档和平台参数。
+运行测试的 Python 需要 Pillow。
+
+JSC 在静态初始化时固定映射 XOS 匿名区的顶端，用于其受保护的配置页。
+所选 QPA 和 Interactium 用户态头需要支持共享缓冲区的多个候选地址。
+加载带文字的页面时，所有者线程在退出前先销毁页面，再通过 WebCore 的
+`ThreadGlobalData::destroy()` 释放字体缓存。
+阅读器在创建 QApplication 前用 SDK 的 `xos_thread_configure(16)` 选择进程线程上限。
+主线程、页面所有者和 QPA 输入线程之外，WebCore 还会在运行中启动后台线程。
+
+```sh
+python3 src/ports/webkit/page/link_qt_viewport.py \
+  --prepared "$PREPARED_OUT" --build "$WEBKIT_OUTPUT" --sdk-kit "$XOS_SDK_KIT" \
+  --widgets-kit "$WIDGETS_KIT" --widgets-kit-sha256 "$WIDGETS_KIT_SHA256" \
+  --archive-receipt "$ARCHIVE_RECEIPT" --platform-target "$PLATFORM_OUT" --output "$READER_OUT"
+python3 tests/webkit_qt_viewport_guest.py --target "$READER_OUT" \
+  --system "$SYSTEM_OUT" --sdk-kit "$XOS_SDK_KIT" --configure-receipt "$WEBKIT_OUTPUT/xos/configure.json" \
+  --widgets-kit "$WIDGETS_KIT" --widgets-kit-sha256 "$WIDGETS_KIT_SHA256" \
+  --archive-receipt "$ARCHIVE_RECEIPT" --platform-target "$PLATFORM_OUT" --output "$READER_GUEST"
+```
+
+Qt 使用主线程。独立的 1 MiB 页线程创建并销毁 WebCore 页面，按顺序消费最多 64 个
+待处理输入。Skia 直接向 Qt 的预乘 BGRA 位图绘制，完成后的最新帧交给 GUI 线程。
+两个引擎共用取自相同 QtBase 的 FreeType 和 HarfBuzz。构建记录复核 GNU ld 跟踪的
+实际静态库。Qt 内部带 `z_` 前缀的 zlib 和 WebCore 的 zlib 分开链接。
+
+运行器经 `interactium-run /PROBE.ELF` 启动该阅读器。该程序打开工作盘上的
+`/VIEW.HTM`，地址栏只读。可以点击页面的 Bookmark，按 K 切换相同标记，使用
+Compact 和 Expand 调节阅读宽度，通过方向键、Home、End 或翻页键滚动。
+按钮状态随脚本立即更新，页眉的标记点则通过 Promise 和 120 毫秒定时器更新。
+空闲期间页线程每 50 毫秒处理一次 WebCore 事件循环，观察 DOM 和样式更新。
+操作期间用 QEMU 扫描输出检查页面重排、字形、图片、脚本状态与页尾，关闭时检查
+应用和图形服务回收。阅读器限于固定的离线文档。网络导航、跨进程 WebKit2 与
+通用动画帧调度另行验收。
+复跑时可在新的输出目录中给客体命令加上 `--idle-before-close 15`，让页线程在最后一次
+展开后继续运行 15 秒，再核对扫描画面并关闭。
 
 ## 原生共享页
 

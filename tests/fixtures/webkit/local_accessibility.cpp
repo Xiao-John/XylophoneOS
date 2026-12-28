@@ -11,6 +11,9 @@
 #include "LocalFrameView.h"
 #include "Page.h"
 #include "TestPage.h"
+#include "ThreadGlobalData.h"
+#include "../../../src/ports/webkit/page/offline_platform/offline_fonts.hpp"
+#include "../../../src/ports/webkit/page/offline_platform/page_options.hpp"
 #include "accessibility/xos/local_accessibility.h"
 #include "../../../src/ports/webkit/page/offline_page_strategy.hpp"
 #include "../../../src/ports/webkit/threading/page_owner.hpp"
@@ -80,7 +83,9 @@ public:
 
 int check_page()
 {
-    auto page = wc::createTestPage();
+    if (!clarke::install_offline_fonts())
+        return 16;
+    auto page = wc::createTestPage(clarke::offline_options());
     auto* frame = page->localMainFrame();
     if (!frame || !frame->view())
         return 4;
@@ -153,6 +158,7 @@ int page_main(int argc, char**)
         return 3;
     const int result = check_page();
     wc::AXObjectCache::disableAccessibilityForTesting();
+    wc::threadGlobalDataSingleton().destroy();
     return result;
 }
 

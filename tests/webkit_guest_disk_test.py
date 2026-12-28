@@ -90,6 +90,26 @@ class guest_disk_tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'directory entry'):
             reader.fat_readback(self.disk, self.expected)
 
+    def test_offline_probe_requires_the_bound_font_in_order(self):
+        self.stage((reader.probe_path, reader.font_path))
+        self.assertEqual(reader.fat_readback(self.disk, self.expected),
+                         {name: value[1] for name, value in self.expected.items()})
+        with self.assertRaisesRegex(ValueError, 'order'):
+            reader.fat_readback(self.disk, dict(reversed(list(self.expected.items()))))
+        size, _ = self.expected[reader.font_path]
+        self.expected[reader.font_path] = (size, '0' * 64)
+        with self.assertRaisesRegex(ValueError, 'digest differs for /DEJAVU.TTF'):
+            reader.fat_readback(self.disk, self.expected)
+
+    def test_viewport_checks_both_font_and_html(self):
+        self.stage((reader.probe_path, reader.font_path, reader.viewport_path))
+        self.assertEqual(reader.fat_readback(self.disk, self.expected),
+                         {name: value[1] for name, value in self.expected.items()})
+        size, _ = self.expected[reader.viewport_path]
+        self.expected[reader.viewport_path] = (size, '0' * 64)
+        with self.assertRaisesRegex(ValueError, 'digest differs for /VIEW.HTM'):
+            reader.fat_readback(self.disk, self.expected)
+
     def test_page_multicluster_and_all_input_bindings(self):
         self.stage()
         self.assertEqual(list(self.expected), ['/PAGE.ELF', '/PAGE.HTML', '/WRONG.HTML'])
@@ -156,7 +176,8 @@ class guest_disk_tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'geometry|truncated'):
             reader.fat_readback(self.disk, self.expected)
 
-    def run_page(self, *, timeout=None, negative_exit=11, positive_marker=True, changed_resources=False):
+    def run_page(self, *, timeout=None, negative_exit=11, positive_marker=True, changed_resources=False,
+                 script=None):
         image = self.work / 'xos-install.iso'
         image.write_bytes(b'test')
         manifest = {'build_id': 'unit', 'artifacts': {image.name: {'sha256': page.digest(image)}}}
@@ -170,24 +191,37 @@ class guest_disk_tests(unittest.TestCase):
             args.extend(('--timeout', str(timeout)))
         positive = (page.MARKER + b'\r\n' if positive_marker else b'') + b'[wait] pid=4 kind=exited code=0\r\n'
         negative = f'[wait] pid=5 kind=exited code={negative_exit}\r\n'.encode()
-        fake = Mock(command=['qemu'], output=positive + negative)
         before = (1000, 3, 1)
         after = (999, 3, 1) if changed_resources else before
+        outputs = [b'', positive, negative]
+        readings = [before, before, after]
+        paths = list(reader.page_paths)
+        if script is not None:
+            args.extend(('--platform-target', str(self.work)))
+            font = self.work / page.build_platform.font_name
+            font.write_bytes(b'offline font')
+            inputs['offline_platform'] = {'font_sha256': page.digest(font)}
+            paths.append(reader.font_path)
+            outputs.append(script + b'\r\n[wait] pid=6 kind=exited code=0\r\n')
+            readings.append(after)
+        fake = Mock(command=['qemu'], output=b''.join(outputs))
         with (patch.object(sys, 'argv', args), patch.object(page, 'verify_link', return_value=inputs),
               patch.object(page, 'transfer', wraps=work_disk.transfer) as transfer,
               patch.object(page, 'Guest', return_value=fake) as boot,
               patch.object(page.subprocess, 'check_output', return_value='mock QEMU'),
-              patch.object(page, 'command', side_effect=[b'', positive, negative]) as commands,
-              patch.object(page, 'send_bytes'), patch.object(page, 'resources', side_effect=[before, before, after]),
+              patch.object(page, 'command', side_effect=outputs) as commands,
+              patch.object(page, 'send_bytes'), patch.object(page, 'resources', side_effect=readings),
               redirect_stdout(StringIO())):
             fake.close.side_effect = lambda: self.assertTrue(boot.call_args.kwargs['work_disk'].is_file())
-            if negative_exit != 11 or not positive_marker or changed_resources:
+            if negative_exit != 11 or not positive_marker or changed_resources or script not in (None, page.SCRIPT_MARKER):
                 with self.assertRaisesRegex(AssertionError, 'Unexpected WebCore page'):
                     page.main()
             else:
                 page.main()
             self.assertEqual([call.args[1:3] for call in transfer.call_args_list],
-                             [('import', path) for path in reader.page_paths])
+                             [('import', path) for path in paths])
+            if script is not None:
+                self.assertEqual(commands.call_args.args[1], 'exec-file /PAGE.ELF /PAGE.HTML --script')
             fake.close.assert_called_once()
             self.assertFalse(boot.call_args.kwargs['work_disk'].exists())
             for call in commands.call_args_list[1:]:
@@ -210,6 +244,24 @@ class guest_disk_tests(unittest.TestCase):
 
     def test_page_rejects_resource_change(self):
         self.assertEqual(self.run_page(changed_resources=True)['status'], 'failed')
+
+    def test_offline_script_has_its_own_marker_exit_and_font(self):
+        report = self.run_page(script=page.SCRIPT_MARKER)
+        self.assertEqual(report['status'], 'passed_subset')
+        self.assertEqual([c['exit_codes'] for c in report['checks']], [[0], [11], [0]])
+        self.assertEqual([c['marker_count'] for c in report['checks']], [1, 0, 1])
+        self.assertEqual(report['checks'][2]['argument'], '--script')
+        self.assertIn(reader.font_path, report['fat_readback_sha256'])
+
+    def test_script_rejects_regular_marker(self):
+        self.assertEqual(self.run_page(script=page.MARKER)['status'], 'failed')
+
+    def test_script_rejects_multiple_markers(self):
+        self.assertEqual(self.run_page(script=page.SCRIPT_MARKER + b'\n' + page.SCRIPT_MARKER)['status'], 'failed')
+
+    def test_script_rejects_an_extra_wait(self):
+        extra = page.SCRIPT_MARKER + b'\n[wait] pid=7 kind=faulted'
+        self.assertEqual(self.run_page(script=extra)['status'], 'failed')
 
     def test_timeout_out_of_bounds(self):
         for value in (119, 601):

@@ -2,6 +2,9 @@
 #include "config.h"
 #include "Page.h"
 #include "TestPage.h"
+#include "ThreadGlobalData.h"
+#include "../../../src/ports/webkit/page/offline_platform/offline_fonts.hpp"
+#include "../../../src/ports/webkit/page/offline_platform/page_options.hpp"
 #include "../../../src/ports/webkit/page/offline_page_strategy.hpp"
 #include "../../../src/ports/webkit/threading/page_owner.hpp"
 
@@ -155,9 +158,12 @@ int page_main(int argc, char** argv)
     if (!loader || loader->isOnLine())
         return 4;
 
-    wc::TestPageOptions options;
-    options.viewportSize = { 120, 90 };
-    auto page = wc::createTestPage(options);
+    if (!clarke::install_offline_fonts())
+        return 16;
+    struct owner_cleanup {
+        ~owner_cleanup() { wc::threadGlobalDataSingleton().destroy(); }
+    } cleanup;
+    auto page = wc::createTestPage(clarke::offline_options({ 120, 90 }));
     auto* frame = page->localMainFrame();
     if (!frame)
         return 5;

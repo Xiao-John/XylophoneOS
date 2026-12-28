@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import webkit_component_guest as runner
+import webkit_local_page_guest as page_guest
 
 
 def write_json(path, data):
@@ -66,6 +67,7 @@ class component_guest_tests(unittest.TestCase):
                   'prepared_source_manifest_sha256': common, 'source_archive_sha256': base['sha256']}
         scripts = {key: runner.digest(port / 'page' / (file + '.py')) for key, file in (
             ('builder_sha256', 'link_component'), ('link_recipe_sha256', 'link_local_page'),
+            ('compiler_recipe_sha256', 'compile_webcore'),
             ('configure_recipe_sha256', 'configure_software'), ('archive_reader_sha256', 'record_archive'))}
         wrapper = runner.digest(port / 'icu/xos-compiler')
         graph = {**link.graph_files, 'cmakeconfig.h': 'cmake_config_header_sha256'}
@@ -100,7 +102,10 @@ class component_guest_tests(unittest.TestCase):
         }
         for key in ('software_context', 'software_buffers', 'software_graph'):
             record[key + '_sha256'] = runner.digest(port / 'page' / (key + '.patch'))
-        if name in ('offline_page_strategy', 'local_accessibility'):
+        if name == 'offline_viewport':
+            record['viewport_html_sha256'] = runner.digest(runner.FIXTURES / 'viewport.html')
+            record['viewport_header_sha256'] = runner.digest(port / 'page/offline_viewport.hpp')
+        if name in ('offline_page_strategy', 'local_accessibility', 'offline_viewport'):
             record['objects']['TestPage.cpp.o'] = obj
             record['test_page_sha256'] = common
             record['offline_page_strategy_sha256'] = runner.digest(port / 'page/offline_page_strategy.hpp')
@@ -112,6 +117,41 @@ class component_guest_tests(unittest.TestCase):
 
     def verify(self, target):
         return runner.verify_link(self.args, target, self.elf)
+
+    def test_offline_page_and_qt_require_one_engine_graph(self):
+        target = self.link_receipt('offline_viewport')
+        archive = json.loads(self.args.archive_receipt.read_bytes())
+        archive['configure_receipt_sha256'] = target['configure_receipt_sha256']
+        archive['libraries'] = {name: target['archives'][name] for name in runner.link.dependencies}
+        target['dependencies_sha256'] = self.checksum
+        target['builder_sha256'] = target['link_recipe_sha256']
+        target['objects']['local_page.cpp.o'] = target['objects'].pop('offline_viewport.cpp.o')
+        for item in target['objects'].values():
+            item['dependency_count'] = 5
+        order = target['link_order']
+        order[order.index('offline_viewport.cpp.o')] = 'local_page.cpp.o'
+        order.insert(order.index('libbmalloc.a') + 1, runner.build_platform.library_name)
+        self.enterContext(patch.object(runner.link, 'verify_profile', return_value={'sdk_tree_sha256': self.checksum}))
+
+        def verify(record):
+            page_guest.verify_offline_page(record, archive, self.elf, self.args.sdk_kit)
+
+        verify(target)
+        for name in ('configure_receipt_sha256', 'sdk_tree_sha256', 'software_lock_sha256',
+                     'builder_sha256', 'archive_reader_sha256'):
+            with self.subTest(field=name):
+                change = {**target, name: '0' * 64}
+                with self.assertRaises(ValueError):
+                    verify(change)
+        for invalid in ({'link_order': list(reversed(order))}, {'program_headers': []},
+                        {'sdk_link_artifacts': {}}, {'objects': {}},
+                        {'target_tools': {**target['target_tools'], 'x86_64-elf-ld': '2' * 64}}):
+            with self.subTest(field=next(iter(invalid))), self.assertRaises(ValueError):
+                verify({**target, **invalid})
+        incomplete = deepcopy(target)
+        incomplete['objects']['TestPage.cpp.o']['dependency_count'] = 0
+        with self.assertRaisesRegex(ValueError, 'Invalid page object'):
+            verify(incomplete)
 
     def test_each_component_requires_its_own_inputs(self):
         self.assertEqual(set(runner.cases), set(runner.link_component.components))
@@ -125,7 +165,11 @@ class component_guest_tests(unittest.TestCase):
                 for key in ('component_patch', 'component_sources', 'objects'):
                     with self.assertRaises(ValueError):
                         self.verify({**target, key: {}})
-                if name in ('offline_page_strategy', 'local_accessibility'):
+                if name == 'offline_viewport':
+                    for key in ('viewport_html_sha256', 'viewport_header_sha256'):
+                        with self.assertRaisesRegex(ValueError, key):
+                            self.verify({**target, key: self.checksum})
+                if name in ('offline_page_strategy', 'local_accessibility', 'offline_viewport'):
                     with self.assertRaisesRegex(ValueError, 'offline_page_strategy_sha256'):
                         self.verify({**target, 'offline_page_strategy_sha256': self.checksum})
 

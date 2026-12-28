@@ -4,6 +4,7 @@
 
 import json
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -12,6 +13,11 @@ import webkit_local_page_guest as guest
 
 
 class receipt_tests(unittest.TestCase):
+    def test_scripted_fixture_allowlist(self):
+        policy = (guest.PORT / 'page/offline_page_strategy.hpp').read_text()
+        self.assertEqual(re.findall(r'actual != "([a-f0-9]{64})"_s', policy),
+                         [guest.digest(guest.FIXTURES / name) for name in ('local_page.html', 'viewport.html')])
+
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -34,6 +40,7 @@ class receipt_tests(unittest.TestCase):
             'source_lock_sha256': guest.digest(guest.PORT / 'source_lock.json'),
             'software_lock_sha256': guest.digest(guest.PORT / 'page/source_lock.json'),
             'builder_sha256': guest.digest(guest.PORT / 'page/link_local_page.py'),
+            'compiler_recipe_sha256': guest.digest(guest.PORT / 'page/compile_webcore.py'),
             'compiler_wrapper_sha256': guest.digest(guest.PORT / 'icu/xos-compiler'),
             'archive_receipt_sha256': guest.digest(guest.ARCHIVE_RECEIPT),
         }

@@ -121,6 +121,22 @@ class scanout_tests(unittest.TestCase):
         def getpixel(self, point):
             return self.colors.get(point, (0, 0, 0))
 
+    def test_cancelled_label_needs_capital_curve_and_trailing_stems(self):
+        frame = self.samples()
+        paper = (226, 235, 229)
+        ink = (17, 47, 52)
+        frame.colors.update({(x, y): paper for y in range(562, 578) for x in range(52, 140)})
+        self.assertFalse(guest.navigation_cancelled(frame))
+        frame.colors.update({(x, 564): ink for x in (55, 56, 57, 58, 91, 94, 109)})
+        frame.colors[53, 568] = ink
+        self.assertTrue(guest.navigation_cancelled(frame))
+        for point in ((58, 568), (91, 564), (109, 564), (83, 575), (56, 564)):
+            with self.subTest(point=point):
+                before = frame.colors[point]
+                frame.colors[point] = paper if before == ink else ink
+                self.assertFalse(guest.navigation_cancelled(frame))
+                frame.colors[point] = before
+
     def test_help_requires_article_and_heading(self):
         frame = self.samples()
         self.assertFalse(guest.reader_help(frame))

@@ -21,7 +21,7 @@ from graphics_guest import start_graphics, stop_graphics
 from make_work_disk import create_fat32
 from process_smoke import command, resources
 from ssg_p3b_guest import click
-from task_smoke import send_bytes
+from task_smoke import send_bytes, pump
 from work_disk import transfer
 from xypm_format import require
 from xypm_sdk_profile import digest_value, metadata_snapshot, relative_file
@@ -156,6 +156,19 @@ def reader_help(frame):
                     for x in range(112, 260) for y in range(215, 395)) > 20)
 
 
+def navigation_cancelled(frame):
+    # In this fixed kit and layout only Cancelled begins with the curved C
+    # and ends in the high stems of "lled". Exclude the descenders of the
+    # Loading and Local page labels and the leading L of Load failed.
+    if frame.size != (800, 600):
+        return False
+    def ink(x, y):
+        return frame.getpixel((x, y))[0] < 145
+    return (all(ink(x, 564) for x in (55, 56, 57, 58, 91, 94, 109))
+            and ink(53, 568) and not ink(58, 568)
+            and not any(ink(x, y) for x in range(52, 140) for y in range(573, 577)))
+
+
 def exercise(guest, args, report):
     from mobius_guest_frames import capture
 
@@ -219,7 +232,36 @@ def exercise(guest, args, report):
     screenshot('atlas', lambda frame: atlas(frame, 696, False))
 
     click(guest, 668, 174)
-    screenshot('marked', lambda frame: atlas(frame, 696, True))
+    marked = screenshot('marked', lambda frame: atlas(frame, 696, True))
+    if args.cancel_navigation:
+        # The pointer remains above the same toolbar control. After the
+        # first release it changes from Help to Cancel.
+        for _ in range(2):
+            guest.qmp('input-send-event', {'events': [
+                {'type': 'rel', 'data': {'axis': 'x', 'value': -68}},
+                {'type': 'rel', 'data': {'axis': 'y', 'value': -70}}]})
+            pump(guest, .04)
+
+        def activate():
+            for down in (True, False):
+                guest.qmp('input-send-event', {'events': [
+                    {'type': 'btn', 'data': {'button': 'left', 'down': down}}]})
+                pump(guest, .02)
+
+        def status(frame):
+            return frame.crop((52, 555, 150, 580)).tobytes()
+
+        activate()
+        loading = screenshot('loading', lambda frame: atlas(frame, 696, True)
+                             and status(frame) != status(marked) and not navigation_cancelled(frame))
+        activate()
+        cancelled = screenshot('cancelled', lambda frame: atlas(frame, 696, True)
+                               and status(frame) != status(loading) and navigation_cancelled(frame))
+        press(guest, 'k')
+        screenshot('after_cancel', lambda frame: atlas(frame, 696, False)
+                   and status(frame) == status(cancelled))
+        close_reader()
+        return
     start = len(guest.output)
     click(guest, 314, 34)
     event(start, 696, 0, focus=False)
@@ -278,7 +320,8 @@ def run(args):
     report = {'status': 'failed', 'inputs': inputs, 'system_manifest_sha256': system_digest,
               'iso_sha256': iso_digest, 'build_id': system['build_id'], 'scanouts': {},
               'runner_sha256': digest(Path(__file__)), 'timeout_seconds': args.timeout,
-              'idle_before_close_seconds': args.idle_before_close, 'navigation': args.navigation}
+              'idle_before_close_seconds': args.idle_before_close, 'navigation': args.navigation,
+              'cancel_navigation': args.cancel_navigation}
     try:
         with TemporaryDirectory(dir=args.output) as temporary:
             disk = Path(temporary) / 'reader.img'
@@ -306,6 +349,8 @@ def run(args):
                 and digest(image) == iso_digest and digest(Path(__file__)) == report['runner_sha256'],
                 'Qt viewport inputs changed during the guest run')
         report['status'] = 'passed_loading_close' if args.close_loading else 'passed_offline_viewport'
+        if args.cancel_navigation:
+            report['status'] = 'passed_navigation_cancel'
     finally:
         (args.output / 'report.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
     return report
@@ -324,7 +369,10 @@ def main():
                         help='leave the page running without input for 0 to 30 seconds before the last scanout')
     parser.add_argument('--close-loading', action='store_true',
                         help='close the visible loading window before WebCore presents a frame')
+    parser.add_argument('--cancel-navigation', action='store_true', help='cancel Help on the marked Atlas page')
     args = parser.parse_args()
+    if args.cancel_navigation and (args.close_loading or args.idle_before_close or args.navigation):
+        parser.error('Choose one reader exercise')
     if args.navigation and args.close_loading:
         parser.error('Navigation requires a rendered page')
     if args.close_loading and args.idle_before_close:

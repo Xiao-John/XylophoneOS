@@ -87,7 +87,8 @@ def main():
         if sorted(loads) != [4, 5, 6]:
             raise AssertionError(f"Unexpected kernel segments: {loads}")
         sections = (build / "kernel_elf.log").read_text()
-        for section in (".init_array", ".fini_array", ".tdata", ".tbss", ".dynamic", ".interp"):
+        for section in (".preinit_array", ".init_array", ".fini_array", ".ctors", ".dtors",
+                        ".tdata", ".tbss", ".dynamic", ".interp"):
             if section in sections:
                 raise AssertionError(f"Unsupported runtime section: {section}")
         disassembly = (build / "kernel_disassembly.log").read_text()

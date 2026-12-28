@@ -9,7 +9,9 @@ GCC、libstdc++ 或用户应用按各自运行环境处理。当前使用 C++20�
 当前不支持异常、RTTI、TLS、全局动态构造或需要 guard 的局部动态静态初始化。
 启用 `-fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-use-cxa-atexit`；
 关闭线程安全静态初始化不代表动态初始化已经安全，当前只允许常量初始化。
-链接产物检查 `.init_array/.fini_array/.tdata/.tbss`，出现即失败。
+x86-64 内核链接脚本拒绝非空 `.ctors`、`.dtors`、`.preinit_array`、
+`.init_array`、`.fini_array` 及其带优先级的子段。入口只清零 BSS，
+不执行这些回调。启动检查还核对上述段和 `.tdata/.tbss`，出现即失败。
 
 当前没有通用堆分配器；new/delete 和隐式动态分配仍不可用。E02 的物理页分配器
 只按 4 KiB 页显式分配并返回错误，不假定分配总成功；内核自身对象仍为静态存储。

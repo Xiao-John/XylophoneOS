@@ -18,6 +18,12 @@ SECTIONS {
     . = ALIGN(4096);
     data_start = .;
     .data : { *(.data .data.*) } :data
+    /* The entry path clears BSS but never walks C++ startup tables. */
+    .runtime_callbacks : {
+        KEEP(*(.ctors .ctors.* .dtors .dtors.*))
+        KEEP(*(.preinit_array .preinit_array.* .init_array .init_array.* .fini_array .fini_array.*))
+    } :data
+    ASSERT(SIZEOF(.runtime_callbacks) == 0, "unsupported kernel runtime callbacks")
     kernel_file_end = .;
     . = ALIGN(4096);
     .bss (NOLOAD) : {

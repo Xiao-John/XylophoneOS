@@ -403,12 +403,12 @@ vm_step vm2_probe_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
 
 #endif
 object_table<thread_record, system_thread_capacity> threads;
-ipc_v1_endpoint_record ipc_v1_endpoints[ipc_v1_max_endpoints_system];
+constinit ipc_v1_endpoint_record ipc_v1_endpoints[ipc_v1_max_endpoints_system]{};
 ipc_v1_handle_record ipc_v1_handles[ipc_v1_max_endpoints_system * ipc_v1_max_handles_per_process];
 struct ipc_v1_endpoint_handle_index_entry { u64 value; u32 slot; u8 state; };
 inline constexpr u32 ipc_v1_endpoint_handle_index_capacity = 512;
 ipc_v1_endpoint_handle_index_entry ipc_v1_endpoint_handle_index[ipc_v1_endpoint_handle_index_capacity];
-ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls];
+constinit ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls]{};
 // Each admitted consumer thread can block on one fault across all its ranges.
 u32 ipc_v1_pager_reservations;
 u64 ipc_v1_next_authorization = 1;
@@ -421,7 +421,7 @@ ipc_v1_wait_set_handle_record ipc_v1_wait_set_handles[
 ipc_v1_grant_record ipc_v1_grants[ipc_v1_max_grants_system];
 ipc_v1_grant_handle_record ipc_v1_grant_handles[
     ipc_v1_max_grants_system * ipc_v1_max_handles_per_process];
-ipc_v1_grant_mapping_record ipc_v1_grant_mappings[ipc_v1_max_grant_mappings_system];
+constinit ipc_v1_grant_mapping_record ipc_v1_grant_mappings[ipc_v1_max_grant_mappings_system]{};
 u64 ipc_v1_next_handle = 1;
 u64 ipc_v1_next_reply_token = 1;
 u64 ipc_v1_direct_switch_count = 0;

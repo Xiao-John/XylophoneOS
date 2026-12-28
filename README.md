@@ -8,6 +8,7 @@
 
 从[发行页](https://github.com/Xiao-John/XylophoneOS/releases/tag/v1.0.0)下载适合自己环境的安装介质。
 
+- **AArch64 虚拟机**　把 `XOS-1.0.0-aarch64.iso` 挂到 SCSI 光驱，用 UEFI 安装原生 Xsh 和持久工作盘。
 - **x86-64 虚拟机**　把 `XOS-1.0.0-x86_64.iso` 挂到光驱，用传统 BIOS 从光盘启动。
   准备一块空盘，按提示检查并确认安装。移除光盘后，硬盘直接启动 Mobius Qt 桌面。
 - **Apple Silicon Mac**　安装 `XEW-1.0.0-arm64.pkg`，在终端运行 `xew`。

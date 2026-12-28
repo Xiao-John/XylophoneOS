@@ -1,12 +1,13 @@
 # 已发布版本与下一次发行准备
 
-2026-12-28，当前版本 [1.0.0](1.0.0.md) 提供可独立安装的桌面 ISO 和 XEW macOS 安装包。
+2026-12-28，当前版本 [1.0.0](1.0.0.md) 提供独立的 AArch64 和 x86-64 安装光盘，以及 XEW macOS 安装包。
 [glibc SDK Preview 4](https://github.com/Xiao-John/XylophoneOS/releases/tag/xos-sdk-glibc-preview-4)
 为独立的 Linux x86-64 静态应用开发套件。
 
 ## 下一版准备
 
-1. 先确定新版本并更新 `VERSION` 与对应发行说明。桌面光盘与 XEW 按[安装介质流程](../work_log/9d12884a_xos_1_0_0_desktop_iso_and_xew_macos_installer.md)配套复建。
+1. 确定 `VERSION`。AArch64 和 x86-64 并列为正式发行目标。每版同页交付两张可独立启动并安装的 ISO、同名 JSON、对应源码与校验表。更新两套安装指南和功能差异，XEW 作为额外的宿主产品发布。
+   用 `make aarch64_iso` 构建 ARM 光盘，按[桌面与 XEW 流程](../work_log/9d12884a_xos_1_0_0_desktop_iso_and_xew_macos_installer.md)复建 PC 和 Mac 产品。对最终目录执行 `make smoke_release_media RELEASE_MEDIA=目录 MEDIA_TEST_OUTPUT=新目录`。两架构都通过空盘安装、无光盘冷启与拒绝用例后才能发布。缺少任一架构、版本不符或验收失败均停止发布。记录 `media.json` 和每个实际交付物的摘要。
 2. 按[统一 glibc 流程](glibc_pipeline.md)从同一提交构建普通 ISO、安装 ISO、SDK、
    发行盘和实际随包软件。PC 默认使用受信 QEMU 的现代 Virtio 工作盘，安装清单也携带
    `storage_backend`。从解压目录验证 `launch.py`、空盘安装、有数据盘冷启和回退。

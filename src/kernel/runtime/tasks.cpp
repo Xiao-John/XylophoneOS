@@ -8590,8 +8590,12 @@ bool tasks_create_default() {
     local_accounting().valid = execution_clock_ready();
     auto* frame = schedule(nullptr);
     cpu_interrupt_leave(frame);
+#if !XOS_USER_CONSOLE
+    // A secondary can receive its first thread long after Xsh has taken
+    // ownership of the user console. Keep late traces on debug serial only.
     format::text("[smp] event=user_enter cpu="); format::decimal(current_cpu_id());
     format::text(" pid="); format::decimal(active_process()->pid); format::text("\r\n");
+#endif
     kernel_gate_leave();
     enter_frame(frame);
 }

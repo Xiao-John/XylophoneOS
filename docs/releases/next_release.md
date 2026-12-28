@@ -1,11 +1,21 @@
 # 已发布版本与下一次发行准备
 
-2026-11-04 更新。**0.0.1-1026 已发布**；**0.0.2-1103 本地打包完成、
-release_smoke 11/11**，资产见 `build/releases/0.0.2-1103/`（上传/tag 见本页
-发行记录与回执）。不改写旧资产或验收结果。
+2026-12-28 核对。[0.0.2-1103](https://github.com/Xiao-John/XylophoneOS/releases/tag/v0.0.2-1103)
+为当前稳定发行。[glibc SDK Preview 4](https://github.com/Xiao-John/XylophoneOS/releases/tag/xos-sdk-glibc-preview-4)
+为独立的 Linux x86-64 静态应用开发套件。
 
-**发版配方与脚本化**：完整逐步流程见 [playbook](playbook.md) 与
-`scripts/release_pipeline.sh`（2026-11-04 起）；本页保留版本账本与冻结回执。
+## 下一版准备
+
+1. 先确定新版本并更新 `VERSION` 与对应发行说明。当前值仍与已发布版本相同。
+2. 按[统一 glibc 流程](glibc_pipeline.md)从同一提交构建普通 ISO、安装 ISO、SDK、
+   发行盘和实际随包软件。PC 默认使用受信 QEMU 的现代 Virtio 工作盘，安装清单也携带
+   `storage_backend`。从解压目录验证 `launch.py`、空盘安装、有数据盘冷启和回退。
+3. 以[整套资产验收表](glibc_default_gate.md)核对发行盘、应用、源码、重链接材料及校验表。
+   随包 Qt 资产按实际版本验收。Vim 与 ncurses 静态 XPK 的公开分发审查
+   [仍有一项开放](../../licenses/open_items.json)，按实际选包处理。
+4. 用本次归档与最终摘要生成发布回执。既有回执只描述对应版本。
+
+[PC 存储与驱动回归](../work_log/544b8276_xsh_qemu_pc_virtio.md)记录了本轮准备阶段的实测与边界。
 
 ## 0.0.1-1026 冻结回执
 
@@ -25,7 +35,7 @@ release_smoke 11/11**，资产见 `build/releases/0.0.2-1103/`（上传/tag 见�
 | xylophoneos_revival_0.0.1-1026_images.tar.gz | `8dcc344f5126c2128896684455116d288d8331ca08f5d16118bf72abf7d131a8` |
 | xylophoneos_revival_0.0.1-1026_sdk.tar.gz | `a09e6157fc5409152e2646484eb03cec5509433558734fb291d161c53365b4a1` |
 
-## 0.0.2-1103 打包状态（2026-11-04）
+## 0.0.2-1103 [发布回执](release_0_0_2_1103.json)（2026-11-04）
 
 - 源码定格 `6fe330ce`；build `8356e45af316fc93`；dash `5ddda601…`；install ISO 绑定。
 - **release_smoke 11/11 passed**（`package_smoke_report.json`）。
@@ -43,9 +53,9 @@ release_smoke 11/11**，资产见 `build/releases/0.0.2-1103/`（上传/tag 见�
   idna 走 **wheel**、日常工具/make/xypm 走 **extra-elf**（daily 与 wheel 互斥）、
   Qt 独立资产；`license_audit` 0 open；B4/B5 门槛已执行。
 
-## 下一次发行时的工作（流程已脚本化）
+## 0.0.2-1103 历史 newlib 打包流程
 
-逐步命令见 [playbook](playbook.md)；一键入口 `scripts/release_pipeline.sh`。要点：
+逐步命令见 [playbook](playbook.md)，当前使用 `scripts/release_pipeline.sh --newlib STAGE` 选择此流程。
 
 1. 定版本号 → `make build` + `build_dash.py` + `build_install_iso.py`。
 2. 许可关口：`license_audit`（0 open）+ Qt B4/B5（若随包 Qt）。

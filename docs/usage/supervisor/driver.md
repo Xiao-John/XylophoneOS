@@ -19,14 +19,15 @@
 | `driver show net` / `driver show pcm` | 查询本次尝试、最近成功时间、权限、退出状态和上次尝试摘要 |
 | `driver stop net` / `driver stop pcm` | 请求服务停止，核对应答并在原期限内收集退出 |
 
-实例号采用十进制的 1 + PCI BDF 编码。41、57 来自下方 PC 测试配置。默认镜像
-没有 lwIP，执行 `driver start net 41` 会先报 `stage=stack_unavailable`。显式启动 raw
-或 PCM 时，默认 DMA 策略返回 `stage=policy result=-3`。在同一镜像上，`driver auto`
-会对匹配到的两类设备分别报告 `action=dma_denied`。封存启动盘由 Files 认领。
+实例号采用十进制的 1 + PCI BDF 编码。上表的 41、57 来自下方 ATA 盘演示。
+**默认 Virtio 工作盘与网卡一起使用时，网卡为 57，同时挂载的 PCM 为 41**。
+启动盘 49 由 Files 认领。优先用 `driver scan` 核对或用 `driver auto net raw` 启动。
+缺少 lwIP 的镜像请求 stack 会报 `stage=stack_unavailable`。在拒绝 DMA 的 ATA
+配置下，启动 raw 或 PCM 返回 `stage=policy result=-3`，自动匹配报告 `action=dma_denied`。
 
 网卡还需要独占 IRQ。在 i440fx 演示机中，若同时使用 VirtIO 工作盘，默认的
 00:05.0 网卡和 00:06.0 工作盘可能共用 IRQ 10。此时授权返回 `stage=grant result=-5`
-（设备忙）。可把网卡放在 00:07.0，把轮询式声卡放在 00:05.0，保留工作盘位置。
+（设备忙）。QEMU 启动器会把网卡放在 00:07.0，把轮询式声卡放在 00:05.0，保留工作盘位置。
 重启后用 `driver scan` 核对新实例。错误码 -5 也可能来自其他占用，需另查中断路由。
 
 ## 如何选择设备

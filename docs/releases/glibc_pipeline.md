@@ -32,6 +32,13 @@ shell 内容。原 `package --glibc-candidate ...` 和 `smoke --glibc-release ..
 
 ## 使用顺序
 
+PC 候选的 `build` 阶段默认使用 `--qemu-work-disk virtio`，对应受信 QEMU PCI
+00:06.0、无 IOMMU 的模拟设备 DMA。需要旧 ATA 盘控制器时给构建命令追加
+`--qemu-work-disk ata`。安装器和系统清单记录同一个存储配置，解压后的
+`launch.py` 读取安装清单。旧 ATA 安装包缺少该字段时仍按 ATA 连接。
+冻结目录使用 Linux 的 `renameat2(RENAME_NOREPLACE)` 或 macOS 的
+`renameatx_np(RENAME_EXCL)`，已有同名目录时保留原目录并报告冲突。
+
 以下变量指向操作者提供的真实输入。`KIT` 是已验收的 glibc 应用 kit，
 `FROZEN_NEWLIB_SDK` 是有历史绑定的 v0.0.1-1024 SDK；`CANDIDATE`、`RELEASE`、
 `SMOKE` 和 `DISTRIBUTION` 选择不同的新输出目录。

@@ -1,0 +1,82 @@
+[boot] event=kernel_enter arch=aarch64 build=14c52179c45bbd34
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[arm] el=1 mmu=on wx=verified regions=11 identity=off
+[arm] probe=ro_write origin=4 esr=0x000000009600004f far=0xffff000072034000 elr=0xffff0000720020d0
+[arm] probe=nx_fetch origin=4 esr=0x000000008600000f far=0xffff000072090000 elr=0xffff000072090000
+[arm] probe=stack_guard origin=4 esr=0x0000000096000047 far=0xffff00007226d000 elr=0xffff0000720020d0
+[mem] event=initialized pages=122559 free_pages=121805 high=0x0000000090000000
+[physical-memory] high_page=pass minimum=0x0000000020000000 physical=0x00000000722f2000 managed_bytes=502001664 metadata_bytes=524288
+[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range
+[cow1-probe] page_tables=pass
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x00000000722f2000
+[apple_vz] pci=ecam esp=49 work=57 console=41 dma=trusted
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=created pid=9 name=console bootstrap=trusted_segments
+[task] event=ready count=9
+[apple_vz] gic=v3 timer=cntv ppi=27 tick_ns=10000000
+[boot] result=ready stage=E04
+[sched] event=start tasks=9
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+[arm] el0 ipc=length+pointer rejected
+[task] event=fault pid=5 vector=14 elr=0x0000000040000008 far=0xffff000042000000 result=killed tid=5
+[task] event=reclaimed pid=5 pages=11
+[arm] el0 exit=clean
+[task] event=reclaimed pid=6 pages=11
+[arm] el0 ipc=ping
+[arm] el0 context=tls+simd+gpr pass fpcr+fpsr=preserved
+[files] hello.elf present bytes=13304
+
+Welcome to Xshell | XylophoneOS
+AArch64 native   help: commands   trace on: diagnostics
+
+xsh> demo quiet
+[sup] demo tasks stopped
+xsh> trace on
+xsh: trace on
+xsh> stats
+[resources] free=121306 tasks=3 completions=0
+xsh> ls /arm
+native.elf size=17464 version=0
+layout.elf size=13440 version=0
+unaligned.elf size=17464 version=0
+pc.elf size=17464 version=0
+proof.txt size=26 version=0
+xsh> cat /arm/proof.txt
+hello from native AArch64
+xsh> stats
+[resources] free=121306 tasks=3 completions=0
+xsh> exec-file /arm/native.elf apple_vz
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000722fd000
+[loader] started pid=10 file=/arm/native.elf
+[process] event=wait_blocked parent=7 child=10
+ARM_DEVICE_PASS bootstrap=denied block=denied
+ARM_CLOCK_PASS realtime_ns=1798352852960000000
+ARM_VM_PASS wx=denied rx=42,43 demand=zero reclaim=stable
+ARM_THREADS_PASS tls=isolated wait=woken timeout=expired join=64bit
+ARM_SDK_PASS files=sync
+ARM_SDK_FINI
+[task] event=reclaimed pid=10 pages=51
+[wait] pid=10 kind=exited code=0
+xsh> cat /arm/proof.txt
+hello from native AArch64
+xsh> sync
+[files] sync=ok
+xsh> files-resources
+[files-resources] at_ns=1790000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535670784/535805952
+[storage] backend=virtio at_ns=1790000000 ready=1 failed=0 readonly=0 saturated=0 last_sectors_512=1048576 logical_bytes=512
+[storage-queue] descriptors=8 in_flight=0 avail=105 used=105 submitted=105 completed=105 failures=0
+[storage-flush] submitted=16 succeeded=16
+[storage-reset] attempts=1 confirmed=1 last_confirmed=1 last_io=0 last_close=unknown kernel_dma_reclamation=unobserved
+xsh> stats
+[resources] free=121306 tasks=3 completions=0
+xsh> 

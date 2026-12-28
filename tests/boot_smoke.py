@@ -22,7 +22,10 @@ class Guest:
     def __init__(self, image, name, *, cpu="qemu64,+rdrand", debug_port=None, work_disk=None, iso=None, network=False,
                  qmp_enabled=True, network_capture=None, network_peer_port=None, log_dir=None, network_device_id=None,
                  qtest_enabled=False, work_disk_backend="ata", work_disk_read_only=False, work_disk_logical_bytes=512,
-                 disk_boot=False, boot_disk_backend="ata", cpus=1, pcm_capture=None, dma_remapping=False):
+                 disk_boot=False, boot_disk_backend="ata", cpus=1, pcm_capture=None, dma_remapping=False,
+                 serial_command=None):
+        if serial_command is not None and (qmp_enabled or qtest_enabled):
+            raise ValueError("an explicit serial-only command cannot use QMP or qtest")
         # Boot medium follows the image suffix unless the caller overrides:
         # .iso files need -cdrom, everything else (real_mode.img) stays floppy.
         if iso is None:
@@ -38,7 +41,7 @@ class Guest:
         self.qmp_pipe = QmpPipe(self.qmp_path) if qmp_enabled and self.qmp_transport == 'pipe' else None
         qtest_path = str(Path(self.temp.name) / 'qtest') if qtest_enabled else None
         self.qtest_pipe = QmpPipe(qtest_path) if qtest_enabled else None
-        self.command = qemu_command(image, qmp=self.qmp_path, qmp_transport=self.qmp_transport,
+        self.command = serial_command if serial_command is not None else qemu_command(image, qmp=self.qmp_path, qmp_transport=self.qmp_transport,
                                     cpu=cpu, debug_port=debug_port,
                                     work_disk=work_disk, iso=iso, network=network, network_capture=network_capture,
                                     network_peer_port=network_peer_port, network_device_id=network_device_id,

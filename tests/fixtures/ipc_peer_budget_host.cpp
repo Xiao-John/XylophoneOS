@@ -20,6 +20,7 @@ struct process_record {
 };
 process_record tasks[4];
 process_record* current;
+process_record* active_process() { return current; }
 endpoint_record endpoints[max_endpoints];
 ipc_connection_record ipc_connections[4];
 ipc_name_record ipc_names[4];

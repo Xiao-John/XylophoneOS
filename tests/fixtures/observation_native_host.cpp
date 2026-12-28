@@ -218,17 +218,17 @@ void check_deadline_and_format() {
 }
 void check_dispatch() {
     reset(); auto req = query_for(query::resources); snapshot out{};
-    interrupt_frame frame{}; frame.rax = sys_observe;
-    input_address = frame.rdi = reinterpret_cast<u64>(&req);
-    output_address = frame.rsi = reinterpret_cast<u64>(&out);
+    interrupt_frame frame{}; frame.result = sys_observe;
+    input_address = frame.first = reinterpret_cast<u64>(&req);
+    output_address = frame.second = reinterpret_cast<u64>(&out);
     assert(observe_call(frame) == 0 && out.pid == current->pid);
     out = {}; writable = false;
     assert(observe_call(frame) == static_cast<i64>(result::invalid) && zero(out));
-    writable = true; frame.rdi++;
+    writable = true; frame.first++;
     assert(observe_call(frame) == static_cast<i64>(result::invalid) && zero(out));
-    frame.rdi--; frame.rdx = 1;
+    frame.first--; frame.third = 1;
     assert(observe_call(frame) == static_cast<i64>(result::invalid) && zero(out));
-    frame.rdx = 0; deadline_during_copy = true;
+    frame.third = 0; deadline_during_copy = true;
     assert(observe_call(frame) == static_cast<i64>(result::deadline) && zero(out));
     std::puts("PASS real syscall copy boundary: alignment, reserved argument, unwritable output, late copy deadline");
 }

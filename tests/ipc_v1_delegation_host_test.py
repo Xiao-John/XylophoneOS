@@ -82,7 +82,7 @@ def sources(source):
     for action in actions:
         signature = f"if (action == static_cast<u64>(ipc_v1_action::{action})"
         implementation += definition(source[start:], signature)
-    implementation += "frame->rax = static_cast<u64>(result); return frame; }\n"
+    implementation += "frame->result = static_cast<u64>(result); return frame; }\n"
     return records, implementation
 
 
@@ -93,8 +93,8 @@ def main():
     parser.add_argument("--negative-control", action="store_true",
                         help="disable only the extracted consent gate; require the attack assertion to fail")
     args = parser.parse_args()
-    records, implementation = sources((ROOT / "src/kernel/arch/x86_64/tasks.cpp").read_text())
-    paths = (Path(__file__), ROOT / 'src/kernel/arch/x86_64/tasks.cpp',
+    records, implementation = sources((ROOT / "src/kernel/runtime/tasks.cpp").read_text())
+    paths = (Path(__file__), ROOT / 'src/kernel/runtime/tasks.cpp',
              ROOT / 'src/shared/include/xos/ipc_v1_abi.hpp', ROOT / 'tests/fixtures/ipc_v1/delegation_host.cpp')
     snapshot = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
     if args.negative_control:

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "fa81d6f472ce7a0d39b2e0fb949bfb7c2ba8f29d6dafe9519a6e64ef358072c2",
+    "execute_host.log": "83a2e4c06bc46d629b1ec9ab128fcada90e23124505a87094e00ae1d7a897a73",
+    "execute_serial.log": "06b75ccae74b720d570620cee455a07580c599aa53ce02664603cfe5fd840ac9",
+    "install_host.log": "beb74642db5b34e354807f7aefe337ef580f4a9f2450f79f091556143f273cc5",
+    "install_serial.log": "edb03d1c0599303a060efa65da06a621faab9a1e7c6e19b97387bcc9dd8d9834",
+    "report.json": "ad1ab7a2bbd1fba8209c128846f0ca9e8b38d89d600a3946b20fe7ed7a412f1e",
+    "restart_host.log": "8f56bf151b32bc8126af1c9ad795fba5be0d5b9f542893554083ad901e31c461",
+    "restart_serial.log": "b288f74b490e7310f8238d1329b1d8930255ce5619d8fbad05f9ec5c894d3cc9",
+    "terminal_host.log": "4d61479d3e0f898c3ec69629d6cd1b374583807462d1b850847166f6f0225351",
+    "terminal_serial.log": "f2c5f809eb1962fb205637eb3bbb5e1d4ef3dfe080937426cbc28bd0b24ed949"
+  }
+}

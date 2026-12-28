@@ -99,10 +99,10 @@ void reset() {
 }
 template<class T> i64 invoke(ipc_v1_action action, T& request, u64 flags = 0) {
     request.header = {ipc_v1_version, sizeof(T), 0};
-    interrupt_frame frame{}; frame.rdi = static_cast<u64>(action);
-    frame.rsi = reinterpret_cast<u64>(&request); frame.rdx = flags;
+    interrupt_frame frame{}; frame.first = static_cast<u64>(action);
+    frame.second = reinterpret_cast<u64>(&request); frame.third = flags;
     assert(ipc_v1_syscall(&frame) == &frame);
-    return static_cast<i64>(frame.rax);
+    return static_cast<i64>(frame.result);
 }
 u64 create_endpoint(u32 rights) {
     ipc_v1_endpoint_create request{}; request.rights = rights;

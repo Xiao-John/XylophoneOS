@@ -23,7 +23,7 @@ def main():
     output.mkdir(parents=True, exist_ok=False)
     sources = ['src/kernel/core/vm_areas.hpp', 'src/kernel/core/anonymous_reservations.hpp',
                'src/kernel/core/user_copyout.hpp', 'src/kernel/core/memory.cpp',
-               'src/kernel/arch/x86_64/tasks.cpp', 'src/kernel/arch/x86_64/paging.cpp',
+               'src/kernel/runtime/tasks.cpp', 'src/kernel/arch/x86_64/paging.cpp',
                'src/shared/include/xos/vm_abi.hpp', 'src/user/include/xos/vm.hpp',
                'src/ports/glibc/sysdeps/xos/xos/vm.h', 'src/ports/glibc/sysdeps/xos/Makefile',
                'scripts/resource_capacity_manifest.py', 'scripts/build.py', 'scripts/user_build.py',
@@ -59,7 +59,9 @@ def main():
         compiler_path = Path(shutil.which(compiler)).resolve(strict=True)
         report['compiler'] = {'name': compiler_path.name, 'sha256': sha(compiler_path),
                               'version': subprocess.check_output([compiler, '--version'], text=True).splitlines()[0]}
-        common = [compiler, '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Wconversion', '-Wshadow', '-Werror',
+        # This fixture also compiles the x86-64 GNU SDK's inline int 0x80 wrapper.
+        pc_target = ['-arch', 'x86_64'] if sys.platform == 'darwin' else []
+        common = [compiler, *pc_target, '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Wconversion', '-Wshadow', '-Werror',
                   '-iquote', str(ROOT), '-I', str(ROOT / 'src/kernel/include')]
         fixture = ROOT / 'tests/fixtures/foundation_memory/vma_capacity.cpp'
         for name, anonymous, other in (('small', 32, 32), ('default', 256, 512),
@@ -98,7 +100,7 @@ def main():
             '-I', str(ROOT / 'src/shared/include'), str(header_probe)], expected=1)
         c_probe = output / 'vm_abi.c'
         c_probe.write_text('#include <xos/vm.h>\nint64_t query(struct xos_vm_capacity_info* p) { return xos_vm_capacity(p); }\n')
-        run('glibc_c_query_header', [os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
+        run('glibc_c_query_header', [os.environ.get('CC', 'cc'), *pc_target, '-std=c11', '-Wall', '-Wextra', '-Werror',
                                     '-fsyntax-only', '-I', str(ROOT / 'src/ports/glibc/sysdeps/xos'), str(c_probe)])
         run('fat_host_tool_profile_dependency', [sys.executable, '-c',
             'import sys;sys.path.insert(0,"scripts");from work_disk import host_tool;print(host_tool())'])

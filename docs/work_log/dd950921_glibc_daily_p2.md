@@ -63,7 +63,7 @@ xypm ELF，无需扩大容量或更改默认镜像。profile 核验宿主套件 
 载荷冷启动通过自动安装和恢复清理，关机后核对 26 个文件及三个暂存成员。
 [冷启动复验](03c0fe80_install_bundle_before_audio.md)
 [监督进程启动顺序](../../src/user/programs/supervisor.cpp) ·
-[内核维护准入](../../src/kernel/arch/x86_64/tasks.cpp)
+[内核维护准入](../../src/kernel/runtime/tasks.cpp)
 
 从干净主线 `279bb287` 重建普通系统 `987e294ddcb7fe25` 并生成安装 ISO。
 使用上次验收的同一份 XOSBND1 载荷，在 QEMU 11.1.3 冷启动，原生 xypm

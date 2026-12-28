@@ -1,6 +1,8 @@
 # Preserve verbatim upstream license text including its original final blank line.
 src/ports/qt6/licenses/ZLIB-LICENSE whitespace=-blank-at-eof
 src/ports/qt6/licenses/Zlib.txt whitespace=-blank-at-eof
+# Keep the exact Debian grub-common copyright bytes on both EFI targets.
+licenses/grub_debian_copyright.txt -text whitespace=-blank-at-eol
 # Unified patch context lines require a leading space, including blank context.
 src/ports/qt6/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof
 # Unified patch context preserves upstream tab indentation after its prefix.
@@ -74,3 +76,11 @@ docs/reports/foundation_combined_second_20261129/h2_source_delta.diff whitespace
 
 # Vim patch context retains upstream tabs and blank-line prefixes.
 src/ports/vim/patches/*.patch whitespace=-blank-at-eol,-space-before-tab
+# Preserve XEW's actual PTY line discipline, serial CRLF and final Xsh prompts.
+docs/reports/xew_apple_vz/*_serial.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/xew_agent/*_serial.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/xew_resident/*_serial.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/xew_package/*_serial.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/xew_console/*_serial.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/xew_stdin/*_serial.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/aarch64_indirect_preemption/*.log whitespace=-blank-at-eol,cr-at-eol

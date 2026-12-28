@@ -5,11 +5,14 @@
 
 // Implemented by the selected platform; common kernel code knows no ports,
 // firmware interrupt numbers, register names, or device addresses.
+namespace xos { struct boot_info; struct memory_region; }
 namespace xos::platform {
-void debug_init();
-// Initialize the platform interrupt controller and timer once, leaving IF=0.
+void debug_init(const boot_info* info);
+// Reached only after the common boot map and C++ runtime checks succeed.
+[[noreturn]] void continue_boot(const boot_info& info, const memory_region* regions);
+// Initialize the interrupt controller and timer once, leaving IRQs masked.
 void interrupts_init();
-// IRQ0 time advancement and platform acknowledgement, no scheduling policy.
+// Advance time on the platform's tick source, without scheduling policy.
 void timer_interrupt();
 // Best-effort, idempotent safety stop for the PC Speaker output gate.
 void pc_speaker_stop();
@@ -19,7 +22,6 @@ void pc_speaker_prepare_tone();
 void irq_mask(u8 irq);
 void irq_unmask(u8 irq);
 void irq_acknowledge(u8 irq);
-void debug_graphics(bool active);
 bool debug_write(const char* text);
 i64 debug_write_bytes(const u8* bytes, usize length);
 // Returns one received byte, or -1 when the input is empty. Polling only.
@@ -29,11 +31,10 @@ int debug_peek();
 // Fails while a received byte is pending; never consumes it.
 bool debug_detach_serial();
 bool debug_serial_attached();
-// PC wall clock: snapshot UTC RTC at boot, then advance it from monotonic ticks.
+// Snapshot the UTC RTC at boot, then advance it from monotonic ticks.
 bool realtime_clock_init(u64 monotonic_ns);
 i64 realtime_clock_ns(u64 monotonic_ns);
 }
-namespace xos { struct boot_info; }
 namespace xos::arch {
 // Select the boot-normalized CPU topology before installing exception state.
 void cpu_topology_init(const boot_info& info);

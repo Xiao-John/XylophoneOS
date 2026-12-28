@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from kernel_process_wait_race_test import definition
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,8 +21,10 @@ def main():
     for name in ('resource_capacity.h', 'resource_limits.h'):
         if (ROOT / 'src/shared/include/xos' / name).read_bytes() != (ROOT / 'src/ports/glibc/sysdeps/xos/xos' / name).read_bytes():
             raise ValueError('glibc/shared capacity headers differ: ' + name)
-    source = (ROOT / 'src/kernel/arch/x86_64/tasks.cpp').read_text()
+    source = (ROOT / 'src/kernel/runtime/tasks.cpp').read_text()
     records = source[source.index('constexpr u64 user_base'):source.index('enum class ipc_v1_call_state')]
+    # Context capture is part of dispatch, outside the allocation/reaping path.
+    records = records.replace('bool domain_capture_scheduled(struct thread_record&, interrupt_frame&);', '')
     for signature in ('struct fork_copy_transaction', 'struct vm2_failure_injection', 'struct vm2_page_transaction'):
         records += definition(source, signature).rstrip() + ';\n'
     (output / 'capacity_records.inc').write_text(records)
@@ -63,7 +66,7 @@ def main():
     implementation += '''
 i64 capacity_syscall(u64 number, u64 first, u64 second = 0, u64 third = 0) {
     interrupt_frame storage{};
-    storage.rdi = first; storage.rsi = second; storage.rdx = third;
+    storage.first = first; storage.second = second; storage.third = third;
     auto* frame = &storage;
     i64 result = process_error_invalid;
     switch (number) {
@@ -74,7 +77,8 @@ i64 capacity_syscall(u64 number, u64 first, u64 second = 0, u64 third = 0) {
     implementation += '} return result; }\n'
     (output / 'capacity_implementation.inc').write_text(implementation)
     command = [os.environ.get('CXX', 'c++'), '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
-               '-DXOS_COW1_PROBE=0', '-DXOS_VM1_PROBE=0', '-I', str(output), '-I', str(ROOT / 'src/kernel'),
+               '-DXOS_COW1_PROBE=0', '-DXOS_VM1_PROBE=0', '-DXOS_PC_RUNTIME=1', '-DXOS_FOREIGN_DOMAIN=1',
+               '-I', str(output), '-I', str(ROOT / 'src/kernel'),
                '-I', str(ROOT / 'src/kernel/include'), '-I', str(ROOT / 'src/shared/include'),
                str(ROOT / 'tests/task_capacity_host.cpp'), '-o', str(output / 'test')]
     environment = os.environ.copy()
@@ -82,7 +86,7 @@ i64 capacity_syscall(u64 number, u64 first, u64 second = 0, u64 third = 0) {
         command[1:1] = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']
         environment['ASAN_OPTIONS'] = 'detect_leaks=0:abort_on_error=1'
         environment['UBSAN_OPTIONS'] = 'halt_on_error=1:print_stacktrace=1'
-    paths = [ROOT / 'src/kernel/arch/x86_64/tasks.cpp', Path(__file__).resolve(), ROOT / 'tests/task_capacity_host.cpp',
+    paths = [ROOT / 'src/kernel/runtime/tasks.cpp', Path(__file__).resolve(), ROOT / 'tests/task_capacity_host.cpp',
              ROOT / 'tests/resource_limits_sdk_host.cpp', ROOT / 'src/user/include/xos/sdk.hpp',
              ROOT / 'src/ports/glibc/sysdeps/xos/xos/resource.h', ROOT / 'src/ports/glibc/sysdeps/xos/xos/resource_limits.h']
     for folder in ('src/kernel/core', 'src/kernel/include', 'src/shared/include'):
@@ -97,7 +101,9 @@ i64 capacity_syscall(u64 number, u64 first, u64 second = 0, u64 third = 0) {
         subprocess.run([str(output / 'sdk_test')], stdout=log, stderr=subprocess.STDOUT, check=True)
         public_header = output / 'resource_header.c'
         public_header.write_text('#include <xos/resource.h>\nlong check(struct xos_resource_limits *p) { return xos_query_resource_limits(p); }\n')
-        subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
+        # The glibc header under test embeds the PC syscall convention.
+        target = ['-arch', 'x86_64'] if sys.platform == 'darwin' else []
+        subprocess.run([os.environ.get('CC', 'cc'), *target, '-std=c11', '-Wall', '-Wextra', '-Werror',
                         '-I', str(ROOT / 'src/ports/glibc/sysdeps/xos'), '-c', str(public_header),
                         '-o', str(output / 'resource_header.o')], stdout=log, stderr=subprocess.STDOUT, check=True)
     run = subprocess.run([str(output / 'test')], capture_output=True, text=True, env=environment, timeout=120)

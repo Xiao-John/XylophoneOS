@@ -1,0 +1,21 @@
+{
+  "archive": "7611d16e21a67f1dc85c703a6558ef784399eb5b9ffd1f0dc5fb6f28d8c2a277",
+  "host": "aace45e350b0d46bdb178c5a17ca57a63cfc37e36631be94a1f5e18baabef143",
+  "status": "passed",
+  "sessions": [
+    {
+      "name": "long_attach",
+      "status": "passed",
+      "serial": "long_attach_serial.log",
+      "bare": false,
+      "end": "detach",
+      "exit": 0
+    }
+  ],
+  "old_query": "profile=apple_vz_aarch64_v1 isa=aarch64 protocol=XEW1 build=114787866495cdef capabilities=ping,query,exec,import,export,shutdown max_file=61440",
+  "current_query": "profile=apple_vz_aarch64_v1 isa=aarch64 protocol=XEW1 build=212a23db2c62e7be capabilities=ping,query,exec,import,export,shutdown,console max_file=61440",
+  "idle_ms": 60190,
+  "exit": "generation=F14477CD-0CE4-438E-ABC0-ECE4332528E2 mode=resident reason=agent_stop sync=confirmed vm_status=0 time_ns=77806138360416",
+  "file_sha256": "4071e9ecb06dd88563acb0db7aed9b97df2db49232dbddf038dd92021fbe1b65",
+  "same_instance_files": true
+}

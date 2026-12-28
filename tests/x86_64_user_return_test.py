@@ -12,10 +12,12 @@ root = Path(__file__).resolve().parents[1]
 
 def main():
     arch = root / "src/kernel/arch/x86_64"
-    tasks = (arch / "tasks.cpp").read_text()
+    tasks = (root / "src/kernel/runtime/tasks.cpp").read_text()
+    backend = (arch / "task_backend.hpp").read_text()
     domain = (arch / "execution_domain.inc").read_text()
-    start = tasks.index("constexpr u32 user_code_selector")
-    checks = tasks[start:tasks.index("enum class task_state", start)]
+    start = backend.index("constexpr u32 user_code_selector")
+    checks = backend[start:backend.index("void fpu_save", start)]
+    checks += definition(backend, "bool valid_return_state(")
     checks += definition(tasks, "bool space_range_ok(")
     checks += definition(tasks, "bool valid_user_return(const process_record* task, const interrupt_frame& frame) {")
     checks += definition(domain, "bool domain_return_valid(")

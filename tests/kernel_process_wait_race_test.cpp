@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <initializer_list>
 #include <sys/mman.h>
+#include "fixed_mapping_host.hpp"
 #include <xos/memory.hpp>
 #include <xos/audio_abi.hpp>
 #include <xos/ipc_v1_abi.hpp>
@@ -120,12 +121,12 @@ void wake_ipc_waiters(u32, i64, thread_wait_kind = thread_wait_kind::none);
 
 i64 wait_for(u64 child, u64 output, u64 flags = 0) {
     interrupt_frame frame{};
-    frame.rax = sys_process_wait;
-    frame.rdi = child;
-    frame.rsi = output;
-    frame.rdx = flags;
+    frame.result = sys_process_wait;
+    frame.first = child;
+    frame.second = output;
+    frame.third = flags;
     assert(wait_syscall(&frame) == &frame);
-    return static_cast<i64>(frame.rax);
+    return static_cast<i64>(frame.result);
 }
 
 void reset() {
@@ -182,10 +183,10 @@ void second_child() {
 #if XOS_IPC_DEADLINES
 i64 wait_ipc(interrupt_frame& frame, ipc_wait_mode mode, u64 deadline) {
     current_thread->kernel_rsp = reinterpret_cast<u64>(&frame);
-    frame = {}; frame.rax = sys_ipc_wait; frame.rdi = 42;
-    frame.rsi = static_cast<u64>(mode); frame.rdx = deadline;
+    frame = {}; frame.result = sys_ipc_wait; frame.first = 42;
+    frame.second = static_cast<u64>(mode); frame.third = deadline;
     assert(ipc_wait_syscall(&frame) == &frame);
-    return static_cast<i64>(frame.rax);
+    return static_cast<i64>(frame.result);
 }
 void generic_endpoint(bool sending = false) {
     reset();
@@ -222,9 +223,9 @@ void deadline_tests() {
                 revoke_ipc_channel(42, pipe_error_broken);
             }
             const i64 expected = close_first ? pipe_error_broken : thread_error_timeout;
-            assert(current_thread->state == thread_state::ready && static_cast<i64>(frame.rax) == expected);
+            assert(current_thread->state == thread_state::ready && static_cast<i64>(frame.result) == expected);
             expire_waiters(); revoke_ipc_channel(42, pipe_error_broken);
-            assert(static_cast<i64>(frame.rax) == expected && current_thread->wait_kind == thread_wait_kind::none);
+            assert(static_cast<i64>(frame.result) == expected && current_thread->wait_kind == thread_wait_kind::none);
         }
     }
     std::puts("PASS IPC deadlines: exact deadline close/timeout both orders for send and receive complete once");
@@ -251,8 +252,8 @@ void deadline_tests() {
         if (deadline == ~u64{0}) {
             assert(current_thread->state == thread_state::blocked);
             revoke_ipc_channel(42, pipe_error_broken);
-            assert(static_cast<i64>(frame.rax) == pipe_error_broken);
-        } else assert(static_cast<i64>(frame.rax) == thread_error_timeout);
+            assert(static_cast<i64>(frame.result) == pipe_error_broken);
+        } else assert(static_cast<i64>(frame.result) == thread_error_timeout);
     }
     std::puts("PASS IPC deadlines: full-width absolute deadlines do not wrap and infinity stays blocked");
 
@@ -261,7 +262,7 @@ void deadline_tests() {
     clock::host_now = 1000; expire_waiters();
     assert(current_thread->state == thread_state::blocked);
     revoke_ipc_channel(42, pipe_error_broken);
-    assert(static_cast<i64>(frame.rax) == pipe_error_broken);
+    assert(static_cast<i64>(frame.result) == pipe_error_broken);
     generic_endpoint(); endpoints[0].generic = false; endpoints[0].session_response = true;
     endpoints[0].owner_pid = current->pid; endpoints[0].pending = true;
     files_pid = 2; tasks[1].block_access = true;
@@ -289,11 +290,11 @@ void deadline_tests() {
     wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
     assert(current_thread->state == thread_state::ready &&
            current_thread->wait_kind == thread_wait_kind::none &&
-           current_thread->wait_target == 0 && static_cast<i64>(frame.rax) == 0 &&
+           current_thread->wait_target == 0 && static_cast<i64>(frame.result) == 0 &&
            endpoints[0].pending);
     expire_waiters();
     wake_ipc_waiters(42, pipe_error_broken, thread_wait_kind::ipc_receive);
-    assert(static_cast<i64>(frame.rax) == 0 && endpoints[0].pending);
+    assert(static_cast<i64>(frame.result) == 0 && endpoints[0].pending);
     std::puts("PASS Files reply infinity: full-width wait, readiness and production reply wake preserve queue and complete once");
 
     file_reply_endpoint();
@@ -301,11 +302,11 @@ void deadline_tests() {
     finish_task(&tasks[1], process_outcome::exited, 0);
     assert(current_thread->state == thread_state::ready &&
            current_thread->wait_kind == thread_wait_kind::none &&
-           static_cast<i64>(frame.rax) == pipe_error_broken && !endpoints[0].pending);
+           static_cast<i64>(frame.result) == pipe_error_broken && !endpoints[0].pending);
     clock::host_now = thread_deadline_infinite;
     expire_waiters();
     wake_ipc_waiters(42, 0, thread_wait_kind::ipc_receive);
-    assert(static_cast<i64>(frame.rax) == pipe_error_broken);
+    assert(static_cast<i64>(frame.result) == pipe_error_broken);
     std::puts("PASS Files reply infinity: service exit wakes broken once without a fabricated reply");
 
     for (unsigned scenario = 0; scenario < 7; ++scenario) {
@@ -369,13 +370,13 @@ int main() {
     duplicate.result = -1;
     assert(boot_core.wakes.push(duplicate) == scheduler::queue_result::success);
     drain_scheduler_wakes();
-    assert(threads[0].state == thread_state::ready && wake_frame.rax == 42);
+    assert(threads[0].state == thread_state::ready && wake_frame.result == 42);
     arm_thread_wait(threads[0]);
     assert(boot_core.wakes.push(ticket) == scheduler::queue_result::success);
     drain_scheduler_wakes();
-    assert(threads[0].state == thread_state::blocked && wake_frame.rax == 42);
+    assert(threads[0].state == thread_state::blocked && wake_frame.result == 42);
     ready_with(threads[0], 77);
-    assert(threads[0].state == thread_state::ready && wake_frame.rax == 77);
+    assert(threads[0].state == thread_state::ready && wake_frame.result == 77);
     // An old queue record cannot follow a reused slot, a closed waiter or a
     // later wait by the same thread. Neither case may touch its saved output.
     threads[0] = {};
@@ -384,19 +385,19 @@ int main() {
     arm_thread_wait(threads[0]);
     assert(boot_core.wakes.push(ticket) == scheduler::queue_result::success);
     drain_scheduler_wakes();
-    assert(threads[0].state == thread_state::blocked && wake_frame.rax == 77);
+    assert(threads[0].state == thread_state::blocked && wake_frame.result == 77);
     auto closed = ticket;
     closed.tid = threads[0].tid;
     threads[0].state = thread_state::dead;
     assert(boot_core.wakes.push(closed) == scheduler::queue_result::success);
     drain_scheduler_wakes();
-    assert(threads[0].state == thread_state::dead && wake_frame.rax == 77);
+    assert(threads[0].state == thread_state::dead && wake_frame.result == 77);
     std::puts("PASS scheduler wake delivery: first result, stale wait, slot reuse and closed waiter rejection");
 #if XOS_IPC_DEADLINES
     deadline_tests();
 #endif
     void* memory = mmap(reinterpret_cast<void*>(process_user_begin), 3 * page_size,
-                        PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE,
+                        PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | host_no_replace,
                         -1, 0);
     assert(memory == reinterpret_cast<void*>(process_user_begin));
     const u64 first_output = process_user_begin + page_size - 16;
@@ -420,7 +421,7 @@ int main() {
     }
     finish_task(&tasks[1], process_outcome::exited, 0);
     assert(threads[0].state == thread_state::ready && threads[0].wait_kind == thread_wait_kind::none);
-    assert(static_cast<i64>(file_wait_frames[0].rax) == pipe_error_broken);
+    assert(static_cast<i64>(file_wait_frames[0].result) == pipe_error_broken);
     assert(threads[1].state == thread_state::blocked && threads[2].state == thread_state::blocked);
     assert(completions[0].ready && reap_pending[1]);
     std::puts("PASS process exit: Files death wakes only its blocked reply receivers with broken");
@@ -449,7 +450,7 @@ int main() {
         interrupt_frame resumed{};
         current_thread = &threads[0];
         deliver_wait(current_thread, &resumed);
-        assert(resumed.rax == 0 && first_status->pid == 2 && first_status->code == 37);
+        assert(resumed.result == 0 && first_status->pid == 2 && first_status->code == 37);
         assert(first_status->outcome == process_outcome::exited);
         assert(!completions[0].used && !current_thread->user_pin.active());
         assert(current_thread->wait_kind == thread_wait_kind::none && current_thread->wait_target == 0);
@@ -527,11 +528,11 @@ int main() {
     interrupt_frame resumed{};
     current_thread = &threads[0];
     deliver_wait(current_thread, &resumed);
-    assert(resumed.rax == 0 && first_status->pid == 2 && first_status->code == 37);
+    assert(resumed.result == 0 && first_status->pid == 2 && first_status->code == 37);
     assert(threads[1].state == thread_state::ready && threads[1].wait_target == ~u64{0});
     current_thread = &threads[1];
     deliver_wait(current_thread, &resumed);
-    assert(static_cast<i64>(resumed.rax) == process_error_denied);
+    assert(static_cast<i64>(resumed.result) == process_error_denied);
     assert(second_status->version == 99 && second_status->pid == 123 && second_status->code == 57);
     assert(!threads[0].user_pin.active() && !threads[1].user_pin.active());
     std::puts("PASS wait-any: deferred claim survives polling and wakes last-child competitors");
@@ -551,10 +552,10 @@ int main() {
         assert(wait_for(2, second_output, 1) == thread_error_busy);
         current_thread = &threads[1];
         deliver_wait(current_thread, &resumed);
-        assert(resumed.rax == 0 && second_status->pid == 3 && second_status->outcome == process_outcome::killed);
+        assert(resumed.result == 0 && second_status->pid == 3 && second_status->outcome == process_outcome::killed);
         current_thread = &threads[0];
         deliver_wait(current_thread, &resumed);
-        assert(resumed.rax == 0 && first_status->pid == 2 && first_status->outcome == process_outcome::faulted);
+        assert(resumed.result == 0 && first_status->pid == 2 && first_status->outcome == process_outcome::faulted);
         assert(first_status->vector == 14 && first_status->address == 1234 && first_status->instruction == 5678);
         assert(wait_for(0, second_output, process_wait_any) == process_error_denied);
     }
@@ -570,7 +571,7 @@ int main() {
     current_thread = &threads[0];
     host_write_allowed = false;
     deliver_wait(current_thread, &resumed);
-    assert(static_cast<i64>(resumed.rax) == process_error_invalid);
+    assert(static_cast<i64>(resumed.result) == process_error_invalid);
     assert(first_status->version == 99 && first_status->pid == 123 && first_status->code == 57);
     assert(completions[0].used && !threads[0].user_pin.active());
     assert(threads[1].state == thread_state::ready && threads[1].wait_target == 2);
@@ -578,7 +579,7 @@ int main() {
     host_write_allowed = true;
     current_thread = &threads[1];
     deliver_wait(current_thread, &resumed);
-    assert(resumed.rax == 0 && second_status->pid == 2 && second_status->code == 23);
+    assert(resumed.result == 0 && second_status->pid == 2 && second_status->code == 23);
     assert(tasks[0].child_cpu.user == 70 && tasks[0].child_cpu.system == 30);
     assert(!completions[0].used && !threads[1].user_pin.active());
     std::puts("PASS wait-any: failed deferred copyout returns claim, preserves output and accounts CPU once");

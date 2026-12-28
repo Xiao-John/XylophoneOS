@@ -1,0 +1,34 @@
+{
+  "cases": {
+    "a0_direct": {
+      "image_sha256": "5d339f0d52fdfe4fd7f8abe36af319cc0216a3f9d5ed2e725906fbc472c597f5",
+      "log": "a0_direct.log",
+      "status": "passed"
+    },
+    "a0_grub": {
+      "image_sha256": "d63476364cb40763525c0775af42422246976c106dd4e764d11a65dce8cf74ab",
+      "log": "a0_grub.log",
+      "status": "passed"
+    },
+    "pc_single_efi_1": {
+      "image_sha256": "dc4b9970702c0a274a3b33a95739649799f232b4f181235173b6b40809442305",
+      "log": "pc_single_efi_1.log",
+      "status": "passed"
+    },
+    "pc_single_efi_4": {
+      "image_sha256": "dc4b9970702c0a274a3b33a95739649799f232b4f181235173b6b40809442305",
+      "log": "pc_single_efi_4.log",
+      "status": "passed"
+    }
+  },
+  "legacy": {
+    "build_id": "d6dcdd64d9809a90",
+    "kernel_sha256": "d54880fa575a7111155c14092f9d3d3e9f8d1a64bc7efbbca6357c0b772c3a7e",
+    "stage": "A0"
+  },
+  "status": "passed",
+  "system": {
+    "aarch64": "05e73b1237a11415",
+    "x86_64": "0ecae54bd3606f7f"
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "cases": {
+    "direct_aarch64_bad_policy": {
+      "image": "9ad1f017cbe200538242802f3dea539c5f27c16e065f8e1706f864395ec295f6",
+      "log": "direct_aarch64_bad_policy.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "5a3f2b6e284d05db8b65cede3d27bf8c0af82ba4d49a95a424960385f4d2a1d4",
+      "status": "passed"
+    },
+    "direct_aarch64_both_bad": {
+      "image": "100854ec8e0b44b4eeca20e70138416eecae8cfb2d0f7973a3b684d1071aebeb",
+      "log": "direct_aarch64_both_bad.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "7f79700e84d1f9e6ff8765116a764523c3fe85752dbe18890726aac7d2402923",
+      "status": "passed"
+    },
+    "direct_aarch64_default": {
+      "image": "4cd40e55f7cb95a09822d654415d9745ba80e0938db0a9e7c2d4573aec108c55",
+      "log": "direct_aarch64_default.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "ad7269790ca473a1e1f86a4b8c6835e2d0475d71da0e02b132b72a97bcafd1bd",
+      "status": "passed"
+    },
+    "direct_aarch64_fallback": {
+      "image": "f828a3db2575ea369207d16b3f1ac5cd31d63c470307dd979ecf54e0e9006c8c",
+      "log": "direct_aarch64_fallback.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "16425ba242bd6651abcd1902cf7e7aa9c469c830ef8c1bce739a6d50ebb80553",
+      "status": "passed"
+    },
+    "direct_aarch64_select_b": {
+      "image": "4cd40e55f7cb95a09822d654415d9745ba80e0938db0a9e7c2d4573aec108c55",
+      "log": "direct_aarch64_select_b.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "c65327eef3921edc25b1c6fb4ea438ff4f58e304f46200a4e64a0bbbcb442533",
+      "status": "passed"
+    },
+    "direct_x86_64_bad_policy": {
+      "image": "70cde99005306fe06ac02e1bcdd6254f045b6c6723b5f5e02f99060baccd7d7f",
+      "log": "direct_x86_64_bad_policy.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "6ee0b8a05264fc90408f13049c782b229e7ff0f6335286d460046f9fa23184f5",
+      "status": "passed"
+    },
+    "direct_x86_64_both_bad": {
+      "image": "5b138d79d1425b34911f7dd7efd00ad99ed348b99d930ff6952e9cb36ab981f6",
+      "log": "direct_x86_64_both_bad.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "9ae4f54fb84fab3dd2d5c52ede7f24d0516418537506f74f7e9f64aca21384c9",
+      "status": "passed"
+    },
+    "direct_x86_64_default": {
+      "image": "4cd40e55f7cb95a09822d654415d9745ba80e0938db0a9e7c2d4573aec108c55",
+      "log": "direct_x86_64_default.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "13eef9a09c7b24ffa6d8537150759112c2090b3b72d476c1acb6dca56f3b3e6a",
+      "status": "passed"
+    },
+    "direct_x86_64_fallback": {
+      "image": "8e8a34eafeb1b70791885133a0416e346c90258d8c5296b4cfb7c6781e0c4f8f",
+      "log": "direct_x86_64_fallback.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "f34ba777b5b6330c6e3ac6a5395a0dad9605b3d56c1e3fb8a9b91d28aae782c5",
+      "status": "passed"
+    },
+    "direct_x86_64_select_b": {
+      "image": "4cd40e55f7cb95a09822d654415d9745ba80e0938db0a9e7c2d4573aec108c55",
+      "log": "direct_x86_64_select_b.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "6da17bcd6b5173ffd041350f64f3ec7c408a37cf4875d79e36ffaf1a59ba093f",
+      "status": "passed"
+    },
+    "grub_aarch64_default": {
+      "image": "59988f5591e85658794e3326233a5e380fe3a90f3b73d340ac4da5ea22ced6c8",
+      "log": "grub_aarch64_default.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "a8b748a9ce8489f9f61a7ed463379aa68176ae872fdaf80a942b80ab7b39fe8a",
+      "status": "passed"
+    },
+    "grub_aarch64_fallback": {
+      "image": "16f1e4a4f032ed1ed7923ec30414e70ee29bcc8c60665cd9cfcc49fa9de66a1f",
+      "log": "grub_aarch64_fallback.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "5472f194593c2b74451d0458055e6e08068cea9da013b5d5ccbee77e725a1b9f",
+      "status": "passed"
+    },
+    "grub_aarch64_select_b": {
+      "image": "59988f5591e85658794e3326233a5e380fe3a90f3b73d340ac4da5ea22ced6c8",
+      "log": "grub_aarch64_select_b.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "fadda23770aafd8087c442522ee12e1b0e09488ee76cf15313f8281b6750e2e5",
+      "status": "passed"
+    },
+    "grub_x86_64_default": {
+      "image": "59988f5591e85658794e3326233a5e380fe3a90f3b73d340ac4da5ea22ced6c8",
+      "log": "grub_x86_64_default.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "0137d67e599351ca9a08804fbaff9a2963cf3dba7da62108e0e0a6413f47dcb4",
+      "status": "passed"
+    },
+    "grub_x86_64_fallback": {
+      "image": "0b0ea3f9bbcd43f0e366f8f0aa5c78797b43be260ef2c334dc484077375e7d9f",
+      "log": "grub_x86_64_fallback.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "78ed7f54ef7a08b2a4149a390725bc2fa9e01fbb5a419e1d26f3a4b52391ee5d",
+      "status": "passed"
+    },
+    "grub_x86_64_select_b": {
+      "image": "59988f5591e85658794e3326233a5e380fe3a90f3b73d340ac4da5ea22ced6c8",
+      "log": "grub_x86_64_select_b.log",
+      "qemu": "QEMU emulator version 11.1.2",
+      "serial": "482449d62072901ac4d1c469ba8e6fd34838034e4da4e1b0a4bd0138d233156f",
+      "status": "passed"
+    }
+  },
+  "status": "passed"
+}

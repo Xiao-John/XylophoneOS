@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "build_info.hpp"
-#if XOS_COW1_PROBE
+#if XOS_COW1_PROBE || defined(XOS_COW_SELF_CHECK)
 #include <xos/memory.hpp>
 #include <xos/format.hpp>
-#include "../arch/x86_64/cow1_probe.hpp"
+#include <xos/cow_pages.hpp>
 
 namespace xos {
 namespace {

@@ -5,8 +5,8 @@
 #include <sys/times.h>
 #include <time.h>
 #include <errno.h>
-#include <cstdio>
-#include <climits>
+#include <stdio.h>
+#include <limits.h>
 
 namespace {
 xos::process_cpu_time reading{};
@@ -120,6 +120,6 @@ int main() {
     skew_case = 4; sample_index = join_index = 0;
     if (tested_timedjoin(7, &returned, &limit) != EINVAL || join_index != 1 ||
         returned != reinterpret_cast<void*>(0x888)) { return 16; }
-    std::puts("PASS real newlib times/clock and pthread CPU clocks, process-only clock, sleep exclusion and unavailable error");
-    std::puts("PASS real legacy timedjoin: preemption skew, early timeout retry, expired atomic check and old-kernel rejection");
+    puts("PASS real newlib times/clock and pthread CPU clocks, process-only clock, sleep exclusion and unavailable error");
+    puts("PASS real legacy timedjoin: preemption skew, early timeout retry, expired atomic check and old-kernel rejection");
 }

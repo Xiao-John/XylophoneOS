@@ -35,6 +35,7 @@ error inspect_reader(read_exact_fn read_exact, void* context, u64 size, u16 mach
     u8 phdrs[32 * 56]{};
     if (!read_exact(context, phoff, phdrs, phcount * 56)) { return error::io; }
     result.entry = read64(header + 24);
+    if (machine == machine_aarch64 && (result.entry & 3)) { return error::entry; }
     bool entry_found = false;
     for (u32 i = 0; i < phcount; ++i) {
         const auto* p = phdrs + u64{i} * 56;

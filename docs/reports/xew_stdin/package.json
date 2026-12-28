@@ -1,0 +1,105 @@
+{
+  "status": "passed",
+  "boots": [
+    {
+      "name": "relocated",
+      "status": "passed",
+      "tty": false,
+      "pci_instances": [
+        49,
+        57,
+        41
+      ],
+      "exit": 143
+    }
+  ],
+  "checks": [
+    {
+      "name": "reproducible_zip_inventory_signature_and_sdk",
+      "status": "passed"
+    },
+    {
+      "name": "corrupted_short_linked_seed_and_nonzero_tail_rejected",
+      "status": "passed"
+    },
+    {
+      "name": "first_run_sparse_and_exact_work_disk",
+      "status": "passed"
+    },
+    {
+      "name": "relocated_resident_terminal_handoff",
+      "status": "passed"
+    },
+    {
+      "name": "relocated_sdk_stdin_filter_and_default_eof",
+      "status": "passed"
+    },
+    {
+      "name": "relocated_sdk_command_import_export_and_reboot",
+      "status": "passed"
+    },
+    {
+      "name": "moved_install_reuses_existing_instance_without_seed",
+      "status": "passed"
+    },
+    {
+      "name": "relocated_xsh_cold_readback",
+      "status": "passed"
+    }
+  ],
+  "system": {
+    "profile": "apple_vz_aarch64_v1",
+    "build_id": "70945694ec042836",
+    "binary": "96c02e1e3dcf38257b32649778d5a862c7cb528e4defc08ab792863abc2d3e45",
+    "host_manifest": "4c647a04ad21f12e481ea51edb402c31a13fa5da38c0d5188ffa8d2420435b4a",
+    "tools": {
+      "macos_sdk": "27.3",
+      "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+      "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+    },
+    "macos": "27.3",
+    "os_build": "26C62",
+    "runners": {
+      "xew_macos_smoke.py": "626936d2dca1a84aa663653c4c18e0f81da3096198693a4056a231986b68154c",
+      "xew_agent_checks.py": "7061c3d5f38f391cc5696663f61c22ead523378356346f573d378621f3b92d38",
+      "xew_resident_checks.py": "baff892bbd7bd76587eec5a28a0924e8d2c6a39071266920285d03a3545863fa",
+      "xew_console_checks.py": "4e64e3ae8c2f0b355e10e0dc5b6eafe21338f2f7df266f186f6664911bdc8459",
+      "xew_stdin_checks.py": "8e602e4113a8ffc3f1eb23555b89b17e35f81c8687b798d9f7b87fd202d39515",
+      "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+      "f22_demand_zero_guest.py": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+      "aarch64_boot_smoke.py": "463103c51249c874964d327f1b8e75254a18a80561e2d8ffb21ed3fe76da13d7",
+      "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+      "shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+      "work_disk.py": "93dcccf4c46a6479f062df8572ee06a103d0c81b2894710d72e998ca5630879b"
+    },
+    "sdk": "2a5235e85756bd2705f11e9e9e5e43338ae0a3c8153ba4c8dd9b5827c44026da",
+    "manifest": "8f49eaa5ed91cac0ef0f553cbdc785b8f6c6468f211ae918a64fadd95ec01159",
+    "esp": "5ec717cfa51a0040f69038463d33dff48bad2e508c80e766deaa4ecc14dc8fc6",
+    "efi": "34871c1d1746b16df9137a2cc2ee5ec5756da38f90c5f6699cb8c865b5c9c144",
+    "kernel": "9455bbe4bd77b6b1cde66b7005c54d639d413cd926e1115a366bb7f127bc61f3",
+    "disk_template": "a8ca3fbecd2c9d1e66630c26ecaaccc2710ea7ab8ad6406e4da84e3108f0a372",
+    "cat": "f0a3c8397998db992223d12a2ab5389d21b33a6367e58b8e3edfd316183fd23f",
+    "virtualization_entitlement": true
+  },
+  "runner": "6846281fd975081a6d8b24e991a4fc5068b52b337d8951752ef3323ff5057e73",
+  "packager": "90d8f3d24d8c5652c93501d514b6196a0729384aa9b8f1c948fb8741bd6aeafa",
+  "archive": "3b68b9b24e0cb2ee677cb28259840b292bc1bccbe3782fe136b1ab26c3c60e3e",
+  "archive_bytes": 1004470,
+  "members": 104,
+  "unpacked_bytes": 41055725,
+  "logical_bytes": 536870912,
+  "allocated_bytes": 2097152,
+  "restored_sha256": "a8ca3fbecd2c9d1e66630c26ecaaccc2710ea7ab8ad6406e4da84e3108f0a372",
+  "probe": "c8fa115efb81103460028a5451aa436f93aec02ee2693ee153f45baff218643f",
+  "terminals": [
+    {
+      "name": "relocated_attach",
+      "status": "passed",
+      "serial": "relocated_attach_serial.log",
+      "bare": true,
+      "end": "detach",
+      "exit": 0
+    }
+  ]
+}

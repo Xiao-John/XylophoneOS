@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/platform.hpp>
-#include <xos/process_abi.hpp>
+#include "../../core/realtime.hpp"
 #include "arch/x86_64/io.hpp"
 
 namespace xos::platform {
@@ -26,9 +26,7 @@ constexpr u8 binary_mode = 0x04;
 constexpr u8 hour_24 = 0x02;
 
 struct rtc_sample { u8 sec, min, hour, day, month, year, century, status_b; };
-bool clock_valid;
-u64 base_epoch_ns;
-u64 base_monotonic_ns;
+constinit clock::realtime_origin utc;
 
 u8 read_register(u8 reg) {
     // Keep NMI enabled while selecting a CMOS register.
@@ -115,21 +113,13 @@ bool sample_epoch(const rtc_sample& s, u64& epoch_seconds) {
 }
 
 bool realtime_clock_init(u64 monotonic_ns) {
-    clock_valid = false;
+    utc = {};
     rtc_sample sample{};
     u64 seconds = 0;
-    if (!read_sample(sample) || !sample_epoch(sample, seconds) ||
-        seconds > (~u64{0} / 1000000000ull)) { return false; }
-    base_epoch_ns = seconds * 1000000000ull;
-    base_monotonic_ns = monotonic_ns;
-    clock_valid = true;
-    return true;
+    return read_sample(sample) && sample_epoch(sample, seconds) && utc.set(seconds, monotonic_ns);
 }
 
 i64 realtime_clock_ns(u64 monotonic_ns) {
-    if (!clock_valid) { return realtime_error_io; }
-    const u64 elapsed = monotonic_ns >= base_monotonic_ns ? monotonic_ns - base_monotonic_ns : 0;
-    if (base_epoch_ns > static_cast<u64>(0x7fffffffffffffffll) - elapsed) { return realtime_error_io; }
-    return static_cast<i64>(base_epoch_ns + elapsed);
+    return utc.read(monotonic_ns);
 }
 }

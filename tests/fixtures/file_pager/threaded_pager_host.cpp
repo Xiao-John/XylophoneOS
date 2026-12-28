@@ -228,9 +228,9 @@ i64 prepare() {
     test_cpu = tasks[0].scheduler_cpu; active_process() = &tasks[0];
     thread_prepare_request request{{thread_abi_version, sizeof(thread_prepare_request), 0}, thread_stack_min, page_size, 0};
     thread_reservation output{};
-    interrupt_frame frame{}; frame.rax = sys_thread_prepare;
-    frame.rdi = reinterpret_cast<u64>(&request); frame.rsi = reinterpret_cast<u64>(&output);
-    prepare_syscall(&frame); return static_cast<i64>(frame.rax);
+    interrupt_frame frame{}; frame.result = sys_thread_prepare;
+    frame.first = reinterpret_cast<u64>(&request); frame.second = reinterpret_cast<u64>(&output);
+    prepare_syscall(&frame); return static_cast<i64>(frame.result);
 }
 void thread_reservations() {
     reset(7); assert(map_pager(offer()) == static_cast<i64>(mapping));

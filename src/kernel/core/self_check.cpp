@@ -5,7 +5,7 @@
 #include "build_info.hpp"
 
 namespace xos {
-#if XOS_COW1_PROBE
+#if XOS_COW1_PROBE || defined(XOS_COW_SELF_CHECK)
 bool cow1_self_check();
 #endif
 namespace {
@@ -262,7 +262,7 @@ bool memory_self_check() {
     if (!user_rollback_check()) { report("fail", "user_rollback"); return false; }
     if (!vm_page_check()) { report("fail", "vm_page"); return false; }
     if (!vm_batch_copy_check()) { report("fail", "vm_batch_copy"); return false; }
-#if XOS_COW1_PROBE
+#if XOS_COW1_PROBE || defined(XOS_COW_SELF_CHECK)
     if (!cow1_self_check()) { report("fail", "cow1_page_tables"); return false; }
 #endif
     format::text("[vm] event=self_check result=pass address=");

@@ -63,7 +63,7 @@ def main():
         for relative in ('tests/fixtures/dash_c1/pipe_threads.cpp', 'tests/dash_c1_threads_smoke.py',
                          'src/user/include/xos/thread_core.hpp', 'src/user/arch/x86_64/thread_core.cpp',
                          'src/shared/include/xos/process_abi.hpp', 'src/shared/include/xos/thread_abi.hpp',
-                         'src/kernel/core/thread_lifecycle.hpp', 'src/kernel/arch/x86_64/tasks.cpp'):
+                         'src/kernel/core/thread_lifecycle.hpp', 'src/kernel/runtime/tasks.cpp'):
             report['source_files'][relative] = sha(ROOT/relative)
         for path in (sdk/'manifest.json', sdk/'crt0.o', sdk/'user.ld', sdk/'lib/libxos.a',
                      sdk/'lib/libxos_loader.a', core,

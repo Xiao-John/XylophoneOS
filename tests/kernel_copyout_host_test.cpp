@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <sys/mman.h>
+#include "fixed_mapping_host.hpp"
 #include <unistd.h>
 #include <xos/memory.hpp>
 #include <xos/audio_abi.hpp>
@@ -125,18 +126,18 @@ i64 device_bootstrap_claim(device_output&) { std::abort(); }
 void* schedule(interrupt_frame*) { std::abort(); }
 void* device_authorize_syscall(interrupt_frame*);
 void* dispatch_syscall(interrupt_frame* frame) {
-    if (frame->rax == sys_device) return device_authorize_syscall(frame);
-    frame->rax = static_cast<u64>(operation()); return frame;
+    if (frame->result == sys_device) return device_authorize_syscall(frame);
+    frame->result = static_cast<u64>(operation()); return frame;
 }
 #include "kernel_copyout_implementation.inc"
 
 i64 invoke(u64 number, i64 (*body)(), u64 first = 0) {
     operation = body;
     interrupt_frame frame{};
-    frame.rax = number;
-    frame.rdi = first;
+    frame.result = number;
+    frame.first = first;
     assert(syscall_entry(&frame) == &frame);
-    return static_cast<i64>(frame.rax);
+    return static_cast<i64>(frame.result);
 }
 }
 }
@@ -144,16 +145,23 @@ i64 invoke(u64 number, i64 (*body)(), u64 first = 0) {
 int main() {
     using namespace xos;
     using namespace xos::arch;
+#if defined(__APPLE__)
+    auto* backing = std::tmpfile();
+    assert(backing);
+    physical_fd = dup(fileno(backing));
+    assert(!std::fclose(backing));
+#else
     physical_fd = memfd_create("xos_copyout", MFD_CLOEXEC);
+#endif
     assert(physical_fd >= 0 && ftruncate(physical_fd, physical_bytes) == 0);
     assert(mmap(reinterpret_cast<void*>(physical_base), physical_bytes, PROT_READ | PROT_WRITE,
-                MAP_SHARED | MAP_FIXED_NOREPLACE, physical_fd, 0) == reinterpret_cast<void*>(physical_base));
+                MAP_SHARED | host_no_replace, physical_fd, 0) == reinterpret_cast<void*>(physical_base));
     assert(mmap(reinterpret_cast<void*>(user_address), 2 * page_size, PROT_NONE,
-                MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == reinterpret_cast<void*>(user_address));
+                MAP_PRIVATE | MAP_ANONYMOUS | host_no_replace, -1, 0) == reinterpret_cast<void*>(user_address));
     assert(mmap(reinterpret_cast<void*>(lazy_base), 2 * page_size, PROT_NONE,
-                MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == reinterpret_cast<void*>(lazy_base));
+                MAP_PRIVATE | MAP_ANONYMOUS | host_no_replace, -1, 0) == reinterpret_cast<void*>(lazy_base));
     assert(mmap(reinterpret_cast<void*>(extended_address), page_size, PROT_NONE,
-                MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == reinterpret_cast<void*>(extended_address));
+                MAP_PRIVATE | MAP_ANONYMOUS | host_no_replace, -1, 0) == reinterpret_cast<void*>(extended_address));
     boot_info info{};
     info.reserved_low_end = physical_base;
     info.region_count = 1;

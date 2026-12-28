@@ -1,0 +1,335 @@
+{
+  "edd": {
+    "checks": [
+      {
+        "bytes": 41943373,
+        "name": "no_optical_disk_boot_and_large_dynamic_payload",
+        "passed": true,
+        "physical": "0x40b000"
+      },
+      {
+        "name": "payload_exact_hash_and_kernel_readonly_nx",
+        "passed": true,
+        "payload_sha256": "69aaf527cc78d02a4c0109a4e3e42e0edb9df40562c96afcfbcfe0c4390523ee",
+        "pte": "0x800000000014f021"
+      },
+      {
+        "name": "firmware_transport_virtio",
+        "passed": true
+      },
+      {
+        "name": "firmware_transport_virtio-transitional",
+        "passed": true
+      },
+      {
+        "name": "reject_unknown_version",
+        "passed": true
+      },
+      {
+        "name": "reject_source_outside_disk",
+        "passed": true
+      },
+      {
+        "name": "reject_overlapping_sources",
+        "passed": true
+      },
+      {
+        "name": "reject_image_capacity",
+        "passed": true
+      },
+      {
+        "name": "reject_layout_mismatch",
+        "passed": true
+      },
+      {
+        "name": "reject_reserved_field",
+        "passed": true
+      },
+      {
+        "name": "reject_oversized_ram_module",
+        "passed": true
+      },
+      {
+        "name": "reject_writable_executable_segment",
+        "passed": true
+      }
+    ],
+    "image_receipt": {
+      "data_partition": null,
+      "header_sha256": "514b4b859169c5504c301ff01678e6d789e45b9d553d0207aed48f791db6f70c",
+      "image": {
+        "bytes": 45088768,
+        "sha256": "4b76401903739b2b054a0b04d23172ecc92e50a3058a62c0627f6bf6d0665409"
+      },
+      "kernel": {
+        "bytes": 1266728,
+        "offset": 1048576,
+        "sha256": "2f977c4cdd52053bf78b9eba6e8fdcd5744cc89e5ca7db42787c5ec845723556"
+      },
+      "not_run": [
+        "guest_boot",
+        "files_persistence",
+        "cloud_instance",
+        "uefi"
+      ],
+      "payload": {
+        "bytes": 41943373,
+        "file_backed": false,
+        "offset": 2316288,
+        "path": null,
+        "sha256": "69aaf527cc78d02a4c0109a4e3e42e0edb9df40562c96afcfbcfe0c4390523ee"
+      },
+      "profile": "bios_edd_xosboot1",
+      "status": "built_unverified",
+      "system_build_id": "0ecae54bd3606f7f",
+      "system_manifest_sha256": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6",
+      "version": 1
+    },
+    "kernel_sha256": "2f977c4cdd52053bf78b9eba6e8fdcd5744cc89e5ca7db42787c5ec845723556",
+    "loader_sha256": "4120a0f04da2666d6e792c06e56aabe36a2de6fd3bae8bdf2330b6ca10d8f61f",
+    "not_run": [
+      "real_cloud_instance",
+      "UEFI",
+      "SMP",
+      "kernel_relocation",
+      "single_disk_files_partition"
+    ],
+    "scope": "BIOS_EDD_kernel_transport",
+    "status": "passed",
+    "system_build_id": "0ecae54bd3606f7f",
+    "system_manifest_sha256": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6",
+    "transport_overlay": null,
+    "version": 1
+  },
+  "optical_bundle": {
+    "boot_to_supervisor_ms": 1050,
+    "build_id": "0ecae54bd3606f7f",
+    "checks": [
+      {
+        "name": "dash-runs-first-external-elf",
+        "passed": true
+      },
+      {
+        "name": "dash-installed-from-iso",
+        "passed": true
+      },
+      {
+        "name": "path-visible",
+        "passed": true
+      },
+      {
+        "name": "dash-runs",
+        "passed": true
+      },
+      {
+        "name": "iso-manifest",
+        "passed": true
+      }
+    ],
+    "external_elf_sha256": "3c38d2f1adad647e7921ee90f8971dcc277fb3303df9e77889b9bdb8890c33ed",
+    "gate": "A3/A4 ISO dash install",
+    "iso_files": {
+      "DASH.ELF": "ca5978e346671b25ac4d2a9c84d07a425e14331af938502f57cd33ab80c699d6",
+      "KERNEL.ELF": "2f977c4cdd52053bf78b9eba6e8fdcd5744cc89e5ca7db42787c5ec845723556",
+      "MANIFEST.TXT": "720c9c3658fa44f4c78446a4b2a96d556ebad3d10ddfad3ea0824fc97f8a6a87"
+    },
+    "iso_sha256": "d1598b8e8230d1925bccb7d685946c367b60d57b8a485b294d154e12c8c19820",
+    "manifest": {
+      "boot_bundle": {
+        "container_bytes": 307436,
+        "container_sha256": "ca5978e346671b25ac4d2a9c84d07a425e14331af938502f57cd33ab80c699d6",
+        "format": "XOSBND1",
+        "members": [
+          {
+            "data_len": 297608,
+            "name": "dash",
+            "sha256": "6174cf328f13a6688205ba98e7bdbc0215d4eb66f144a7f89738f89edd0344e2",
+            "type": 1
+          },
+          {
+            "data_len": 9624,
+            "name": "probe",
+            "sha256": "3c38d2f1adad647e7921ee90f8971dcc277fb3303df9e77889b9bdb8890c33ed",
+            "type": 5
+          }
+        ]
+      },
+      "build_id": "0ecae54bd3606f7f",
+      "dash_bytes": 307436,
+      "dash_sha256": "ca5978e346671b25ac4d2a9c84d07a425e14331af938502f57cd33ab80c699d6",
+      "format": 1,
+      "kernel_artifact": "kernel_boot.elf",
+      "kernel_iso_name": "KERNEL.ELF",
+      "kernel_sha256": "2f977c4cdd52053bf78b9eba6e8fdcd5744cc89e5ca7db42787c5ec845723556",
+      "version": "0.0.2-1103"
+    },
+    "status": "passed"
+  },
+  "optical_raw": {
+    "boot_to_supervisor_ms": 721,
+    "build_id": "0ecae54bd3606f7f",
+    "checks": [
+      {
+        "name": "dash-runs-first-external-elf",
+        "passed": true
+      },
+      {
+        "name": "dash-installed-from-iso",
+        "passed": true
+      },
+      {
+        "name": "path-visible",
+        "passed": true
+      },
+      {
+        "name": "dash-runs",
+        "passed": true
+      },
+      {
+        "name": "iso-manifest",
+        "passed": true
+      }
+    ],
+    "external_elf_sha256": "3c38d2f1adad647e7921ee90f8971dcc277fb3303df9e77889b9bdb8890c33ed",
+    "gate": "A3/A4 ISO dash install",
+    "iso_files": {
+      "DASH.ELF": "6174cf328f13a6688205ba98e7bdbc0215d4eb66f144a7f89738f89edd0344e2",
+      "KERNEL.ELF": "2f977c4cdd52053bf78b9eba6e8fdcd5744cc89e5ca7db42787c5ec845723556",
+      "MANIFEST.TXT": "89e45f71cfc3ac423d14e1f1b1078c5d6cc65050ee41335d18b8d0e376492bf7"
+    },
+    "iso_sha256": "6dfcdc1e0cac455701e3f9a301da0ce564f963eba1614cd494dbf65c0d421445",
+    "manifest": {
+      "build_id": "0ecae54bd3606f7f",
+      "dash_bytes": 297608,
+      "dash_sha256": "6174cf328f13a6688205ba98e7bdbc0215d4eb66f144a7f89738f89edd0344e2",
+      "format": 1,
+      "kernel_artifact": "kernel_boot.elf",
+      "kernel_iso_name": "KERNEL.ELF",
+      "kernel_sha256": "2f977c4cdd52053bf78b9eba6e8fdcd5744cc89e5ca7db42787c5ec845723556",
+      "version": "0.0.2-1103"
+    },
+    "status": "passed"
+  },
+  "streamed": {
+    "backend": "ata",
+    "checks": [
+      {
+        "boot_module_bytes": 128,
+        "name": "no_optical_and_only_128_byte_boot_reference",
+        "passed": true,
+        "payload_bytes": 41943373,
+        "physical": "0x40b000"
+      },
+      {
+        "boot_prefix_sha256": "282384b6a0e8d16efbf16318a587812e812e9d1c6415656c33e2147d05bc4009",
+        "installed_sha256": "c33028c1b90d3a04c35d038b59bbcc06206dfe81db814d7fc62e224690aa775d",
+        "name": "streamed_install_exact_hash_and_execution",
+        "passed": true
+      },
+      {
+        "boot_prefix_sha256": "282384b6a0e8d16efbf16318a587812e812e9d1c6415656c33e2147d05bc4009",
+        "installed_sha256": "c33028c1b90d3a04c35d038b59bbcc06206dfe81db814d7fc62e224690aa775d",
+        "name": "cold_boot_persisted_execution",
+        "passed": true
+      },
+      {
+        "name": "hash_mismatch_rejected_before_any_install_write",
+        "passed": true
+      },
+      {
+        "kernel_source_bytes": 4296234024,
+        "loader_sha256": "af3db27e0d06e5612fb22d9530eba8acf21214ab7d2ecbb48a8fa8c683ef95ee",
+        "logical_image_bytes": 3302831118336,
+        "low_header_sha256": "51e4ebfdc9cf01fc0e5d7518a161a189931115ee0ea11936a9e99def674f5599",
+        "name": "real_ELF_headers_and_segments_above_4GiB_from_disk_above_2TiB",
+        "original_kernel_sha256": "2f977c4cdd52053bf78b9eba6e8fdcd5744cc89e5ca7db42787c5ec845723556",
+        "passed": true,
+        "program_header_offset": 4294967360,
+        "shifted_extent_sha256": "43b6061433a76d12710afe8e599d7404c0aa37e5df96f866f1e93f64d38bb506",
+        "source_header_sha256": "d19dc70402d3991415f6f8bc0c60af72eb4100135bd12c3d4c64f344b6dcbf61",
+        "source_offset": 3298534883328,
+        "unwritten_extents": "zero-filled sparse holes; no complete image digest claimed"
+      },
+      {
+        "name": "u64_segment_out_of_bounds_rejected_before_kernel_entry",
+        "passed": true
+      }
+    ],
+    "image_receipt": {
+      "data_partition": {
+        "bytes": 536870912,
+        "offset": 3145728
+      },
+      "header_sha256": "20a21ed13a9314d2b071c8fa177162a034341ef4f32e5f9cb29ce591a3e5b9df",
+      "image": {
+        "bytes": 540016640,
+        "sha256": "586bae25d421dd0c6cc8c9a0dac6b81cf4a4dbeaafc7c4d444a9340cdcc7d92c"
+      },
+      "kernel": {
+        "bytes": 1266728,
+        "offset": 1048576,
+        "sha256": "2f977c4cdd52053bf78b9eba6e8fdcd5744cc89e5ca7db42787c5ec845723556"
+      },
+      "not_run": [
+        "guest_boot",
+        "files_persistence",
+        "cloud_instance",
+        "uefi"
+      ],
+      "payload": {
+        "bytes": 41943373,
+        "file_backed": true,
+        "offset": 0,
+        "path": "/boot/xos-install.payload",
+        "sha256": "c33028c1b90d3a04c35d038b59bbcc06206dfe81db814d7fc62e224690aa775d"
+      },
+      "profile": "bios_edd_xosboot1",
+      "status": "built_unverified",
+      "system_build_id": "0ecae54bd3606f7f",
+      "system_manifest_sha256": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6",
+      "version": 1
+    },
+    "negative_only": false,
+    "not_run": [
+      "real_cloud_instance",
+      "UEFI",
+      "kernel_relocation",
+      "private_Pumpkin_storage",
+      "FAT32_files_above_4GiB",
+      "Virtio_Files_profile"
+    ],
+    "scope": "single_BIOS_disk_Files_and_u64_kernel_sources",
+    "sparse_fixture": {
+      "kernel_source_bytes": 4296234024,
+      "loader_sha256": "af3db27e0d06e5612fb22d9530eba8acf21214ab7d2ecbb48a8fa8c683ef95ee",
+      "logical_image_bytes": 3302831118336,
+      "low_header_sha256": "51e4ebfdc9cf01fc0e5d7518a161a189931115ee0ea11936a9e99def674f5599",
+      "original_kernel_sha256": "2f977c4cdd52053bf78b9eba6e8fdcd5744cc89e5ca7db42787c5ec845723556",
+      "program_header_offset": 4294967360,
+      "shifted_extent_sha256": "43b6061433a76d12710afe8e599d7404c0aa37e5df96f866f1e93f64d38bb506",
+      "source_header_sha256": "d19dc70402d3991415f6f8bc0c60af72eb4100135bd12c3d4c64f344b6dcbf61",
+      "source_offset": 3298534883328,
+      "unwritten_extents": "zero-filled sparse holes; no complete image digest claimed"
+    },
+    "status": "passed",
+    "storage_backend": {
+      "application_volume": {
+        "authority": "authenticated_files_delegation",
+        "block_bytes": 4096,
+        "blocks": 0,
+        "gid": 1,
+        "start_block": 0,
+        "uid": 1
+      },
+      "authority": "legacy_files_block_access",
+      "backend": "ata_primary_master",
+      "dma_remapping": "dma_denied",
+      "max_transfer_sectors": 8,
+      "pci_instance": 0,
+      "sector_bytes": 512
+    },
+    "system_build_id": "0ecae54bd3606f7f",
+    "system_manifest_sha256": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6",
+    "version": 1
+  }
+}

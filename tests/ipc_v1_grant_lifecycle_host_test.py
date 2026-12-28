@@ -20,7 +20,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
-    source = (ROOT / "src/kernel/arch/x86_64/tasks.cpp").read_text()
+    source = (ROOT / "src/kernel/runtime/tasks.cpp").read_text()
     records = source[source.index("constexpr u64 user_base"):
                      source.index("enum class ipc_v1_call_state")]
     # This fixture deliberately stops at the files-service admission boundary.
@@ -35,6 +35,7 @@ def main():
     start = source.index("constexpr i64 fork_async_result =")
     records += source[start:source.index(";", start) + 1] + "\n"
     implementation = "\n".join(definition(source, signature) for signature in (
+        "vma::map& process_areas(process_record* process) {",
         "thread_record& main_thread(process_record* process) {",
         "process_record* task_by_pid(u64 pid) {",
         "bool pinned_range(process_record* process, u64 begin, u64 end) {",

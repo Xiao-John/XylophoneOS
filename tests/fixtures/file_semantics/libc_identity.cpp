@@ -130,7 +130,6 @@ struct native_capacity_runtime {
 
 extern "C" int* __errno() { return &saved_errno; }
 namespace xos::sdk {
-u16 target_elf_machine() { return 62; }
 i64 syscall(u64 number, u64 first, u64 second, u64 third) {
     if (number == 6) { return 10; }
     if (number == sys_ipc_handles) {

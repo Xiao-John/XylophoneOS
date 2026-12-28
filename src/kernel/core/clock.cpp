@@ -3,8 +3,7 @@
 
 namespace xos::clock {
 namespace {
-// BSP IRQ0 is the sole writer. AP local timers only schedule; readers may run
-// on any CPU, and never infer elapsed time from how many IPIs were delivered.
+// One boot CPU timer advances time. Other CPUs may schedule independently.
 u64 tick_count;
 }
 u64 ticks() { return __atomic_load_n(&tick_count, __ATOMIC_ACQUIRE); }

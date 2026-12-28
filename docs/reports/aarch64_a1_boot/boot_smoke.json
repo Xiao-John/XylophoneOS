@@ -1,0 +1,70 @@
+{
+  "artifacts": {
+    "BOOTAA64.EFI": "fc974c9b782eb8136558d8e1c52538a329fb9c82d1eddd0f6d6a4789e8ac3140",
+    "kernel.elf": "5f99a7cd09efba6d0beccc9b16f7950382034ca63d0292d335a56e4ec46cb75d",
+    "xos-uefi-esp.img": "3a69381646063204a7fef1dfc3c98f8774c4baf037ad3e9f3abb5dce86433d1e"
+  },
+  "build_id": "c8cbc664aceb3647",
+  "cases": {
+    "a1": {
+      "esp_sha256": "3a69381646063204a7fef1dfc3c98f8774c4baf037ad3e9f3abb5dce86433d1e",
+      "expected": [
+        "[uefi] XOS UEFI loader starting",
+        "[uefi] exiting boot services",
+        "[boot] event=kernel_enter arch=aarch64 build=c8cbc664aceb3647",
+        "[boot] event=boot_info_valid memory_map=complete",
+        "[boot] event=runtime_checked bss=zero data=valid",
+        "[arm] el=1 mmu=on wx=verified",
+        "identity=off",
+        "probe=ro_write origin=4 esr=0x000000009600004f far=0xffff",
+        "probe=nx_fetch origin=4 esr=0x000000008600000f far=0xffff",
+        "probe=stack_guard origin=4 esr=0x0000000096000047 far=0xffff",
+        "[mem] event=initialized pages=",
+        "[cow1-probe] page_tables=pass",
+        "[vm] event=self_check result=pass",
+        "[boot] result=ready stage=A1"
+      ],
+      "serial": "a1_serial.log",
+      "serial_sha256": "8c9ae508fd724fc753da99f299c264f2b2a7da08c5107a8e301d5877adf60ff3",
+      "status": "passed",
+      "stderr": "a1_qemu.log",
+      "stderr_sha256": "67a2b4baa8aebbf6b2a03a60175375c5f51bd574669a4e371881b9ee92b2e119"
+    },
+    "corrupt_data": {
+      "esp_sha256": "113f127ec53ec553020312da94f3e89727f5a7ca9ac94008cb6243d7259088f5",
+      "expected": [
+        "[uefi] XOS UEFI loader starting",
+        "[uefi] exiting boot services",
+        "[boot] event=kernel_enter arch=aarch64 build=c8cbc664aceb3647",
+        "[boot] result=failed reason=data_corrupt"
+      ],
+      "serial": "corrupt_data_serial.log",
+      "serial_sha256": "ac6ee46855fd46e01c7fb8e15ef6212f518409a13169afe97f8f64c21504ec62",
+      "status": "passed",
+      "stderr": "corrupt_data_qemu.log",
+      "stderr_sha256": "67a2b4baa8aebbf6b2a03a60175375c5f51bd574669a4e371881b9ee92b2e119"
+    },
+    "wrong_machine": {
+      "esp_sha256": "4cef68b8e4b1150b0a18fa132ca09d2e63f8d28d31c82adfe777b0ab8e60bcfe",
+      "expected": [
+        "[uefi] XOS UEFI loader starting",
+        "BOOT_ERROR: uefi_kernel_elf"
+      ],
+      "serial": "wrong_machine_serial.log",
+      "serial_sha256": "5752a79bba0849086037ed113c8ba4ca868ea5b0195b691e023cd4e861062d31",
+      "status": "passed",
+      "stderr": "wrong_machine_qemu.log",
+      "stderr_sha256": "67a2b4baa8aebbf6b2a03a60175375c5f51bd574669a4e371881b9ee92b2e119"
+    }
+  },
+  "cpu": "cortex-a57",
+  "cpus": 1,
+  "firmware": "edk2-aarch64-code.fd",
+  "firmware_sha256": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+  "machine": "virt-10.0,virtualization=off,secure=off",
+  "manifest_sha256": "6820ce6c032c22231ae9870113950392a6b63f2a3466f1e97e61d5b2c61cf252",
+  "memory": "512M",
+  "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "status": "passed"
+}

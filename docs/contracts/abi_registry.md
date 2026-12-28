@@ -18,11 +18,11 @@
 | 84 | 86 | allocated | Interactium IPC channel readiness and service-name registration/connection |
 | 87 | 87 | allocated | SL1 创建能力；P1-B 显式 modes 4/5 为版本 1 进程树累计预算和归因查询，见 [契约](process_tree_budget.md)。旧 modes 0–3 保持。 |
 | 88 | 88 | allocated | 通用 IPC v1；IP2/IP3 有既有客体记录，IP4 bulk 可调用但本组合 guest 未运行，IP5 性能资格独立 |
-| 89 | 89 | allocated | 自身进程/当前线程 CPU 时间；版本 1，已实现但未客体验收 |
+| 89 | 89 | allocated | 自身进程/当前线程 CPU 时间，版本 1。计时来源和客体范围见[时间域](time_domains.md) |
 | 90 | 90 | allocated | `sys_observe` v1：自身/直接子进程、持有 IPC 端点的有界只读观测；[契约](native_observation.md)，资格见专项记录 |
 | 91 | 95 | reserved | 系统底座线：通用等待/信号/进程控制；其余接口尚未登记 |
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
-| 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，仅内核初始 Files 身份认领封存存储设备，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
+| 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，初始 Files 认领封存存储设备，virt 初始控制台认领 PL011，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
 | 128 | 128 | allocated | F11 通用执行域 v1；F12 受控页/TLS operations 7–10；F13-A 显式上下文查询/生命周期 operations 11–15，见专项契约。 |
 | 129 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
@@ -303,7 +303,9 @@ create/delegate/map/unmap/close（delegate 保持同值句柄），supported mas
 输出仍为 56 字节，无输入且 token=0；不增加错误数值。授权为内核初始 Files 身份与
 构建封存设备实例，固定 QUERY | MMIO | DMA；普通进程和 supervisor 均无此权利。
 SDK 导出 wrapper 与 manifest operation；旧内核返回 INVALID，调用方失败关闭。
-设计和 guest 入口见 [block_backend](block_backend.md)，不得从支持位推导平台资格。
+存储设计和 guest 入口见 [block_backend](block_backend.md)，不得从支持位推导平台资格。
+virt 初始控制台另有固定 QUERY | MMIO 的单页认领，使用同一操作与结构，
+与 Files 的授权分离，见[启动设备与控制台](#virt-启动设备与控制台)。
 
 每个op只在其服务/协议版本内解释，不与syscall共用“全球号表”。上述服务具体布局仍以
 共享头和专项契约为准；若新需求改变结构，必须独立评估版本/尺寸/向后兼容，不只抢新编号。
@@ -743,3 +745,55 @@ op32–34 沿用 request96。
 同一绑定内的源页和映射独立持有引用，映射权限上限为 R 或 RW，始终 NX。
 op8/9 增加本绑定共享视图。见[共享页契约](mwh_shared_pages.md)。
 op35 以上未分配。
+
+## AArch64 virt 原生 profile
+
+本次使用现有分配。EL0 通过 `svc #0` 进入 EL1，x8 为 syscall 号，x0、x1、x2
+为三个 64 位参数，返回时 x0 为结果或有符号负错误。用户入口 x0 指向启动记录，
+SP 为 16 字节对齐，TLS 使用 TPIDR_EL0。ELF64 little endian 的 machine 为 183。
+沿用现有指针宽度、用户区间、进程与 IPC 消息布局及权限语义。架构专属接口须按
+profile 显式检查支持范围。原有 x86-64 ABI、编号和二进制解释保持各自定义。
+固件的启动选择记录只在 ESP 与加载器之间使用，详见[引导管理](../boot_manager.md)。
+
+### virt 启动设备与控制台
+
+沿用 sys112 v1 op12 的无参数密封授予。virt 上增加一个内核在启动时构造、固定映像代次
+的串口服务身份，只能取得 PL011 的 query 和单个 4 KiB MMIO 页，禁止 DMA 和转授。
+平台内部以 65536 表示该非 PCI 资源，virt 禁止从普通 grant 请求解析该值。其 stdin 读取
+待发送字节，stdout 写入已接收字节。只有该服务能访问反向通道，退出关闭通道并撤销映射。
+其余进程的标准流沿用现有方向、权限与输入租约。Files 身份独立，只能通过构建时选定的
+可信 virtio-blk 配置访问 00:02.0（instance 17），默认禁用 DMA。两者使用既有
+device_request 与 device_output，无用户可选的地址或权利字段。详见
+[virt 设备契约](aarch64_virt.md)。
+
+### Apple Virtualization AArch64 启动身份
+
+`apple_vz_aarch64_v1` 复用上述 EL0 约定和 sys112 v1 op12。初始 console、Files
+各领取经验证的单个 PCI function，独占 QUERY、MMIO 和 DMA，禁止转授。控制台走现有
+反向标准流。EFI 在 v1 交接页偏移 1600 放置 32 字节私有设备与时钟记录。字段、
+兼容和回退见 [Apple 平台交接](apple_virtualization.md#12-apple-机器交接与授权分配)。
+
+#### XEW 顺序请求通道
+
+Apple 构建包含一个可选的初始用户态 XEW 服务。仅存在唯一 modern Virtio socket
+时创建，op12 按固定首代身份授予该设备 QUERY | MMIO | DMA。与 Files 和 console
+分离，无普通 grant 或转授。服务使用单独的普通 Files 会话、一级子进程创建额度、
+既有管道和 wait，无 supervisor 权限。原 syscall、用户映像和启动参数布局不变。
+`XEW1` 消息仅限宿主与服务之间，见 [XEW 通道](apple_virtualization.md#13-命令通道)。
+单次启动与常驻启动均为同一连接顺序请求，常驻时第一帧为 ping。guest 在 exec 后
+先同步 Files 再交付程序结果。macOS 本机控制接口和退出记录独立于 guest ABI。
+
+#### XEW 常驻控制台
+
+[XEW1 常驻终端](apple_virtualization.md#15-常驻控制台)已分配请求 7 `open_console` 和结果 8 `busy`。请求体为空，成功回复无输出。
+宿主和客体使用配对构建。通过 Apple 命令启动拓扑中的两条私有 sys81 v1 通道，
+Xsh 在提示符交还控制权后，agent 才执行程序、交换文件或确认停机。agent 保持普通
+Files 会话与一级创建额度。控制台字节走已有 Virtio console，控制通道不传输终端内容。
+
+#### XEW 有界标准输入
+
+[XEW1 标准输入](apple_virtualization.md#16-命令标准输入)已分配请求 8 `exec_stdin`，仅在 query 返回 `stdin` 能力后发送。
+请求体为小端 u32 参数区字节数、完整的请求 3 参数区、剩余原始输入字节。
+输入至多 61440 字节，整个请求体至多 65536 字节。原请求 3 保留直接 EOF 语义。
+两者同用现有管道、普通子进程身份和 wait 回复，保留超时与同步处理。
+回退时继续使用请求 3。验收覆盖真实管道背压、EOF、提前关闭、字节边界和旧客体。

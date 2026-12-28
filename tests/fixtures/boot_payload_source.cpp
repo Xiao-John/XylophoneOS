@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "src/user/services/boot_payload_source.hpp"
+#include "src/user/services/boot_install.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
@@ -76,6 +77,37 @@ struct fixture {
 };
 
 int main() {
+    {
+        using namespace user::boot_install;
+        report r{};
+        assert(valid_report(r));
+        r.count = 1;
+        assert(!valid_report(r));
+        r.installed = r.bundle = 1;
+        assert(!valid_report(r));
+        std::strcpy(r.packages[0], "/var/cache/xypm/incoming/a.xpk");
+        assert(valid_report(r));
+        r.bundle = 0;
+        assert(!valid_report(r));
+        r.bundle = 1;
+        r.installed = 2;
+        assert(!valid_report(r));
+        r.installed = 1;
+        r.count = max_packages + 1;
+        assert(!valid_report(r));
+        r.count = 1;
+        for (const auto* path : {"/usr/bin/tool", "/var/cache/xypm/incoming/",
+                                 "/var/cache/xypm/incoming/../x", "/var/cache/xypm/incoming/aux.xpk"}) {
+            std::strcpy(r.packages[0], path);
+            assert(!valid_report(r));
+        }
+        char* name = r.packages[0] + sizeof(incoming) - 1;
+        std::memset(name, 'x', sizeof(r.packages[0]) - (sizeof(incoming) - 1));
+        assert(!valid_report(r));
+        name[127] = 0;
+        assert(valid_report(r));
+        std::puts("PASS boot_install: bounded reports and incoming paths");
+    }
     {
         // Exercise the actual reader at the guest's large-payload size. Both
         // admission hashing and installation must issue one full transport

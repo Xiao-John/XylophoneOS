@@ -49,7 +49,7 @@ def main():
     for name, vm, cow, normal_cow in profiles:
         command = [cxx, *common_flags, *x86_flags, *include,
                    f"-DXOS_VM1_PROBE={vm}", f"-DXOS_COW1_PROBE={cow}", f"-DXOS_COW_FORK={normal_cow}",
-                   "-c", str(repo_root / "src/kernel/arch/x86_64/tasks.cpp"),
+                   "-c", str(repo_root / "src/kernel/runtime/tasks.cpp"),
                    "-o", str(output / f"tasks_{name}.o")]
         result = subprocess.run(command, capture_output=True, text=True)
         checks.append({"name": name, "command": command, "returncode": result.returncode, "stderr": result.stderr})

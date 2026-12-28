@@ -76,9 +76,9 @@ def sources(source):
     start = source.index("enum class pager_reply_kind {")
     implementation += source[start:source.index("i64 pager_supply_page(", start)]
     implementation += "void* prepare_syscall(interrupt_frame* frame) {\n"
-    implementation += "i64 result = process_error_invalid; const u64 first = frame->rdi, second = frame->rsi;\n"
-    implementation += "switch (frame->rax) {\n" + definition(source, "case sys_thread_prepare: {")
-    implementation += "default: break; } frame->rax = static_cast<u64>(result); return frame; }\n"
+    implementation += "i64 result = process_error_invalid; const u64 first = frame->first, second = frame->second;\n"
+    implementation += "switch (frame->result) {\n" + definition(source, "case sys_thread_prepare: {")
+    implementation += "default: break; } frame->result = static_cast<u64>(result); return frame; }\n"
     return records, implementation
 
 
@@ -86,7 +86,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sanitize", action="store_true")
     args = parser.parse_args()
-    kernel = ROOT / "src/kernel/arch/x86_64/tasks.cpp"
+    kernel = ROOT / "src/kernel/runtime/tasks.cpp"
     fixture = ROOT / "tests/fixtures/file_pager/threaded_pager_host.cpp"
     before = [hashlib.sha256(path.read_bytes()).hexdigest() for path in (kernel, fixture)]
     records, implementation = sources(kernel.read_text())

@@ -12,13 +12,13 @@ import subprocess
 import tempfile
 
 from cow_runtime_host_test import replace_definition
-from kernel_process_wait_race_test import definition
+from kernel_process_wait_race_test import definition, pc_mapping_flags
 
 repo_root = Path(__file__).resolve().parents[1]
 
 
 def main():
-    tasks = (repo_root / "src/kernel/arch/x86_64/tasks.cpp").read_text()
+    tasks = (repo_root / "src/kernel/runtime/tasks.cpp").read_text()
     records = tasks[tasks.index("constexpr u64 user_base"):tasks.index("enum class ipc_v1_call_state")]
     records = records.replace('object_table<completion_record, completion_capacity> completions;',
                               'completion_record completions[16];')
@@ -42,7 +42,6 @@ def main():
         "void decommit_area_page(process_record* process, u64 address) {",
         "bool release_thread_range(thread_record& thread, u64 begin, u64 end) {",
         "void release_thread_areas(thread_record& thread) {",
-        "bool rdrand_supported() {", "bool rdrand_word(u64& value) {",
         "i64 random_bytes(u64 destination, u64 length) {",
         "endpoint_record* endpoint_for(u64 handle) {",
         "i64 ipc_recv(u64 handle, u64 address, u64 length) {",
@@ -53,17 +52,20 @@ def main():
         "void* syscall_entry(interrupt_frame* frame) {",
     )
     implementation = "\n".join(definition(tasks, signature) for signature in signatures)
+    backend = (repo_root / "src/kernel/arch/x86_64/task_backend.hpp").read_text()
+    implementation = (definition(backend, "bool random_word_supported() {") +
+                      definition(backend, "bool random_word(u64& value) {") + implementation)
     implementation += '''
 i64 tasklist_output(u64 address, u64 length) {
     interrupt_frame storage{};
-    storage.rdi = address; storage.rsi = length;
+    storage.first = address; storage.second = length;
     auto* frame = &storage;
     i64 result = sys_error_invalid_argument;
     switch (sys_tasklist) {
 '''
     implementation += definition(tasks, 'case sys_tasklist: {')
     implementation += '} return result; }\n'
-    device = (repo_root / "src/kernel/arch/x86_64/device_tasks.inc").read_text()
+    device = (repo_root / "src/kernel/runtime/device_tasks.inc").read_text()
     implementation += definition(device, "union device_input_snapshot {") + ";\n"
     implementation += definition(device, "i64 read_device_request(interrupt_frame* frame, device_request& request, device_input_snapshot& input) {")
     implementation += definition(device, "void* device_authorize_syscall(interrupt_frame* frame) {")
@@ -85,7 +87,7 @@ i64 tasklist_output(u64 address, u64 length) {
         (directory / "build_info.hpp").write_text("#pragma once\n")
         binary = directory / "kernel_copyout"
         subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror",
-            "-DXOS_COW1_PROBE=0", "-I", str(directory),
+            *pc_mapping_flags(), "-DXOS_PC_RUNTIME=1", "-DXOS_COW1_PROBE=0", "-I", str(directory),
             "-I", str(repo_root / "src/kernel/arch/x86_64"), "-I", str(repo_root / "src/kernel"),
             "-I", str(repo_root / "src/kernel/include"), "-I", str(repo_root / "src/shared/include"),
             str(directory / "paging_host.cpp"), str(repo_root / "src/kernel/core/memory.cpp"),

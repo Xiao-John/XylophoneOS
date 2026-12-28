@@ -43,13 +43,13 @@ SDK 使用 `available_shared_pages` 验证 sys128 op31 的 v8/192 字节回执�
 
 ## F09 设备认领扩展
 
-`xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。
-请求/输出尺寸、已有操作与错误保持 device_authorization_v1；wrapper 无设备、进程或
-权利参数。它只对内核认证的初始 Files 服务及系统构建封存的存储实例有效，普通程序
-包含头文件不获得任何新权利。SDK manifest 列出操作与权限边界，具体系统的
-`storage_backend` 配置决定是否可用；旧内核返回 INVALID，默认 ATA 的 Files 返回
-NO_DEVICE。详见[授权契约](contracts/device_authorization_v1.md#10-f09-初始-files-的封存设备认领)
-及[用户态块后端](contracts/block_backend.md)。
+`xos/device.hpp` 的 `bootstrap_claim(device_output&)` 映射 sys112 operation 12。
+请求和输出尺寸沿用 device_authorization_v1。调用方无法指定设备、进程或权利。
+内核认证初始 Files 服务后，按系统构建选择封存的存储实例。默认 ATA 的 Files
+返回 NO_DEVICE，旧内核返回 INVALID。AArch64 virt 的初始控制台服务通过同一操作
+认领 PL011 的单页 MMIO。两个服务的授权各自独立，普通进程调用返回 DENIED。
+详见[授权契约](contracts/device_authorization_v1.md#10-f09-初始-files-的封存设备认领)、
+[virt 串口服务](contracts/device_authorization_v1.md#virt-串口服务)及[用户态块后端](contracts/block_backend.md)。
 
 ## 启动控制与公共等待
 
@@ -112,7 +112,7 @@ controller 当前策略决定；执行字节须由加载器独立验证。SDK、
 
 ## 支持的 ELF 子集
 
-ELF64、little-endian、ET_EXEC、当前目标 machine=62、版本 1，OSABI 0/3。
+ELF64、little-endian、ET_EXEC、目标 machine=62（x86-64）或 183（AArch64）、版本 1，OSABI 0/3。
 不因此兼容 Linux syscall 或 Linux 二进制运行环境。根据 program headers
 装载，完全不靠 section 名称寻找代码/数据。
 
@@ -142,9 +142,59 @@ F04 将内存、内置模块和文件源统一到静态 ELF reader，取消该�
 ELF 各段逐页清零，再复制实际文件字节；BSS 与段尾保持零。实际页表按 RX/R/RW+NX
 建立；用户私有页与 COW 复制依各自契约管理，内核共享映射仍为 supervisor-only。
 
-解析器接受 machine 参数；架构特定 machine、syscall 指令和入口在
-`src/user/arch/x86_64/`。解析器、装载策略、通用 SDK 和共享 memset 均通过
-AArch64 编译检查；不表示系统已有 AArch64 移植。
+解析器接收目标 machine，用户态装载器按运行平台选择 `EM_X86_64`（62）或
+`EM_AARCH64`（183）。两者使用小端静态 ELF64。入口、链接脚本和 syscall 指令分属
+`src/user/arch/x86_64/` 与 `src/user/arch/aarch64/`。跨架构文件在创建子进程前
+被拒绝。通用内核负责地址空间、映射权限、启动和回收，程序段的解释在用户态完成。
+
+### XEW 的 AArch64 SDK
+
+`make xew` 产生自己的 `build/xew_guest/sdk`。同一原生 ABI 在 Apple 后端使用
+独立系统清单和启动身份。用户态程序仍由通用 ELF 装载器启动。用
+`make smoke_xew` 从复制出的 SDK 构建五个程序并跨启动检查文件、线程、时钟和 VM。
+其中 `command_probe.cpp` 由 macOS CLI 经 Virtio socket 导入，使用已有
+`spawn_file_options` 启动。三个管道分别提供 stdin、stdout 与 stderr。默认 stdin 为 EOF。
+`xew exec -i` 将宿主输入写入标准输入管道，同时排空两路输出。
+[cat 示例](../tools/xew_macos/examples/cat.cpp)使用同一 SDK 单独编译，作为文件放入工作盘。
+普通子进程无法枚举 agent 与 Xsh 之间的两条私有通道。它通过 Files 写入
+`/xew/proof.txt`，可供下次命令导出、常驻 Xsh 接入和交互 Xsh 冷启动读回。
+命令和介质位置见 [XEW 使用说明](../tools/xew_macos/README.md)。
+
+### 在 AArch64 工作盘上运行独立程序
+
+`sdk/` 可以整个搬到其他目录。驱动 `xos_cxx.py` 先检查 ABI、编译与链接选项、文件清单及
+每个文件的摘要，再用 Clang 与 LLD 将应用、`crt0.o`、`libxos.a`、`libxos_loader.a` 和
+`user.ld` 链接为静态可执行文件。入口 x0 指向启动记录，SP 按 16 字节对齐。
+TLS 采用 Variant I 和 `TPIDR_EL0`。运行库按 `PT_TLS` 对齐复制初始化模板，
+为每个线程清零剩余空间。系统调用使用 `svc #0`，x8 为编号，x0–x2 为参数，x0 返回结果。
+
+以下示例从空白工作盘开始。离线操作时先退出占用这张盘的虚拟机。
+`mkdir` 只在首次建立目录时运行，`import` 要求目标文件尚不存在。
+
+```sh
+make aarch64_work
+make disk_aarch64
+python3 build/aarch64_work/sdk/xos_cxx.py --verify
+python3 build/aarch64_work/sdk/xos_cxx.py tests/fixtures/aarch64/sdk_probe.cpp -o build/aarch64_work/native.elf
+python3 scripts/work_disk.py work_disk_aarch64.img mkdir /arm
+python3 scripts/work_disk.py work_disk_aarch64.img import /arm/native.elf build/aarch64_work/native.elf
+python3 scripts/run_aarch64.py --build-dir build/aarch64_work --work-disk work_disk_aarch64.img
+```
+
+进入 `xsh>` 后逐行执行以下命令。
+
+```text
+demo quiet
+exec-file /arm/native.elf virt
+cat /arm/proof.txt
+sync
+```
+
+程序会检查权限、时钟、页保护、独立 TLS 和线程唤醒，打印 `ARM_SDK_PASS files=sync`
+及 `ARM_SDK_FINI`。读回内容应为 `hello from native AArch64`。按 Ctrl-C 退出，
+重跑最后一条宿主启动命令，先用 `cat /arm/proof.txt` 验证持久化，再次运行程序。
+此 SDK 面向 freestanding C++，其静态运行库和 ABI 范围见
+[virt 契约](contracts/aarch64_virt.md)和[移植计划](plans/aarch64.md)。
 
 ## 生命周期与权限
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
 #include <xos/sdk.hpp>
 namespace {
 volatile xos::u64 zeros[1024];
@@ -6,7 +7,8 @@ volatile xos::u64 data = 0x584f53;
 extern "C" int xos_user_main(const xos::startup_info* startup) {
     using namespace xos;
     using namespace xos::sdk;
-    if (startup == nullptr || startup->magic != startup_magic || startup->version != 1 ||
+    if (startup == nullptr || startup->magic != startup_magic ||
+        startup->version < 1 || startup->version > 3 ||
         startup->size != sizeof(startup_info) || startup->handle_count != 3) { return 91; }
     for (u32 i = 0; i < 1024; ++i) { if (zeros[i] != 0) { return 92; } }
     if (data != 0x584f53) { return 93; }

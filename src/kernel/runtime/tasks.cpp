@@ -6,43 +6,43 @@
 #include <xos/observation_abi.hpp>
 #include <xos/process_budget_abi.hpp>
 #include <xos/ipc_peer_budget_abi.hpp>
-#include "../../core/thread_lifecycle.hpp"
-#include "../../core/execution_domain.hpp"
-#include "../../core/object_table.hpp"
+#include "../core/thread_lifecycle.hpp"
+#include "../core/execution_domain.hpp"
+#include "../core/object_table.hpp"
 #include <xos/resource_capacity.h>
-#include "../../core/stream_lease.hpp"
-#include "../../core/vm_pin.hpp"
-#include "../../core/user_copyout.hpp"
-#include "../../core/local_vm_update.hpp"
-#include "../../core/cpu_accounting.hpp"
-#include "../../core/scheduler_core.hpp"
-#include "cpu_time.hpp"
-#include "smp.hpp"
-#include "../../core/vm_continuation.hpp"
+#include "../core/stream_lease.hpp"
+#include "../core/vm_pin.hpp"
+#include "../core/user_copyout.hpp"
+#include "../core/local_vm_update.hpp"
+#include "../core/cpu_accounting.hpp"
+#include "../core/scheduler_core.hpp"
+#include "../core/vm_continuation.hpp"
 #include <xos/block.hpp>
 #include <xos/syscall.hpp>
 #include <xos/memory.hpp>
 #include <xos/format.hpp>
 #include <xos/platform.hpp>
-#include "frame.hpp"
-#include "execution_frame.hpp"
+#include <xos/task_backend.hpp>
+#if XOS_PC_RUNTIME
+#include "platform/pc/runtime.hpp"
+#include <xos/audio_abi.hpp>
+#endif
+#if XOS_USER_CONSOLE
+#include <xos/console_transport.hpp>
+#endif
 #include "build_info.hpp"
-#include "cow1_probe.hpp"
+#include <xos/cow_pages.hpp>
 #ifndef XOS_COW_FORK
 #define XOS_COW_FORK 1
 #endif
-#include "../../core/anonymous_reservations.hpp"
-#include "interrupt_entry.hpp"
+#include "../core/anonymous_reservations.hpp"
 #include <xos/clock.hpp>
-#include "arch/x86_64/interrupt_wait.hpp"
 static_assert(xos::clock::resolution_ns == xos::thread_tick_ns);
 #include "user_blobs.hpp"
 #include "user_images.hpp"
 #include <xos/device_abi.hpp>
 #include <xos/ipc_v1_abi.hpp>
-#include "../../core/device_grants.hpp"
-// Shared audio protocol bounds the PC speaker lease defined below.
-#include <xos/audio_abi.hpp>
+#include "../core/device_grants.hpp"
 
 namespace xos {
 extern const u8* boot_payload;
@@ -51,7 +51,6 @@ extern u64 boot_payload_size;
 
 extern "C" void enter_frame(void* frame) __attribute__((noreturn));
 extern "C" void enter_scheduler_idle(xos::u64 stack_top) __attribute__((noreturn));
-extern "C" void* interrupt_dispatch(void* frame);
 
 namespace xos::arch {
 namespace {
@@ -69,17 +68,11 @@ constexpr u32 file_session_count = process_capacity;
 constexpr u32 default_message_bytes = 64;
 constexpr u32 file_message_bytes = 4096;
 constexpr u32 kernel_stack_bytes = 4096;
+#if XOS_PC_RUNTIME
 // Must outlast the longest legal note (audio::max_note_ms) plus worker
 // startup and scheduling delay, otherwise a max-length note expires first.
 constexpr u64 pc_speaker_lease_ns = u64{audio::max_note_ms} * 1000000ull + 500000000ull;
-constexpr u32 user_code_selector = 0x2b;
-constexpr u32 user_data_selector = 0x33;
-// Status/control flags userspace may legitimately carry across an interrupt.
-// IOPL, NT, VM, VIF, VIP, reserved, and high bits remain forbidden because
-// restoring them from a kernel-owned IRET frame can fault or raise privilege.
-constexpr u64 user_return_rflags_mask = 0x250fd7ull;
-constexpr u64 user_return_rflags_required = 0x202ull;
-
+#endif
 enum class task_state : u32 { free, building, fresh, ready, running, waiting, dead };
 
 struct stdio_route { bool valid; bool console; bool writable; u8 pipe_index; };
@@ -109,9 +102,11 @@ struct vm2_release_transaction {
 };
 
 execution_bindings domains;
+#if XOS_FOREIGN_DOMAIN
 void domain_release(struct process_record*);
 void domain_expire();
 bool domain_capture_scheduled(struct thread_record&, interrupt_frame&);
+#endif
 
 struct process_record {
     u32 scheduler_cpu = 0;
@@ -132,12 +127,14 @@ struct process_record {
     u64 ticks;
     cpu_totals cpu;
     cpu_totals child_cpu;
+#if XOS_PC_RUNTIME
     // Fixed, kernel-authenticated device grants loaded into the TSS bitmap.
     u32 io_window_first, io_window_length;
     bool pc_speaker_io;
     bool pc_speaker_controller;
     bool pc_speaker_lease_started;
     u64 pc_speaker_deadline_ns;
+#endif
     task_state state;
     char name[12];
     u32 send_handle;
@@ -259,7 +256,7 @@ struct thread_record : thread_lifetime {
     u32 ipc_v1_event_count;
     u8 ipc_v1_payload[ipc_v1_max_message_bytes];
     ipc_v1_wait_event ipc_v1_events[ipc_v1_max_wait_set_sources];
-    alignas(16) u8 fpu_state[512];
+    alignas(16) u8 fpu_state[fpu_state_bytes];
 };
 
 enum class ipc_v1_call_state : u32 { free, queued, delivered, replied };
@@ -403,12 +400,12 @@ vm_step vm2_probe_step(void* opaque, vm_phase phase, u32 budget, i64& result) {
 
 #endif
 object_table<thread_record, system_thread_capacity> threads;
-ipc_v1_endpoint_record ipc_v1_endpoints[ipc_v1_max_endpoints_system];
+constinit ipc_v1_endpoint_record ipc_v1_endpoints[ipc_v1_max_endpoints_system]{};
 ipc_v1_handle_record ipc_v1_handles[ipc_v1_max_endpoints_system * ipc_v1_max_handles_per_process];
 struct ipc_v1_endpoint_handle_index_entry { u64 value; u32 slot; u8 state; };
 inline constexpr u32 ipc_v1_endpoint_handle_index_capacity = 512;
 ipc_v1_endpoint_handle_index_entry ipc_v1_endpoint_handle_index[ipc_v1_endpoint_handle_index_capacity];
-ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls];
+constinit ipc_v1_call_record ipc_v1_calls[ipc_v1_max_pending_calls]{};
 // Each admitted consumer thread can block on one fault across all its ranges.
 u32 ipc_v1_pager_reservations;
 u64 ipc_v1_next_authorization = 1;
@@ -421,7 +418,7 @@ ipc_v1_wait_set_handle_record ipc_v1_wait_set_handles[
 ipc_v1_grant_record ipc_v1_grants[ipc_v1_max_grants_system];
 ipc_v1_grant_handle_record ipc_v1_grant_handles[
     ipc_v1_max_grants_system * ipc_v1_max_handles_per_process];
-ipc_v1_grant_mapping_record ipc_v1_grant_mappings[ipc_v1_max_grant_mappings_system];
+constinit ipc_v1_grant_mapping_record ipc_v1_grant_mappings[ipc_v1_max_grant_mappings_system]{};
 u64 ipc_v1_next_handle = 1;
 u64 ipc_v1_next_reply_token = 1;
 u64 ipc_v1_direct_switch_count = 0;
@@ -440,7 +437,7 @@ thread_record*& active_thread() { return local_core().current_thread; }
 process_record*& active_process() { return local_core().current_process; }
 cpu_accounting& local_accounting() { return local_core().accounting; }
 u32& local_cursor() { return local_core().cursor; }
-u64 wake_backpressure;
+[[maybe_unused]] u64 wake_backpressure;
 u64 scheduler_migrations;
 bool process_on_cpu(const process_record* process, bool remote_only = false) {
     const u32 local = current_cpu_id();
@@ -448,12 +445,14 @@ bool process_on_cpu(const process_record* process, bool remote_only = false) {
         if ((!remote_only || cpu != local) && scheduler_cores[cpu].current_process == process) return true;
     return false;
 }
+#if XOS_PC_RUNTIME
 u32 process_cpu_mask(const process_record* process) {
     u32 mask = 0;
     for (u32 cpu = 0; cpu < cpu_capacity; ++cpu)
         if (scheduler_cores[cpu].current_process == process) mask |= 1u << cpu;
     return mask;
 }
+#endif
 bool thread_on_cpu(const thread_record* thread) {
     for (const auto& core : scheduler_cores) if (core.current_thread == thread) return true;
     return false;
@@ -484,20 +483,30 @@ u64 next_endpoint_handle = 1;
 ipc_name_record ipc_names[8];
 ipc_connection_record ipc_connections[16];
 u64 files_pid;
+#if XOS_USER_CONSOLE
+u64 console_pid;
+#if XOS_HOST_AGENT
+u64 host_agent_pid;
+#endif
+#endif
 object_table<pipe_object, process_max_pipes> pipes;
 u64 next_pipe_token = process_pipe_token_min;
 bool reap_pending[process_capacity];
+#if XOS_PC_RUNTIME
 u8 block_buffer[4096];
-alignas(16) u8 fpu_template[512];
+#endif
+alignas(16) u8 fpu_template[fpu_state_bytes];
 bool process_trace_enabled = true;
 process_guard_info admission_guard{};
 stream_lease input_lease{};
+#if XOS_PC_RUNTIME
 u64 pio_com1_owner, pio_com1_controller;
 bool pio_com1_quarantined;
 u64 pio_speaker_owner, pio_speaker_controller;
 u64 pio_speaker_delegated_controller;
 u64 irq_owner, irq_token, irq_next_token = 1, irq_sequence;
 bool irq_pending, irq_quarantined;
+#endif
 void ready_with(thread_record& thread, i64 result);
 void drain_scheduler_wakes();
 void arm_thread_wait(thread_record& thread) {
@@ -518,12 +527,14 @@ void* device_authorize_syscall(interrupt_frame* frame);
 void ipc_v1_notify_wait_sets();
 u32 ipc_v1_consume_wait_set(u32 object_slot, ipc_v1_wait_event* output, u32 capacity);
 
+#if XOS_PC_RUNTIME
 void wake_irq_waiters(i64 result) {
     for (auto& thread : threads) {
         if (thread.state == thread_state::blocked && thread.wait_kind == thread_wait_kind::irq_event &&
             thread.wait_target == irq_token) { ready_with(thread, result); }
     }
 }
+#endif
 process_record* task_by_pid(u64 pid);
 u32 task_index(process_record* task);
 void finish_task(process_record* task, process_outcome outcome, i64 code,
@@ -584,9 +595,10 @@ void pager_release_thread(thread_record& thread) {
     --ipc_v1_pager_reservations;
 }
 
+#if XOS_PC_RUNTIME
 void release_irq() {
     if (irq_token == 0) { return; }
-    platform::irq_mask(4);
+    platform::irq_mask(platform::pc::com1_irq);
     wake_irq_waiters(process_error_denied);
     irq_owner = irq_token = 0;
     irq_pending = false;
@@ -595,7 +607,7 @@ void release_irq() {
 
 void quarantine_com1(process_record* task) {
     if (task == nullptr || pio_com1_owner != task->pid) { return; }
-    platform::irq_mask(4);
+    platform::irq_mask(platform::pc::com1_irq);
     release_irq();
     task->io_window_first = task->io_window_length = 0;
     synchronize_user_io_permissions(process_cpu_mask(task), task->io_window_first,
@@ -639,12 +651,14 @@ void expire_pc_speaker_lease() {
 
 bool display_endpoint(u64 handle);
 void display_wake(u64 handle,i64 result);
-void wake_ipc_waiters(u32 handle, i64 result,
-                      thread_wait_kind kind = thread_wait_kind::none);
 void display_release(u64 pid);
 extern u64 display_service_pid;
 extern u32 display_request_handle,display_response_handle;
 extern bool display_delivered,display_presented;
+#endif
+void wake_ipc_waiters(u32 handle, i64 result,
+                      thread_wait_kind kind = thread_wait_kind::none);
+
 
 // Pipe wait keys use a live kernel pipe slot. Closing the final route wakes
 // every sleeper before that slot may be reused; no pending I/O pointer is held.
@@ -692,41 +706,11 @@ void release_channels(u64 pid, const u32* preserved = nullptr, u32 count = 0) {
     }
 }
 
-void fpu_save(u8* state) {
-    __asm__ volatile("fxsave64 (%0)" : : "r"(state) : "memory");
-}
-
-void fpu_restore(const u8* state) {
-    __asm__ volatile("fxrstor64 (%0)" : : "r"(state) : "memory");
-}
-
-void fpu_init() {
-    u64 cr0 = 0;
-    __asm__ volatile("mov %%cr0, %0" : "=r"(cr0));
-    cr0 &= ~u64{0x0c}; // clear EM (2) and TS (3)
-    cr0 |= 0x02;       // monitor coprocessor
-    __asm__ volatile("mov %0, %%cr0" : : "r"(cr0) : "memory");
-    u64 cr4 = 0;
-    __asm__ volatile("mov %%cr4, %0" : "=r"(cr4));
-    cr4 |= (u64{1} << 9) | (u64{1} << 10); // OSFXSR, OSXMMEXCPT
-    __asm__ volatile("mov %0, %%cr4" : : "r"(cr4) : "memory");
-    __asm__ volatile("fninit" : : : "memory");
-    u32 mxcsr = 0x1f80;
-    __asm__ volatile("ldmxcsr %0" : : "m"(mxcsr) : "memory");
-    fpu_save(fpu_template);
-}
-
 void load_address_space(u64 cr3) {
     if (!activate_address_space(cr3)) {
         format::text("[vm] address space admission failed\r\n");
         halt();
     }
-}
-
-u64 read_cr2() {
-    u64 value;
-    __asm__ volatile("mov %%cr2, %0" : "=r"(value));
-    return value;
 }
 
 void copy_name(char (&destination)[12], const char* source) {
@@ -957,33 +941,18 @@ memory_result materialize_demand_zero_page(process_record& owner, u64 page, bool
     return result;
 }
 
-bool rdrand_supported() {
-    u32 eax = 1, ebx = 0, ecx = 0, edx = 0;
-    __asm__ volatile("cpuid" : "+a"(eax), "=b"(ebx), "+c"(ecx), "=d"(edx) :: "memory");
-    return (ecx & (1u << 30)) != 0;
-}
-
-bool rdrand_word(u64& value) {
-    for (u32 attempt = 0; attempt < 10; ++attempt) {
-        u8 ready = 0;
-        __asm__ volatile("rdrand %0; setc %1" : "=&r"(value), "=qm"(ready) :: "cc");
-        if (ready != 0) { return true; }
-    }
-    return false;
-}
-
 i64 random_bytes(u64 destination, u64 length) {
     if (length > 256) { return random_error_invalid; }
     if (length == 0) { return 0; }
     if (!user_range_ok(destination, length, true)) { return random_error_fault; }
-    if (!rdrand_supported()) { return random_error_unsupported; }
+    if (!random_word_supported()) { return random_error_unsupported; }
 
     // Stage the complete request so a transient hardware failure never
     // returns a buffer that looks fully initialized but contains a prefix.
     u8 bytes[256];
     for (u64 offset = 0; offset < length;) {
         u64 word = 0;
-        if (!rdrand_word(word)) { return random_error_io; }
+        if (!random_word(word)) { return random_error_io; }
         const u64 amount = length - offset < sizeof(word) ? length - offset : sizeof(word);
         for (u64 index = 0; index < amount; ++index) {
             bytes[offset + index] = static_cast<u8>(word >> (index * 8));
@@ -1281,11 +1250,12 @@ process_record* create_task(const char* name, const u8* blob, u32 size) {
     return task;
 }
 
-process_record* create_supervisor() {
-    using namespace user_images;
-    process_record* task = prepare_task("supervisor");
+template<usize count>
+process_record* create_bootstrap(const char* name, const u8* image,
+                                 const user_images::segment (&segments)[count], u64 entry) {
+    process_record* task = prepare_task(name);
     if (task == nullptr) { return nullptr; }
-    for (const auto& segment : bootstrap_segments) {
+    for (const auto& segment : segments) {
         const u64 first = segment.address & ~(page_size - 1);
         const u64 end = (segment.address + segment.memory + page_size - 1) & ~(page_size - 1);
         for (u64 address = first; address < end; address += page_size) {
@@ -1293,7 +1263,7 @@ process_record* create_supervisor() {
             u64 to = segment.address + segment.files;
             if (to > address + page_size) { to = address + page_size; }
             const u32 length = from < to ? static_cast<u32>(to - from) : 0;
-            const auto* source = length == 0 ? nullptr : supervisor + segment.offset + from - segment.address;
+            const auto* source = length == 0 ? nullptr : image + segment.offset + from - segment.address;
             if (!add_user_page(task, address, source, length, static_cast<u32>(from - address),
                                {(segment.permissions & 2) != 0, (segment.permissions & 1) != 0, true})) {
                 destroy_task(task); return nullptr;
@@ -1305,9 +1275,16 @@ process_record* create_supervisor() {
             destroy_task(task); return nullptr;
         }
     }
-    task->entry = bootstrap_entry;
+    task->entry = entry;
     task->initial_stack = process_stack_top - 16;
     main_thread(task).stack_top = process_stack_top;
+    return task;
+}
+
+process_record* create_supervisor() {
+    using namespace user_images;
+    auto* task = create_bootstrap("supervisor", supervisor, bootstrap_segments, bootstrap_entry);
+    if (!task) return nullptr;
     task->supervisor = true;
     task->can_create = true;
     task->state = task_state::fresh;
@@ -1318,31 +1295,8 @@ process_record* create_supervisor() {
 
 process_record* create_files_service() {
     using namespace user_images;
-    process_record* task = prepare_task("files");
-    if (task == nullptr) { return nullptr; }
-    for (const auto& segment : bootstrap_segments_files) {
-        const u64 first = segment.address & ~(page_size - 1);
-        const u64 end = (segment.address + segment.memory + page_size - 1) & ~(page_size - 1);
-        for (u64 address = first; address < end; address += page_size) {
-            const u64 from = address > segment.address ? address : segment.address;
-            u64 to = segment.address + segment.files;
-            if (to > address + page_size) { to = address + page_size; }
-            const u32 length = from < to ? static_cast<u32>(to - from) : 0;
-            const auto* source = length == 0 ? nullptr : files + segment.offset + from - segment.address;
-            if (!add_user_page(task, address, source, length, static_cast<u32>(from - address),
-                               {(segment.permissions & 2) != 0, (segment.permissions & 1) != 0, true})) {
-                destroy_task(task); return nullptr;
-            }
-        }
-    }
-    for (u64 address = process_stack_bottom; address < process_stack_top; address += page_size) {
-        if (!add_user_page(task, address, nullptr, 0, 0, {true, false, true})) {
-            destroy_task(task); return nullptr;
-        }
-    }
-    task->entry = bootstrap_entry_files;
-    task->initial_stack = process_stack_top - 16;
-    main_thread(task).stack_top = process_stack_top;
+    auto* task = create_bootstrap("files", files, bootstrap_segments_files, bootstrap_entry_files);
+    if (!task) return nullptr;
     task->stdio_mask = 0;
     for (auto& route : task->stdio) { route = stdio_route{}; }
 #if XOS_FILES_UNCERTAIN_PROBE
@@ -1653,7 +1607,10 @@ i64 ipc_send(u64 handle, u64 address, u64 length) {
     endpoint_record* endpoint = endpoint_for(handle);
     if (endpoint == nullptr || active_process() == nullptr || endpoint->sender_pid != active_process()->pid ||
         (active_process()->send_handle != handle &&
-         !(active_process()->block_access && endpoint->session_response) && !display_endpoint(handle) &&
+         !(active_process()->block_access && endpoint->session_response) &&
+#if XOS_PC_RUNTIME
+         !display_endpoint(handle) &&
+#endif
          !endpoint->generic_channel && !endpoint->generic)) {
         return sys_error_invalid_handle;
     }
@@ -1666,8 +1623,11 @@ i64 ipc_send(u64 handle, u64 address, u64 length) {
         ((endpoint->generic_channel || endpoint->generic) && receiver->closing)) {
         return (endpoint->generic_channel || endpoint->generic) ? pipe_error_broken : sys_error_invalid_handle;
     }
-    if (endpoint->pending || (handle==display_request_handle && display_delivered)) { return sys_error_full; }
+    if (endpoint->pending) { return sys_error_full; }
+#if XOS_PC_RUNTIME
+    if (handle==display_request_handle && display_delivered) { return sys_error_full; }
     if (handle==display_response_handle && !display_delivered) {return sys_error_invalid_argument;}
+#endif
     if (!user_range_ok(address, length, false)) { return sys_error_invalid_argument; }
     copy_from_user(endpoint->data, address, length);
     endpoint->length = static_cast<u32>(length);
@@ -1676,15 +1636,20 @@ i64 ipc_send(u64 handle, u64 address, u64 length) {
     if (endpoint->generic || endpoint->session_response) {
         wake_ipc_waiters(endpoint->handle, 0, thread_wait_kind::ipc_receive);
     }
+#if XOS_PC_RUNTIME
     if(handle==display_response_handle){display_delivered=false;display_presented=false;}
     if(display_endpoint(handle)){display_wake(handle,0);}
+#endif
     return 0;
 }
 
 i64 ipc_recv(u64 handle, u64 address, u64 length) {
     endpoint_record* endpoint = endpoint_for(handle);
     if (endpoint == nullptr || active_process() == nullptr || endpoint->receiver_pid != active_process()->pid ||
-        (active_process()->recv_handle != handle && !active_process()->block_access && !display_endpoint(handle) &&
+        (active_process()->recv_handle != handle && !active_process()->block_access &&
+#if XOS_PC_RUNTIME
+         !display_endpoint(handle) &&
+#endif
          !endpoint->generic_channel && !endpoint->generic)) {
         return sys_error_invalid_handle;
     }
@@ -1702,8 +1667,14 @@ i64 ipc_recv(u64 handle, u64 address, u64 length) {
     endpoint->pending = false;
     if (endpoint->generic_channel) { wake_channel_waiters(endpoint->handle, false, true, 0); }
     if (endpoint->generic) { wake_ipc_waiters(endpoint->handle, 0, thread_wait_kind::ipc_send); }
-    if(handle==display_request_handle){display_delivered=true;display_presented=false;}
-    else {endpoint->length = 0;}
+#if XOS_PC_RUNTIME
+    if (handle == display_request_handle) {
+        display_delivered = true;
+        display_presented = false;
+        return static_cast<i64>(length_received);
+    }
+#endif
+    endpoint->length = 0;
     return static_cast<i64>(length_received);
 }
 
@@ -1760,6 +1731,15 @@ i64 stdio_read(process_record* task, u32 fd, u64 address, u64 length,
     if (length == 0) { return 0; }
     const stdio_route& route = task->stdio[fd];
     if (!route.console) { return pipe_read_from(route.pipe_index, address, length); }
+#if XOS_USER_CONSOLE
+    if (task->pid == console_pid) {
+        if (length > 256 || !user_range_ok(address, length, true)) return process_error_invalid;
+        u8 bytes[256];
+        const i64 count = platform::take_console_output(bytes, length);
+        if (count > 0) copy_to_user(address, bytes, static_cast<u64>(count));
+        return count;
+    }
+#endif
     if (!platform::debug_serial_attached()) { return process_error_denied; }
     if (input_lease.active() && input_lease.holder() != task->pid) { return process_error_denied; }
     if (!user_range_ok(address, 1, true)) { return process_error_invalid; }
@@ -1779,6 +1759,9 @@ i64 stdio_write(process_record* task, u32 fd, u64 address, u64 length, bool atom
     if (length > 256 || !user_range_ok(address, length, false)) { return process_error_invalid; }
     u8 bytes[256];
     copy_from_user(bytes, address, length);
+#if XOS_USER_CONSOLE
+    if (task->pid == console_pid) return platform::submit_console_input(bytes, length);
+#endif
     return platform::debug_write_bytes(bytes, length);
 }
 
@@ -1789,6 +1772,7 @@ void pipe_reference_close(process_record* task, pipe_reference* reference) {
     *reference = pipe_reference{};
 }
 
+#if XOS_PC_RUNTIME
 i64 block_status(block::result result) {
     switch (result) {
     case block::result::none: return 0;
@@ -1799,6 +1783,7 @@ i64 block_status(block::result result) {
     }
     return block_error_io;
 }
+#endif
 
 u32 task_index(process_record* task) {
     return slot_index(tasks, task);
@@ -1823,10 +1808,14 @@ void destroy_task(process_record* task) {
             return;
         }
     }
+#if XOS_FOREIGN_DOMAIN
     domain_release(task);
+#endif
+#if XOS_PC_RUNTIME
     release_pc_speaker(task);
     revoke_pc_speaker_controller(task);
     quarantine_com1(task);
+#endif
     release_channels(task->pid);
     (void)input_lease.remove(task->pid);
     const u64 pid = task->pid;
@@ -1943,7 +1932,12 @@ void finish_task(process_record* task, process_outcome outcome, i64 code,
         return;
     }
     task->remote_exit_pending = false;
+#if XOS_FOREIGN_DOMAIN
     domain_release(task);
+#endif
+#if XOS_USER_CONSOLE
+    if (task->pid == console_pid) platform::stop_console_transport();
+#endif
     if (task->pid == files_pid) {
         for (const auto& endpoint : endpoints) {
             if (endpoint.used && endpoint.session_response && endpoint.sender_pid == task->pid) {
@@ -1953,8 +1947,10 @@ void finish_task(process_record* task, process_outcome outcome, i64 code,
     }
     if (local_accounting().process == &task->cpu) { local_accounting().stop(execution_counter()); }
     device_revoke_process(task->pid);
+#if XOS_PC_RUNTIME
     release_pc_speaker(task);
     revoke_pc_speaker_controller(task);
+#endif
     if (task->continuation.active()) {
         if (!task->continuation.cancelled) {
             task->deferred_outcome=outcome; task->deferred_code=code;
@@ -1978,10 +1974,14 @@ void finish_task(process_record* task, process_outcome outcome, i64 code,
     // alive until cancellation finishes publishing or rolling back; the
     // closing process cannot return to user code in the meantime.
     ipc_v1_revoke_process(task->pid);
+#if XOS_PC_RUNTIME
     quarantine_com1(task);
+#endif
     release_channels(task->pid);
     (void)input_lease.remove(task->pid);
+#if XOS_PC_RUNTIME
     display_release(task->pid);
+#endif
     task->closing = true;
     task->state = task_state::dead;
     for (auto& thread : threads) {
@@ -2029,17 +2029,17 @@ void terminate_user_fault(const interrupt_frame& frame, u64 fault_address) {
     format::decimal(active_process() != nullptr ? active_process()->pid : 0);
     format::text(" vector=");
     format::decimal(static_cast<u32>(frame.vector));
-    format::text(" rip=");
-    format::hex(frame.rip);
+    format::text(instruction_label);
+    format::hex(frame.instruction);
     if (frame.vector == 14) {
-        format::text(" cr2=");
+        format::text(fault_address_label);
         format::hex(fault_address);
     }
     format::text(" result=killed tid=");
     format::decimal(active_thread() != nullptr ? active_thread()->tid : 0);
     format::text("\r\n");
     if (active_process() != nullptr) {
-        finish_task(active_process(), process_outcome::faulted, 0, frame.vector, fault_address, frame.rip);
+        finish_task(active_process(), process_outcome::faulted, 0, frame.vector, fault_address, frame.instruction);
     }
 }
 
@@ -2113,7 +2113,7 @@ void deliver_wait(thread_record* thread, interrupt_frame* frame) {
     if (thread->wait_kind == thread_wait_kind::device_irq) {
         if (thread->ipc_v1_pins[0].active() && user_range_ok(thread->wait_buffer, sizeof(device_output), true))
             copy_to_user(thread->wait_buffer, &thread->device_result, sizeof(device_output));
-        else frame->rax = static_cast<u64>(device_fault);
+        else frame->result = static_cast<u64>(device_fault);
         thread->ipc_v1_pins[0].clear();
         thread->device_result = {}; thread->device_event_token = 0;
         thread->wait_kind = thread_wait_kind::none;
@@ -2121,18 +2121,18 @@ void deliver_wait(thread_record* thread, interrupt_frame* frame) {
     }
     if (thread->wait_kind == thread_wait_kind::ipc_v1_wait_set) {
         ipc_v1_wait_set_wait request{};
-        const u32 count = frame->rax == 0 ? thread->ipc_v1_event_count :
-            (frame->rax == static_cast<u64>(ipc_v1_error::buffer_too_small) ? thread->ipc_v1_event_count : 0);
-        if (frame->rax == 0 && count == 0) { frame->rax = static_cast<u64>(ipc_v1_error::would_block); }
+        const u32 count = frame->result == 0 ? thread->ipc_v1_event_count :
+            (frame->result == static_cast<u64>(ipc_v1_error::buffer_too_small) ? thread->ipc_v1_event_count : 0);
+        if (frame->result == 0 && count == 0) { frame->result = static_cast<u64>(ipc_v1_error::would_block); }
         if (user_range_ok(thread->ipc_v1_request_address, sizeof(request), true)) {
             copy_from_user(&request, thread->ipc_v1_request_address, sizeof(request));
             request.count_out = count;
             copy_to_user(thread->ipc_v1_request_address, &request, sizeof(request));
-            if (frame->rax == 0 && count != 0) {
+            if (frame->result == 0 && count != 0) {
                 copy_to_user(thread->ipc_v1_payload_address, thread->ipc_v1_events,
                              static_cast<u64>(count) * sizeof(ipc_v1_wait_event));
             }
-        } else { frame->rax = static_cast<u64>(ipc_v1_error::address); }
+        } else { frame->result = static_cast<u64>(ipc_v1_error::address); }
         for (auto& pin : thread->ipc_v1_pins) { pin.clear(); }
         thread->ipc_v1_request_address = thread->ipc_v1_payload_address = 0;
         thread->ipc_v1_payload_capacity = thread->ipc_v1_event_count = 0;
@@ -2143,9 +2143,9 @@ void deliver_wait(thread_record* thread, interrupt_frame* frame) {
         ipc_v1_notification_wait request{};
         if (user_range_ok(thread->ipc_v1_request_address, sizeof(request), true)) {
             copy_from_user(&request, thread->ipc_v1_request_address, sizeof(request));
-            request.bits_out = frame->rax == 0 ? thread->ipc_v1_label : 0;
+            request.bits_out = frame->result == 0 ? thread->ipc_v1_label : 0;
             copy_to_user(thread->ipc_v1_request_address, &request, sizeof(request));
-        } else { frame->rax = static_cast<u64>(ipc_v1_error::address); }
+        } else { frame->result = static_cast<u64>(ipc_v1_error::address); }
         for (auto& pin : thread->ipc_v1_pins) { pin.clear(); }
         thread->ipc_v1_request_address = 0;
         thread->ipc_v1_label = 0;
@@ -2162,12 +2162,12 @@ void deliver_wait(thread_record* thread, interrupt_frame* frame) {
             request.phase_out = thread->ipc_v1_phase;
             request.reply_label_out = thread->ipc_v1_label;
             copy_to_user(thread->ipc_v1_request_address, &request, sizeof(request));
-            if (frame->rax == 0 && thread->ipc_v1_phase == static_cast<u32>(ipc_v1_call_phase::replied) &&
+            if (frame->result == 0 && thread->ipc_v1_phase == static_cast<u32>(ipc_v1_call_phase::replied) &&
                 thread->ipc_v1_length != 0) {
                 copy_ipc_payload(reinterpret_cast<void*>(thread->ipc_v1_reply_address),
                                  thread->ipc_v1_payload, thread->ipc_v1_length);
             }
-        } else { frame->rax = static_cast<u64>(ipc_v1_error::address); }
+        } else { frame->result = static_cast<u64>(ipc_v1_error::address); }
         for (auto& pin : thread->ipc_v1_pins) { pin.clear(); }
         thread->wait_kind = thread_wait_kind::none;
         thread->wait_target = 0;
@@ -2178,11 +2178,11 @@ void deliver_wait(thread_record* thread, interrupt_frame* frame) {
     }
     if (thread->wait_kind == thread_wait_kind::ipc_v1_receive) {
         bool valid = user_range_ok(thread->ipc_v1_request_address, sizeof(ipc_v1_receive), true) &&
-            (frame->rax != 0 || user_range_ok(thread->ipc_v1_payload_address, thread->ipc_v1_length, true));
+            (frame->result != 0 || user_range_ok(thread->ipc_v1_payload_address, thread->ipc_v1_length, true));
         if (thread->ipc_v1_wait_action == static_cast<u32>(ipc_v1_action::reply_receive)) {
             ipc_v1_reply_receive request{};
             valid = user_range_ok(thread->ipc_v1_request_address, sizeof(request), true) &&
-                (frame->rax != 0 || user_range_ok(thread->ipc_v1_payload_address, thread->ipc_v1_length, true));
+                (frame->result != 0 || user_range_ok(thread->ipc_v1_payload_address, thread->ipc_v1_length, true));
             if (valid) {
                 copy_from_user(&request, thread->ipc_v1_request_address, sizeof(request));
                 request.reply_consumed_out = thread->ipc_v1_reply_consumed;
@@ -2201,10 +2201,10 @@ void deliver_wait(thread_record* thread, interrupt_frame* frame) {
             request.reply_token_out = thread->ipc_v1_token;
             copy_to_user(thread->ipc_v1_request_address, &request, sizeof(request));
         }
-        if (valid && frame->rax == 0 && thread->ipc_v1_length != 0) {
+        if (valid && frame->result == 0 && thread->ipc_v1_length != 0) {
             copy_ipc_payload(reinterpret_cast<void*>(thread->ipc_v1_payload_address), thread->ipc_v1_payload, thread->ipc_v1_length);
         }
-        if (!valid) { frame->rax = static_cast<u64>(ipc_v1_error::address); }
+        if (!valid) { frame->result = static_cast<u64>(ipc_v1_error::address); }
         for (auto& pin : thread->ipc_v1_pins) { pin.clear(); }
         thread->wait_kind = thread_wait_kind::none;
         thread->wait_target = 0;
@@ -2216,14 +2216,14 @@ void deliver_wait(thread_record* thread, interrupt_frame* frame) {
     }
     if (thread->wait_kind != thread_wait_kind::process) { return; }
     completion_record* item = completion_for(thread->process->pid, thread->wait_target);
-    if (item == nullptr) { frame->rax = static_cast<u64>(process_error_denied); }
-    else if (!item->ready) { frame->rax = static_cast<u64>(process_error_state); }
+    if (item == nullptr) { frame->result = static_cast<u64>(process_error_denied); }
+    else if (!item->ready) { frame->result = static_cast<u64>(process_error_state); }
     else if (user_range_ok(thread->wait_buffer, sizeof(process_status), true)) {
         copy_to_user(thread->wait_buffer, &item->status, sizeof(process_status));
         thread->process->child_cpu.include(item->cpu);
         *item = completion_record{};
-        frame->rax = 0;
-    } else { frame->rax = static_cast<u64>(process_error_invalid); }
+        frame->result = 0;
+    } else { frame->result = static_cast<u64>(process_error_invalid); }
     thread->user_pin.clear();
     thread->wait_kind = thread_wait_kind::none;
     thread->wait_target = 0;
@@ -2276,11 +2276,6 @@ thread_record* pick_ready() {
     return nullptr;
 }
 
-void set_thread_pointer(u64 pointer) {
-    const u32 low = static_cast<u32>(pointer), high = static_cast<u32>(pointer >> 32);
-    __asm__ volatile("wrmsr" : : "c"(0xc0000100u), "a"(low), "d"(high) : "memory");
-}
-
 void switch_to(thread_record* thread) {
     if (thread->scheduler_wait.owner_cpu != local_core().cpu_id ||
         !local_core().select(thread, thread->process, thread->tid)) {
@@ -2289,6 +2284,7 @@ void switch_to(thread_record* thread) {
     }
     active_process()->state = task_state::running;
     thread->state = thread_state::running;
+#if XOS_PC_RUNTIME
     if (active_process()->pc_speaker_io && !active_process()->pc_speaker_lease_started) {
         const u64 now = clock::monotonic_ns();
         active_process()->pc_speaker_lease_started = true;
@@ -2301,19 +2297,16 @@ void switch_to(thread_record* thread) {
         halt();
     }
     set_kernel_stack(thread->kernel_stack_top);
+#endif
     load_address_space(active_process()->cr3);
     set_thread_pointer(thread->thread_pointer);
 }
 
 interrupt_frame* make_initial_frame(thread_record* thread) {
     auto* frame = reinterpret_cast<interrupt_frame*>(thread->kernel_stack_top - sizeof(interrupt_frame));
-    *frame = interrupt_frame{};
-    frame->rip = thread->main ? thread->process->entry : thread->entry;
-    frame->cs = user_code_selector;
-    frame->rflags = 0x202;
-    frame->rsp = thread->main ? thread->process->initial_stack : thread->initial_stack;
-    frame->rdi = thread->main ? thread->process->startup : thread->argument;
-    frame->ss = user_data_selector;
+    initial_frame(*frame, thread->main ? thread->process->entry : thread->entry,
+                  thread->main ? thread->process->initial_stack : thread->initial_stack,
+                  thread->main ? thread->process->startup : thread->argument);
     return frame;
 }
 
@@ -2329,7 +2322,9 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
     drain_scheduler_wakes();
     if (active_thread() != nullptr) { commit_user_output(); }
     if (local_accounting().valid) { local_accounting().stop(execution_counter()); }
+#if XOS_FOREIGN_DOMAIN
     domain_expire();
+#endif
     expire_process_cleanup();
     expire_waiters();
     reap_dead();
@@ -2340,8 +2335,10 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
         if (was_running) { outgoing.state = thread_state::ready; }
         if (frame != nullptr) { outgoing.kernel_rsp = reinterpret_cast<u64>(frame); }
         fpu_save(outgoing.fpu_state);
-        if (was_running && frame && (frame->cs & 3) == 3 && outgoing.domain_request.interrupt_requested)
+#if XOS_FOREIGN_DOMAIN
+        if (was_running && frame && interrupted_user(*frame) && outgoing.domain_request.interrupt_requested)
             (void)domain_capture_scheduled(outgoing, *frame);
+#endif
     }
     for (;;) {
         thread_record* next = nullptr;
@@ -2370,13 +2367,19 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
                 enter_scheduler_idle(scheduler_idle_stack());
             }
             arch::wait_for_interrupt();
-            drain_scheduler_wakes(); domain_expire(); expire_process_cleanup(); expire_waiters(); reap_dead();
+            drain_scheduler_wakes();
+#if XOS_FOREIGN_DOMAIN
+            domain_expire();
+#endif
+            expire_process_cleanup(); expire_waiters(); reap_dead();
             reap_threads(); next = pick_ready();
         }
         interrupt_frame* next_frame = next->state == thread_state::fresh
             ? make_initial_frame(next) : reinterpret_cast<interrupt_frame*>(next->kernel_rsp);
+#if XOS_FOREIGN_DOMAIN
         if (next->domain_request.interrupt_requested && domain_capture_scheduled(*next, *next_frame))
             continue;
+#endif
         switch_to(next);
         if (local_accounting().valid) { local_accounting().select(&next->process->cpu, &next->cpu, true, execution_counter()); }
         if (next->wait_kind == thread_wait_kind::file_fault) {
@@ -2406,7 +2409,7 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
                                 owner->deferred_vector, owner->deferred_address, owner->deferred_instruction);
                     continue;
                 }
-                next_frame->rax = static_cast<u64>(result);
+                next_frame->result = static_cast<u64>(result);
                 if (!valid_user_return(next->process, *next_frame)) {
                     reject_user_return();
                     continue;
@@ -2468,20 +2471,13 @@ bool space_range_ok(u64 space, u64 address, u64 length, bool write) {
 }
 
 bool valid_user_return(const process_record* task, const interrupt_frame& frame) {
-    // IRETQ requires canonical addresses. Native code and stacks also live in
-    // the anonymous and extended thread arenas above the low image window.
-    // Let the next user access fault normally (COW, lazy pages, pager or NX).
-    constexpr u64 lower_half_end = u64{1} << 47;
-    return task != nullptr && frame.cs == user_code_selector && frame.ss == user_data_selector &&
-        frame.rip < lower_half_end && frame.rsp < lower_half_end &&
-        (frame.rflags & ~user_return_rflags_mask) == 0 &&
-        (frame.rflags & user_return_rflags_required) == user_return_rflags_required;
+    return task != nullptr && valid_return_state(frame);
 }
 
 bool valid_process_entry(const process_record* task, const process_entry& entry) {
     u64 physical = 0;
     page_permissions permissions{};
-    return space_range_ok(task->cr3, entry.entry, 1, false) &&
+    return aligned_instruction(entry.entry) && space_range_ok(task->cr3, entry.entry, 1, false) &&
         query_page_in(task->cr3, entry.entry & ~(page_size - 1), &physical, &permissions) == memory_result::none &&
         permissions.executable && !permissions.writable && entry.stack % 16 == 0 &&
         entry.stack >= process_stack_bottom + 16 && entry.stack <= process_startup_begin &&
@@ -2921,7 +2917,7 @@ void deliver_scheduler_wake(thread_record& thread, i64 result) {
         return;
     }
     auto* saved = reinterpret_cast<interrupt_frame*>(thread.kernel_rsp);
-    saved->rax = static_cast<u64>(result);
+    saved->result = static_cast<u64>(result);
     thread.user_pin.clear();
     if (thread.wait_kind != thread_wait_kind::ipc_v1_call &&
         thread.wait_kind != thread_wait_kind::ipc_v1_receive &&
@@ -3124,17 +3120,17 @@ void expire_waiters() {
 
 void* thread_syscall(interrupt_frame* frame) {
     i64 result = process_error_invalid;
-    const u64 first = frame->rdi, second = frame->rsi;
-    if ((frame->rdx != 0 && frame->rax != sys_thread_join) || (second != 0 && frame->rax != sys_thread_prepare &&
-        frame->rax != sys_thread_join && frame->rax != sys_wake_word &&
-        frame->rax != sys_process_begin_exit && frame->rax != sys_thread_info && frame->rax != sys_thread_profile) ||
-        (frame->rax == sys_thread_begin_exit && first != 0)) {
-        frame->rax = static_cast<u64>(process_error_invalid); return frame;
+    const u64 first = frame->first, second = frame->second;
+    if ((frame->third != 0 && frame->result != sys_thread_join) || (second != 0 && frame->result != sys_thread_prepare &&
+        frame->result != sys_thread_join && frame->result != sys_wake_word &&
+        frame->result != sys_process_begin_exit && frame->result != sys_thread_info && frame->result != sys_thread_profile) ||
+        (frame->result == sys_thread_begin_exit && first != 0)) {
+        frame->result = static_cast<u64>(process_error_invalid); return frame;
     }
-    if (active_thread()->leaving && frame->rax != sys_thread_exit && frame->rax != sys_exit) {
-        frame->rax = static_cast<u64>(process_error_state); return frame;
+    if (active_thread()->leaving && frame->result != sys_thread_exit && frame->result != sys_exit) {
+        frame->result = static_cast<u64>(process_error_state); return frame;
     }
-    switch (frame->rax) {
+    switch (frame->result) {
     case sys_thread_profile: {
         if (owns_pager_endpoint(*active_process())) { result = thread_error_unsupported; break; }
 #if XOS_COW1_PROBE
@@ -3257,7 +3253,7 @@ void* thread_syscall(interrupt_frame* frame) {
         if (active_process()->closing || active_process()->exit_cleanup_deadline_ns != 0 ||
             target->state != thread_state::reserved) { result = process_error_state; break; }
         u64 physical = 0; page_permissions permissions{};
-        if (!user_range_ok(request.entry, 1, false) ||
+        if (!aligned_instruction(request.entry) || !user_range_ok(request.entry, 1, false) ||
             query_page(request.entry & ~(page_size - 1), &physical, &permissions) != memory_result::none ||
             !permissions.executable || permissions.writable || request.stack % 16 != 0 ||
             request.stack < target->stack_bottom + 16 || request.stack > target->stack_top ||
@@ -3327,7 +3323,7 @@ void* thread_syscall(interrupt_frame* frame) {
         if (stopped) { active_thread()->leaving = false; result = 1; break; }
         arm_thread_wait(*active_thread());
         active_thread()->wait_kind = thread_wait_kind::exit_barrier;
-        frame->rax = 1; return schedule(frame);
+        frame->result = 1; return schedule(frame);
     }
     case sys_thread_exit: {
         if (!active_thread()->leaving && active_process()->exit_owner != active_thread()->tid) { result = process_error_state; break; }
@@ -3390,9 +3386,9 @@ void* thread_syscall(interrupt_frame* frame) {
     case sys_thread_join: {
         u64 until = thread_deadline_infinite;
         bool nonblocking = false;
-        if (frame->rdx != 0) {
+        if (frame->third != 0) {
             thread_join_options options{};
-            result = read_thread_request(frame->rdx, options);
+            result = read_thread_request(frame->third, options);
             if (result != 0) { break; }
             if ((options.mode != thread_join_mode::try_wait && options.mode != thread_join_mode::deadline) ||
                 (options.mode == thread_join_mode::try_wait && options.deadline_ns != 0)) {
@@ -3423,7 +3419,7 @@ void* thread_syscall(interrupt_frame* frame) {
         active_thread()->wait_kind = thread_wait_kind::join;
         active_thread()->deadline_ns = until;
         arm_thread_wait(*active_thread());
-        frame->rax = 0; return schedule(frame);
+        frame->result = 0; return schedule(frame);
     }
     case sys_thread_detach: {
         thread_record* target = thread_by_id(first);
@@ -3437,7 +3433,7 @@ void* thread_syscall(interrupt_frame* frame) {
     case sys_sleep_until:
         if (thread_deadline_reached(clock::monotonic_ns(), first)) { result = 0; break; }
         active_thread()->deadline_ns = first; active_thread()->wait_kind = thread_wait_kind::sleep;
-        arm_thread_wait(*active_thread()); frame->rax = 0; return schedule(frame);
+        arm_thread_wait(*active_thread()); frame->result = 0; return schedule(frame);
     case sys_wait_word: {
         thread_wait_request request{};
         result = read_thread_request(first, request); if (result != 0) { break; }
@@ -3453,7 +3449,7 @@ void* thread_syscall(interrupt_frame* frame) {
         active_thread()->wait_target = request.address;
         active_thread()->deadline_ns = request.deadline_ns;
         active_thread()->wait_kind = thread_wait_kind::word;
-        arm_thread_wait(*active_thread()); frame->rax = 0; return schedule(frame);
+        arm_thread_wait(*active_thread()); frame->result = 0; return schedule(frame);
     }
     case sys_wake_word: {
         if (first % 4 != 0) { result = thread_error_address; break; }
@@ -3492,7 +3488,7 @@ void* thread_syscall(interrupt_frame* frame) {
     }
     default: break;
     }
-    frame->rax = static_cast<u64>(result); return frame;
+    frame->result = static_cast<u64>(result); return frame;
 }
 
 // Fork snapshots run in bounded batches while peer threads remain frozen.
@@ -3548,7 +3544,7 @@ i64 finish_fork_copy(fork_copy_transaction& tx) {
     copy_bytes(thread.fpu_state, active_thread()->fpu_state, sizeof(thread.fpu_state));
     auto* child_frame = reinterpret_cast<interrupt_frame*>(thread.kernel_stack_top - sizeof(interrupt_frame));
     *child_frame = *frame;
-    child_frame->rax = 0;
+    child_frame->result = 0;
     thread.kernel_rsp = reinterpret_cast<u64>(child_frame);
     thread.state = thread_state::ready;
     *completion = completion_record{};
@@ -3688,7 +3684,9 @@ i64 prepare_fork(interrupt_frame* frame) {
     return fork_async_result;
 }
 
+#if XOS_PC_RUNTIME
 #include "display_tasks.inc"
+#endif
 
 u32 ipc_v1_endpoint_handle_index_position(u64 value) {
     return static_cast<u32>(value) & (ipc_v1_endpoint_handle_index_capacity - 1);
@@ -4994,16 +4992,16 @@ i64 pager_supply_grant_page(const ipc_v1_pager_supply_grant& request) {
 
 void* ipc_v1_syscall(interrupt_frame* frame) {
     expire_waiters();
-    const u64 action = frame->rdi, address = frame->rsi, flags = frame->rdx;
+    const u64 action = frame->first, address = frame->second, flags = frame->third;
     i64 result = static_cast<i64>(ipc_v1_error::invalid_argument);
     const u64 allowed_flags = action == static_cast<u64>(ipc_v1_action::query_features)
         ? ipc_v1_query_flag_direct_switch_count | ipc_v1_query_flag_grant_release |
           ipc_v1_query_flag_delegation_consent : 0;
-    if ((flags & ~allowed_flags) != 0) { frame->rax = static_cast<u64>(result); return frame; }
+    if ((flags & ~allowed_flags) != 0) { frame->result = static_cast<u64>(result); return frame; }
     if (action == static_cast<u64>(ipc_v1_action::query_features)) {
         if (!user_range_ok(address, sizeof(ipc_v1_feature_query), false) ||
             !user_range_ok(address, sizeof(ipc_v1_feature_query), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         ipc_v1_feature_query query{};
         copy_from_user(&query, address, sizeof(query));
@@ -5029,12 +5027,12 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 ? ipc_v1_direct_switch_count : 0;
             copy_to_user(address, &query, sizeof(query)); result = 0;
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::handle_profile)) {
         ipc_v1_handle_profile request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
@@ -5049,17 +5047,17 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             active_process()->ipc_v1_handle_capacity = request.limit;
             result = 0;
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::grant_reference_snapshot)) {
         result = ipc_v1_query_grant_references(address);
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::delegation_authorize)) {
         ipc_v1_delegation_authorize request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
@@ -5108,12 +5106,12 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 copy_to_user(address, &request, sizeof(request)); result = 0;
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::handle_release)) {
         ipc_v1_handle_release request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
@@ -5121,13 +5119,13 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                  request.reserved[0] || request.reserved[1]) {
             result = static_cast<i64>(ipc_v1_error::invalid_argument);
         } else { result = ipc_v1_release_handle(request.handle, static_cast<ipc_v1_object_kind>(request.object_kind)); }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::grant_create)) {
         ipc_v1_grant_create request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
@@ -5198,13 +5196,13 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 }
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::grant_delegate)) {
         ipc_v1_object_delegate request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* source = active_process() ? ipc_v1_grant_handle_for(request.handle, active_process()->pid) : nullptr;
@@ -5231,13 +5229,13 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 ipc_v1_consume_delegation(request.target_pid, request.handle_out);
                 copy_to_user(address, &request, sizeof(request)); result = 0; }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::grant_map)) {
         ipc_v1_grant_map request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = active_process() ? ipc_v1_grant_handle_for(request.handle, active_process()->pid) : nullptr;
@@ -5323,12 +5321,12 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 }
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::grant_unmap)) {
         ipc_v1_grant_unmap request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = active_process() ? ipc_v1_grant_handle_for(request.handle, active_process()->pid) : nullptr;
@@ -5362,14 +5360,14 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 } else { result = ipc_v1_remove_grant_mapping(found); }
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::grant_close) ||
         action == static_cast<u64>(ipc_v1_action::grant_release)) {
         const bool local_release = action == static_cast<u64>(ipc_v1_action::grant_release);
         ipc_v1_object_close request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = active_process() ? ipc_v1_grant_handle_for(request.handle, active_process()->pid) : nullptr;
@@ -5384,13 +5382,13 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             result = ipc_v1_grant_close_status(slot);
             if (result == 0) result = ipc_v1_destroy_grant(slot);
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::endpoint_create)) {
         ipc_v1_endpoint_create request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         const bool page_fault = (request.flags & ipc_v1_endpoint_flag_page_fault) != 0;
@@ -5427,13 +5425,13 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 }
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::endpoint_delegate)) {
         ipc_v1_endpoint_delegate request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* source = ipc_v1_handle_for(request.handle, active_process()->pid);
@@ -5466,12 +5464,12 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 ipc_v1_consume_delegation(request.target_pid, request.handle_out);
                 copy_to_user(address, &request, sizeof(request)); result = 0; }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::endpoint_close)) {
         ipc_v1_endpoint_close request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = ipc_v1_handle_for(request.handle, active_process()->pid);
@@ -5482,14 +5480,14 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         else if ((handle->rights & static_cast<u32>(ipc_v1_right::manage)) == 0) {
             result = static_cast<i64>(ipc_v1_error::denied);
         } else { ipc_v1_close_endpoint(handle->endpoint_slot, static_cast<i64>(ipc_v1_error::closed)); result = 0; }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::notification_create) ||
         action == static_cast<u64>(ipc_v1_action::wait_set_create)) {
         ipc_v1_object_create request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         const bool notification = action == static_cast<u64>(ipc_v1_action::notification_create);
@@ -5537,14 +5535,14 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 }
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::notification_delegate) ||
         action == static_cast<u64>(ipc_v1_action::wait_set_delegate)) {
         ipc_v1_object_delegate request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         const bool notification = action == static_cast<u64>(ipc_v1_action::notification_delegate);
@@ -5590,12 +5588,12 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                     copy_to_user(address, &request, sizeof(request)); result = 0; }
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::notification_signal)) {
         ipc_v1_notification_signal request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = ipc_v1_notification_handle_for(request.handle, active_process()->pid);
@@ -5615,13 +5613,13 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 result = 0;
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::wait_set_add)) {
         ipc_v1_wait_set_add request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* wait_handle = ipc_v1_wait_set_handle_for(request.wait_set_handle, active_process()->pid);
@@ -5667,12 +5665,12 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 ipc_v1_notify_wait_sets();
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::wait_set_remove)) {
         ipc_v1_wait_set_remove request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = ipc_v1_wait_set_handle_for(request.wait_set_handle, active_process()->pid);
@@ -5693,13 +5691,13 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             }
             if (result == 0) { ipc_v1_notify_wait_sets(); }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::wait_set_wait)) {
         ipc_v1_wait_set_wait request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = ipc_v1_wait_set_handle_for(request.handle, active_process()->pid);
@@ -5745,15 +5743,15 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 active_thread()->deadline_ns = request.deadline_ns;
                 active_thread()->wait_kind = thread_wait_kind::ipc_v1_wait_set;
                 arm_thread_wait(*active_thread());
-                frame->rax = 0; return schedule(frame);
+                frame->result = 0; return schedule(frame);
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::notification_close)) {
         ipc_v1_object_close request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = ipc_v1_notification_handle_for(request.handle, active_process()->pid);
@@ -5765,12 +5763,12 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         else if ((handle->rights & static_cast<u32>(ipc_v1_notification_right::manage)) == 0) {
             result = static_cast<i64>(ipc_v1_error::denied);
         } else { ipc_v1_close_notification(handle->object_slot); result = 0; }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::wait_set_close)) {
         ipc_v1_object_close request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = ipc_v1_wait_set_handle_for(request.handle, active_process()->pid);
@@ -5782,13 +5780,13 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
         else if ((handle->rights & static_cast<u32>(ipc_v1_wait_set_right::manage)) == 0) {
             result = static_cast<i64>(ipc_v1_error::denied);
         } else { ipc_v1_close_wait_set(handle->object_slot); result = 0; }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::notification_wait)) {
         ipc_v1_notification_wait request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = ipc_v1_notification_handle_for(request.handle, active_process()->pid);
@@ -5819,16 +5817,16 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 active_thread()->deadline_ns = request.deadline_ns;
                 active_thread()->wait_kind = thread_wait_kind::ipc_v1_notification;
                 arm_thread_wait(*active_thread());
-                frame->rax = 0; return schedule(frame);
+                frame->result = 0; return schedule(frame);
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::call)) {
         ipc_v1_call request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = ipc_v1_handle_for(request.handle, active_process()->pid);
@@ -5909,21 +5907,21 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                         call = ipc_v1_call_record{}; ipc_v1_unpin(*active_thread());
                         active_thread()->ipc_v1_request_address = active_thread()->ipc_v1_reply_address = 0;
                         result = static_cast<i64>(ipc_v1_error::would_block);
-                        frame->rax = static_cast<u64>(result); return frame;
+                        frame->result = static_cast<u64>(result); return frame;
                     }
                     active_thread()->wait_kind = thread_wait_kind::ipc_v1_call;
                     arm_thread_wait(*active_thread());
-                    frame->rax = 0; return schedule(frame, direct_receiver);
+                    frame->result = 0; return schedule(frame, direct_receiver);
                 }
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::receive)) {
         ipc_v1_receive request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         auto* handle = ipc_v1_handle_for(request.handle, active_process()->pid);
@@ -5978,35 +5976,35 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                 active_thread()->deadline_ns = request.deadline_ns; active_thread()->wait_kind = thread_wait_kind::ipc_v1_receive;
                 arm_thread_wait(*active_thread());
                 ipc_v1_try_deliver_queued(handle->endpoint_slot);
-                frame->rax = 0; return schedule(frame);
+                frame->result = 0; return schedule(frame);
             }
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::pager_supply)) {
         ipc_v1_pager_supply request{};
         if ((address & 7u) || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address);
+            frame->result = static_cast<u64>(ipc_v1_error::address);
         } else {
             copy_from_user(&request, address, sizeof(request));
-            frame->rax = static_cast<u64>(pager_supply_page(request));
+            frame->result = static_cast<u64>(pager_supply_page(request));
         }
         return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::pager_supply_grant)) {
         ipc_v1_pager_supply_grant request{};
         if ((address & 7u) || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address);
+            frame->result = static_cast<u64>(ipc_v1_error::address);
         } else {
             copy_from_user(&request, address, sizeof(request));
-            frame->rax = static_cast<u64>(pager_supply_grant_page(request));
+            frame->result = static_cast<u64>(pager_supply_grant_page(request));
         }
         return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::reply)) {
         ipc_v1_reply request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
@@ -6019,13 +6017,13 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             if (request.length) copy_from_user(payload, request.buffer, request.length);
             result = ipc_v1_reply_token(request.reply_token, request.label, payload, request.length);
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
     if (action == static_cast<u64>(ipc_v1_action::reply_receive)) {
         ipc_v1_reply_receive request{};
         if ((address & 7u) != 0 || !user_range_ok(address, sizeof(request), false) ||
             !user_range_ok(address, sizeof(request), true)) {
-            frame->rax = static_cast<u64>(ipc_v1_error::address); return frame;
+            frame->result = static_cast<u64>(ipc_v1_error::address); return frame;
         }
         copy_from_user(&request, address, sizeof(request));
         if (request.header.version != ipc_v1_version) { result = static_cast<i64>(ipc_v1_error::unsupported); }
@@ -6046,12 +6044,12 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             commit_user_output();
             result = ipc_v1_reply_token(request.reply_token, request.reply_label,
                                         reply_payload, request.reply_length);
-            if (result != 0) { frame->rax = static_cast<u64>(result); return frame; }
+            if (result != 0) { frame->result = static_cast<u64>(result); return frame; }
             request.reply_consumed_out = ipc_v1_reply_consumed;
             auto finish_receive_error = [&](i64 error, u32 required = 0) {
                 request.receive_length_out = required;
                 copy_to_user(address, &request, sizeof(request));
-                frame->rax = static_cast<u64>(error);
+                frame->result = static_cast<u64>(error);
                 return static_cast<void*>(frame);
             };
             auto* receive_handle = ipc_v1_handle_for(request.receive_handle, active_process()->pid);
@@ -6090,7 +6088,7 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                                                           call.payload, call.payload_length);
                 ipc_v1_try_deliver_queued(receive_handle->endpoint_slot);
                 ipc_v1_notify_wait_sets();
-                frame->rax = 0; return frame;
+                frame->result = 0; return frame;
             }
             if (request.deadline_ns == 0) { return finish_receive_error(static_cast<i64>(ipc_v1_error::would_block)); }
             if (thread_deadline_reached(clock::monotonic_ns(), request.deadline_ns)) {
@@ -6115,11 +6113,11 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
             active_thread()->wait_kind = thread_wait_kind::ipc_v1_receive;
             arm_thread_wait(*active_thread());
             ipc_v1_try_deliver_queued(receive_handle->endpoint_slot);
-            frame->rax = 0; return schedule(frame);
+            frame->result = 0; return schedule(frame);
         }
-        frame->rax = static_cast<u64>(result); return frame;
+        frame->result = static_cast<u64>(result); return frame;
     }
-    frame->rax = static_cast<u64>(ipc_v1_error::unsupported); return frame;
+    frame->result = static_cast<u64>(ipc_v1_error::unsupported); return frame;
 }
 
 #include "device_tasks.inc"
@@ -6177,19 +6175,22 @@ i64 observe_ipc_v1_resources(u64 address, u64 flags) {
     return 0;
 }
 
-#include "execution_domain.inc"
+#if XOS_FOREIGN_DOMAIN
+#include "../arch/x86_64/execution_domain.inc"
+#endif
 
 void* process_syscall(interrupt_frame* frame) {
-    if (frame->rax == sys_ipc_v1) {
-        if (frame->rdi == static_cast<u64>(ipc_v1_action::resource_snapshot)) {
-            frame->rax = static_cast<u64>(observe_ipc_v1_resources(frame->rsi, frame->rdx));
+    if (frame->result == sys_ipc_v1) {
+        if (frame->first == static_cast<u64>(ipc_v1_action::resource_snapshot)) {
+            frame->result = static_cast<u64>(observe_ipc_v1_resources(frame->second, frame->third));
             return frame;
         }
         return ipc_v1_syscall(frame);
     }
     i64 result = process_error_invalid;
-    const u64 first = frame->rdi, second = frame->rsi, third = frame->rdx;
-    switch (frame->rax) {
+    const u64 first = frame->first, second = frame->second, third = frame->third;
+    switch (frame->result) {
+#if XOS_PC_RUNTIME
     case sys_irq_event: {
         const auto action = static_cast<irq_event_action>(first);
         if (action == irq_event_action::bind) {
@@ -6202,7 +6203,7 @@ void* process_syscall(interrupt_frame* frame) {
             irq_token = irq_next_token++;
             irq_sequence = 0;
             irq_pending = false;
-            platform::irq_unmask(4);
+            platform::irq_unmask(platform::pc::com1_irq);
             result = static_cast<i64>(irq_token);
         } else {
             if (irq_token == 0 || second != irq_token || active_process()->pid != irq_owner) {
@@ -6216,12 +6217,12 @@ void* process_syscall(interrupt_frame* frame) {
                 active_thread()->wait_target = irq_token;
                 active_thread()->deadline_ns = third;
                 arm_thread_wait(*active_thread());
-                frame->rax = 0; return schedule(frame);
+                frame->result = 0; return schedule(frame);
             }
             if (action == irq_event_action::ack) {
                 if (!irq_pending || third != irq_sequence) { result = process_error_state; break; }
                 irq_pending = false;
-                platform::irq_unmask(4);
+                platform::irq_unmask(platform::pc::com1_irq);
                 result = 0;
             } else if (action == irq_event_action::close) {
                 if (third != 0) { break; }
@@ -6329,9 +6330,9 @@ void* process_syscall(interrupt_frame* frame) {
             if (platform::debug_serial_attached() && !platform::debug_detach_serial()) {
                 result = process_error_busy; break;
             }
-            platform::irq_mask(4);
-            target->io_window_first = 0x3f8;
-            target->io_window_length = 8;
+            platform::irq_mask(platform::pc::com1_irq);
+            target->io_window_first = platform::pc::com1_port;
+            target->io_window_length = platform::pc::com1_length;
             pio_com1_owner = target->pid;
             pio_com1_controller = active_process()->pid;
             result = 0;
@@ -6342,7 +6343,7 @@ void* process_syscall(interrupt_frame* frame) {
             // reinitialize the device and cannot infer prior I/O results.
             if (!pio_com1_quarantined || pio_com1_owner != 0 || irq_owner != 0 || irq_token != 0 ||
                 platform::debug_serial_attached()) { result = process_error_state; break; }
-            platform::irq_mask(4);
+            platform::irq_mask(platform::pc::com1_irq);
             irq_quarantined = false;
             pio_com1_quarantined = false;
             result = 0;
@@ -6355,6 +6356,9 @@ void* process_syscall(interrupt_frame* frame) {
         }
         break;
     }
+#else
+    case sys_irq_event: case sys_pio_grant: result = process_error_denied; break;
+#endif
     case sys_channel: {
         const auto action = static_cast<channel_action>(first);
         if (action == channel_action::create || action == channel_action::create_extended) {
@@ -6507,7 +6511,7 @@ void* process_syscall(interrupt_frame* frame) {
             active_thread()->wait_kind = thread_wait_kind::channel_many;
             active_thread()->deadline_ns = third;
             arm_thread_wait(*active_thread());
-            frame->rax = 0; return schedule(frame);
+            frame->result = 0; return schedule(frame);
         } else if (action == channel_action::wait) {
             endpoint_record* endpoint = endpoint_for(second);
             if (endpoint == nullptr || !endpoint->generic_channel ||
@@ -6522,7 +6526,7 @@ void* process_syscall(interrupt_frame* frame) {
             active_thread()->wait_target = endpoint->handle;
             active_thread()->deadline_ns = third;
             arm_thread_wait(*active_thread());
-            frame->rax = 0; return schedule(frame);
+            frame->result = 0; return schedule(frame);
         }
         break;
     }
@@ -6574,7 +6578,11 @@ void* process_syscall(interrupt_frame* frame) {
             bool busy = false;
             for (const auto& task : tasks) {
                 if (task.state != task_state::free && task.state != task_state::dead &&
-                    &task != active_process() && task.pid != files_pid) { busy = true; }
+                    &task != active_process() && task.pid != files_pid
+#if XOS_USER_CONSOLE
+                    && task.pid != console_pid
+#endif
+                    ) { busy = true; }
             }
             if (busy) { result = process_error_busy; break; }
             admission_guard = {active_process()->pid, 0}; result = 0; break;
@@ -6688,11 +6696,15 @@ void* process_syscall(interrupt_frame* frame) {
         (void)ipc_v1_revoke_process(active_process()->pid);
         revoke_generic_ipc_process(active_process()->pid);
         device_revoke_process(active_process()->pid);
+#if XOS_PC_RUNTIME
         release_pc_speaker(active_process());
         revoke_pc_speaker_controller(active_process());
         quarantine_com1(active_process());
+#endif
         release_channels(active_process()->pid, extended.channels, preserve_channels ? extended.count : 0);
+#if XOS_PC_RUNTIME
         display_release(active_process()->pid);
+#endif
         const u64 old_space = active_process()->cr3;
         const u32 old_pages = active_process()->user_pages;
         const u32 old_demand_zero_resident = active_process()->demand_zero_resident;
@@ -6720,8 +6732,10 @@ void* process_syscall(interrupt_frame* frame) {
         active_process()->cr3 = stage->cr3;
         ++active_process()->image_generation;
         active_process()->ipc_v1_handle_capacity = ipc_v1_max_handles_per_process;
+#if XOS_PC_RUNTIME
         active_process()->io_window_first = active_process()->io_window_length = 0;
         (void)set_user_io_permissions(0, 0, false);
+#endif
         active_process()->user_pages = stage->user_pages;
         active_process()->demand_zero_resident = stage->demand_zero_resident;
         active_process()->entry = entry.entry;
@@ -6744,12 +6758,7 @@ void* process_syscall(interrupt_frame* frame) {
         active_thread()->kernel_rsp = reinterpret_cast<u64>(frame);
         copy_bytes(active_thread()->fpu_state, fpu_template, sizeof(fpu_template));
         *frame = interrupt_frame{};
-        frame->rip = entry.entry;
-        frame->cs = user_code_selector;
-        frame->rflags = 0x202;
-        frame->rsp = entry.stack;
-        frame->rdi = entry.startup;
-        frame->ss = user_data_selector;
+        initial_frame(*frame, entry.entry, entry.stack, entry.startup);
         // The staging identity never runs and never receives the caller's
         // handles or children. It retires only the old image and its own spare
         // kernel stack; the caller keeps PID/TID, parent/completion, session
@@ -6782,7 +6791,7 @@ void* process_syscall(interrupt_frame* frame) {
         if (has_pager_role(*active_process())) { result = process_error_busy; break; }
         if (first == 0 && second == 0 && third == 0) {
             result = prepare_fork(frame);
-            if(result==fork_async_result) { frame->rax=0;return schedule(frame); }
+            if(result==fork_async_result) { frame->result=0;return schedule(frame); }
         }
         break;
     case sys_process_fork_commit: {
@@ -6895,7 +6904,7 @@ void* process_syscall(interrupt_frame* frame) {
         constexpr u64 count = sizeof(user_images::catalog) / sizeof(user_images::catalog[0]);
         if (first == 0 || first > count) { result = process_error_denied; break; }
         const auto& image = user_images::catalog[first - 1];
-        if (frame->rax == sys_image_info) {
+        if (frame->result == sys_image_info) {
             if (!user_range_ok(second, sizeof(image_info), true)) { break; }
             image_info info{};
             info.size = image.size;
@@ -7179,7 +7188,7 @@ void* process_syscall(interrupt_frame* frame) {
         active_thread()->wait_target = pipe_index;
         active_thread()->deadline_ns = third == 0 ? thread_deadline_infinite : third;
         arm_thread_wait(*active_thread());
-        frame->rax = 0;
+        frame->result = 0;
         return schedule(frame);
     }
     case sys_pipe_create: {
@@ -7223,14 +7232,14 @@ void* process_syscall(interrupt_frame* frame) {
     }
     case sys_pipe_read:
     case sys_pipe_write: {
-        const bool atomic = frame->rax == sys_pipe_write && (first & pipe_write_atomic_flag) != 0;
+        const bool atomic = frame->result == sys_pipe_write && (first & pipe_write_atomic_flag) != 0;
         pipe_reference* reference = pipe_reference_for(active_process(), atomic ? first & ~pipe_write_atomic_flag : first);
         if (reference == nullptr ||
-            (frame->rax == sys_pipe_read && reference->writable) ||
-            (frame->rax == sys_pipe_write && !reference->writable)) {
+            (frame->result == sys_pipe_read && reference->writable) ||
+            (frame->result == sys_pipe_write && !reference->writable)) {
             result = process_error_denied; break;
         }
-        result = frame->rax == sys_pipe_read
+        result = frame->result == sys_pipe_read
             ? pipe_read_from(reference->pipe_index, second, third)
             : pipe_write_to(reference->pipe_index, second, third, atomic);
         break;
@@ -7464,7 +7473,7 @@ void* process_syscall(interrupt_frame* frame) {
             commit_user_output();
             active_thread()->wait_target = any ? 0 : first; active_thread()->wait_buffer = second;
             active_thread()->wait_kind = thread_wait_kind::process;
-            arm_thread_wait(*active_thread()); frame->rax = 0;
+            arm_thread_wait(*active_thread()); frame->result = 0;
             if (process_trace_enabled) {
                 format::text("[process] event=wait_blocked parent="); format::decimal(active_process()->pid);
                 format::text(" child="); format::decimal(first); format::text("\r\n");
@@ -7613,7 +7622,7 @@ void* process_syscall(interrupt_frame* frame) {
         active_thread()->wait_target = endpoint->handle;
         active_thread()->deadline_ns = third;
         arm_thread_wait(*active_thread());
-        frame->rax = 0;
+        frame->result = 0;
         return schedule(frame);
     }
     case sys_ipc_name: {
@@ -7714,11 +7723,12 @@ void* process_syscall(interrupt_frame* frame) {
             active_thread()->wait_kind = thread_wait_kind::ipc_accept;
             active_thread()->wait_target = active_process()->pid;
             arm_thread_wait(*active_thread());
-            frame->rax = 0;
+            frame->result = 0;
             return schedule(frame);
         }
         break;
     }
+#if XOS_PC_RUNTIME
     case sys_block_read:
     case sys_block_write: {
         if (active_process() == nullptr || !active_process()->block_access) { result = block_error_denied; break; }
@@ -7728,10 +7738,10 @@ void* process_syscall(interrupt_frame* frame) {
         const u64 bytes = count * block::sector_size;
         if (count == 0 || count > block::max_transfer_sectors ||
             sector >= block::sector_count() || sector + count > block::sector_count() ||
-            !user_range_ok(address, bytes, frame->rax == sys_block_write ? false : true)) {
+            !user_range_ok(address, bytes, frame->result == sys_block_write ? false : true)) {
             result = block_error_invalid; break;
         }
-        if (frame->rax == sys_block_write) {
+        if (frame->result == sys_block_write) {
             copy_from_user(block_buffer, address, bytes);
             result = block_status(block::write(sector, block_buffer, static_cast<u32>(count)));
         } else {
@@ -7753,9 +7763,13 @@ void* process_syscall(interrupt_frame* frame) {
         copy_to_user(first, &sectors, sizeof(sectors)); result = 0;
         break;
     }
+#else
+    case sys_block_read: case sys_block_write: case sys_block_sync: case sys_block_info:
+        result = active_process()->block_access ? block_error_no_device : block_error_denied; break;
+#endif
     default: break;
     }
-    frame->rax = static_cast<u64>(result);
+    frame->result = static_cast<u64>(result);
     return frame;
 }
 }
@@ -7767,13 +7781,16 @@ void* validate_user_return(interrupt_frame* frame) {
 }
 
 void cpu_interrupt_enter(interrupt_frame* frame) {
-    if (local_accounting().valid && (frame->cs & 3) == 3 && active_thread() != nullptr) {
+#if XOS_USER_TP_WRITABLE
+    if (interrupted_user(*frame) && active_thread()) active_thread()->thread_pointer = thread_pointer();
+#endif
+    if (local_accounting().valid && interrupted_user(*frame) && active_thread() != nullptr) {
         local_accounting().select(&active_process()->cpu, &active_thread()->cpu, true, execution_counter());
     }
 }
 
 void cpu_interrupt_leave(interrupt_frame* frame) {
-    if (local_accounting().valid && (frame->cs & 3) == 3 && active_thread() != nullptr) {
+    if (local_accounting().valid && interrupted_user(*frame) && active_thread() != nullptr) {
         local_accounting().select(&active_process()->cpu, &active_thread()->cpu, false, execution_counter());
     }
 }
@@ -7785,7 +7802,7 @@ bool cpu_dispatch_allowed() {
 
 void* reschedule_entry(interrupt_frame* frame) {
     drain_scheduler_wakes();
-    if ((frame->cs & 3) != 3) return frame;
+    if (!interrupted_user(*frame)) return frame;
     if (active_process() && active_process()->remote_exit_pending) {
         auto* task = active_process();
         finish_task(task, task->deferred_outcome, task->deferred_code,
@@ -7809,31 +7826,35 @@ extern "C" [[noreturn]] void scheduler_idle_entry() {
     enter_frame(frame);
 }
 
+#if XOS_PC_RUNTIME
 void* input_entry(interrupt_frame* frame) {
-    if (frame->vector >= 32 && frame->vector < 48 && frame->vector != 33 &&
-        frame->vector != 36 && frame->vector != 44) {
-        const u8 irq = static_cast<u8>(frame->vector - 32);
+    if (platform::pc::device_irq(frame->vector)) {
+        const u8 irq = static_cast<u8>(frame->vector - platform::pc::pic_base);
         if (!device_store.interrupt(device_backend, irq)) platform::irq_mask(irq);
         platform::irq_acknowledge(irq);
         return frame;
     }
-    if (frame->vector == 36) {
-        platform::irq_mask(4);
-        platform::irq_acknowledge(4);
+    if (frame->vector == platform::pc::pic_base + platform::pc::com1_irq) {
+        platform::irq_mask(platform::pc::com1_irq);
+        platform::irq_acknowledge(platform::pc::com1_irq);
         if (irq_token != 0 && !irq_pending) {
             if (irq_sequence == 0x7fffffffffffffffull) { release_irq(); }
             else { irq_pending = true; ++irq_sequence; wake_irq_waiters(static_cast<i64>(irq_sequence)); }
         }
         return frame;
     }
-    display::input_irq(frame->vector == 33 ? 1 : 12, clock::monotonic_ns());
+    display::input_irq(frame->vector == platform::pc::pic_base + platform::pc::keyboard_irq
+                       ? platform::pc::keyboard_irq : platform::pc::pointer_irq, clock::monotonic_ns());
     if(display::input_pending()){display_wake(0,0);}
     return frame;
 }
 
+#endif
 void* timer_entry(interrupt_frame* frame) {
     platform::timer_interrupt();
+#if XOS_PC_RUNTIME
     expire_pc_speaker_lease();
+#endif
     // Boot diagnostics may enable IRQ0 before any process has been entered.
     // They advance the same clock without expiring/scheduling prepared tasks.
     if (active_process() == nullptr || active_thread() == nullptr) { return frame; }
@@ -7841,35 +7862,57 @@ void* timer_entry(interrupt_frame* frame) {
         active_thread()->state == thread_state::running) { ++active_process()->ticks; }
     expire_waiters();
     (void)cancel_foreground();
-    if ((frame->cs & 3) == 3) { return schedule(frame); }
+    if (interrupted_user(*frame)) { return schedule(frame); }
     return frame;
 }
 
 void* dispatch_syscall(interrupt_frame* frame) {
     reap_dead();
     reap_threads();
-    const u64 number = frame->rax;
+    const u64 number = frame->result;
+#if XOS_USER_CONSOLE
+    if (active_process()->pid == console_pid &&
+        number != sys_handle_read && number != sys_handle_write && number != sys_device &&
+        number != sys_clock_monotonic && number != sys_sleep_until && number != sys_yield && number != sys_exit) {
+        frame->result = static_cast<u64>(process_error_denied);
+        return frame;
+    }
+#endif
     if (domains.target(active_process()->pid)) { finish_task(active_process(),process_outcome::killed,-9); return schedule(frame); }
+#if XOS_FOREIGN_DOMAIN
     domain_expire();
+#endif
     if (domains.actor(active_process()->pid) && (number==sys_process_exec_prepare || number==sys_process_exec_commit ||
         number==sys_process_fork_prepare || number==sys_process_fork_commit || number==sys_thread_prepare || number==sys_thread_profile)) {
-        frame->rax=static_cast<u64>(execution_domain::result::state); return frame;
+        frame->result=static_cast<u64>(execution_domain::result::state); return frame;
     }
     if (number==sys_execution_domain) {
-        frame->rax=static_cast<u64>(domain_call(frame));
+#if XOS_FOREIGN_DOMAIN
+        frame->result=static_cast<u64>(domain_call(frame));
         return active_thread()->state == thread_state::blocked ? schedule(frame) : frame;
+#else
+        frame->result = static_cast<u64>(execution_domain::result::unsupported); return frame;
+#endif
     }
+#if XOS_PC_RUNTIME
     if(active_process()->pid==display_service_pid &&
        (number==sys_process_create || number==sys_process_exec_prepare || number==sys_process_fork_prepare ||
         number==sys_process_delegate || number==sys_process_grant ||
         number==sys_ipc_endpoint || number==sys_ipc_wait || number==sys_ipc_name)) {
-        frame->rax=static_cast<u64>(display_denied);return frame;
+        frame->result=static_cast<u64>(display_denied);return frame;
     }
+#endif
     if (number >= sys_thread_prepare && number <= sys_thread_profile) { return thread_syscall(frame); }
     if (active_thread()->leaving && number != sys_exit) {
-        frame->rax = static_cast<u64>(process_error_state); return frame;
+        frame->result = static_cast<u64>(process_error_state); return frame;
     }
-    if(number==sys_display || number==sys_display_present){return display_syscall(frame);}
+    if (number == sys_display || number == sys_display_present) {
+#if XOS_PC_RUNTIME
+        return display_syscall(frame);
+#else
+        frame->result = static_cast<u64>(display_unavailable); return frame;
+#endif
+    }
     if(number==sys_device){return device_authorize_syscall(frame);}
     i64 result = sys_error_invalid_argument;
     switch (number) {
@@ -7877,29 +7920,29 @@ void* dispatch_syscall(interrupt_frame* frame) {
         observe_native::request request{};
         observe_native::snapshot output{};
         result = static_cast<i64>(observe_native::result::invalid);
-        if (frame->rdx || (frame->rdi & 7) || (frame->rsi & 7) ||
-            !user_range_ok(frame->rdi, sizeof(request), false)) break;
-        copy_from_user(&request, frame->rdi, sizeof(request));
+        if (frame->third || (frame->first & 7) || (frame->second & 7) ||
+            !user_range_ok(frame->first, sizeof(request), false)) break;
+        copy_from_user(&request, frame->first, sizeof(request));
         result = static_cast<i64>(observe_snapshot(request, output));
         if (result) break;
-        if (!user_range_ok(frame->rsi, sizeof(output), true)) {
+        if (!user_range_ok(frame->second, sizeof(output), true)) {
             result = static_cast<i64>(observe_native::result::invalid); break;
         }
         output.completed_at_ns = clock::monotonic_ns();
         if (output.completed_at_ns >= request.deadline_ns) {
             result = static_cast<i64>(observe_native::result::deadline); break;
         }
-        copy_to_user(frame->rsi, &output, sizeof(output));
+        copy_to_user(frame->second, &output, sizeof(output));
         break;
     }
     case sys_process_cpu_time: {
         process_cpu_time output{};
-        if (frame->rsi != 0 || frame->rdx != 0 || (frame->rdi & 7) ||
-            !user_range_ok(frame->rdi, sizeof(output), false)) { result = process_error_invalid; break; }
-        copy_from_user(&output, frame->rdi, sizeof(output));
+        if (frame->second != 0 || frame->third != 0 || (frame->first & 7) ||
+            !user_range_ok(frame->first, sizeof(output), false)) { result = process_error_invalid; break; }
+        copy_from_user(&output, frame->first, sizeof(output));
         if (output.version != 1 || output.size != sizeof(output)) { result = process_error_invalid; break; }
         if (!local_accounting().valid) { result = process_cpu_time_unavailable; break; }
-        if (!user_range_ok(frame->rdi, sizeof(output), true)) { result = process_error_invalid; break; }
+        if (!user_range_ok(frame->first, sizeof(output), true)) { result = process_error_invalid; break; }
         local_accounting().charge(execution_counter());
         if (!local_accounting().valid) { result = process_cpu_time_unavailable; break; }
         output.user_ns = execution_time_ns(active_process()->cpu.user);
@@ -7910,27 +7953,27 @@ void* dispatch_syscall(interrupt_frame* frame) {
         output.thread_system_ns = execution_time_ns(active_thread()->cpu.system);
         output.elapsed_ns = clock::monotonic_ns();
         output.resolution_ns = execution_resolution_ns();
-        copy_to_user(frame->rdi, &output, sizeof(output));
+        copy_to_user(frame->first, &output, sizeof(output));
         result = 0; break;
     }
     case sys_write: {
-        const u64 address = frame->rdi;
-        const u64 length = frame->rsi;
+        const u64 address = frame->first;
+        const u64 length = frame->second;
         result = stdio_write(active_process(), 1, address, length);
         break;
     }
     case sys_exit:
         if (active_process() != nullptr) {
-            finish_task(active_process(), process_outcome::exited, static_cast<i32>(frame->rdi));
+            finish_task(active_process(), process_outcome::exited, static_cast<i32>(frame->first));
         }
         return schedule(frame);
     case sys_yield:
         return schedule(frame);
     case sys_send:
-        result = ipc_send(frame->rdi, frame->rsi, frame->rdx);
+        result = ipc_send(frame->first, frame->second, frame->third);
         break;
     case sys_recv:
-        result = ipc_recv(frame->rdi, frame->rsi, frame->rdx);
+        result = ipc_recv(frame->first, frame->second, frame->third);
         break;
     case sys_getpid:
         result = active_process() != nullptr ? static_cast<i64>(active_process()->pid) : -1;
@@ -7939,12 +7982,12 @@ void* dispatch_syscall(interrupt_frame* frame) {
         result = static_cast<i64>(clock::ticks());
         break;
     case sys_read: {
-        result = stdio_read(active_process(), 0, frame->rdi, frame->rsi, false);
+        result = stdio_read(active_process(), 0, frame->first, frame->second, false);
         break;
     }
     case sys_tasklist: {
-        const u64 address = frame->rdi;
-        const u64 length = frame->rsi;
+        const u64 address = frame->first;
+        const u64 length = frame->second;
         if (length == 0) {
             result = sys_error_invalid_argument;
             break;
@@ -7974,12 +8017,12 @@ void* dispatch_syscall(interrupt_frame* frame) {
     }
     case sys_vm: {
         // Public VM requests have a common versioned prefix.
-        if ((frame->rdi & 7) || !user_range_ok(frame->rdi, sizeof(anonymous_vm::request), false)) {
+        if ((frame->first & 7) || !user_range_ok(frame->first, sizeof(anonymous_vm::request), false)) {
             result = -2; break;
         }
-        if (frame->rsi || frame->rdx) { result = anonymous_vm::invalid; break; }
+        if (frame->second || frame->third) { result = anonymous_vm::invalid; break; }
         anonymous_vm::request request{};
-        copy_from_user(&request, frame->rdi, sizeof(request));
+        copy_from_user(&request, frame->first, sizeof(request));
         if (request.operation == static_cast<u32>(vm_operation::capacity)) {
             result = query_vm_capacity(request, vm1_probe_regions[slot_index(tasks, active_process())],
                                        active_process()->closing || active_process()->continuation.active(), active_process()->demand_zero_resident);
@@ -8011,7 +8054,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
             if (!begin_vm_continuation(*active_process(), *active_thread(), active_process(), unmap_pager_step)) {
                 result = vm_error_resources; break;
             }
-            frame->rax = 0; return schedule(frame);
+            frame->result = 0; return schedule(frame);
         }
         if (request.operation == static_cast<u32>(vm_operation::demand_zero)) {
             if (request.version != vm_abi_version || request.size != sizeof(request) || request.flags ||
@@ -8130,7 +8173,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
             if (!begin_vm_continuation(*active_process(), *active_thread(), &state, vm2_probe_step)) {
                 result=process_error_resources; break;
             }
-            frame->rax=0; return schedule(frame);
+            frame->result=0; return schedule(frame);
         }
         if (request.operation==0xfffa && request.version==1 && request.size==sizeof(request) &&
             !request.flags && request.address<=65536 && !request.length && !request.alignment &&
@@ -8176,7 +8219,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
                     result = anonymous_vm::resources;
                     break;
                 }
-                frame->rax = 0;
+                frame->result = 0;
                 return schedule(frame);
             }
             if (!vm2_page_transactions.ensure(slot)) {
@@ -8191,17 +8234,17 @@ void* dispatch_syscall(interrupt_frame* frame) {
             tx.trace=vm2_failures[slot].trace; tx.staging_reported=false; tx.publish_reported=false;
             vm2_failures[slot]=vm2_failure_injection{};
             if (!begin_vm_continuation(*active_process(),*active_thread(),&tx,vm2_page_step)) { result=anonymous_vm::resources; break; }
-            frame->rax=0; return schedule(frame);
+            frame->result=0; return schedule(frame);
         }
         result = vm1_probe_regions[slot_index(tasks, active_process())].apply(request, active_process()->closing);
         break;
     }
     case sys_random_bytes:
-        result = frame->rdx == 0 ? random_bytes(frame->rdi, frame->rsi)
+        result = frame->third == 0 ? random_bytes(frame->first, frame->second)
                                  : random_error_invalid;
         break;
     case sys_clock_realtime:
-        result = frame->rdi == 0 ? platform::realtime_clock_ns(clock::monotonic_ns())
+        result = frame->first == 0 ? platform::realtime_clock_ns(clock::monotonic_ns())
                                  : process_error_invalid;
         break;
     case sys_kill: {
@@ -8209,7 +8252,7 @@ void* dispatch_syscall(interrupt_frame* frame) {
             result = sys_error_invalid_handle;
             break;
         }
-        const u64 pid = frame->rdi;
+        const u64 pid = frame->first;
         process_record* target = nullptr;
         for (u32 i = 0; i < process_capacity; ++i) {
             if (!tasks.get(i)) continue;
@@ -8219,6 +8262,12 @@ void* dispatch_syscall(interrupt_frame* frame) {
             }
         }
         if (target == nullptr || target == active_process() || target->supervisor || target->block_access ||
+#if XOS_USER_CONSOLE
+            target->pid == console_pid ||
+#if XOS_HOST_AGENT
+            target->pid == host_agent_pid ||
+#endif
+#endif
             target->state == task_state::dead || target->state == task_state::free) {
             result = sys_error_invalid_handle;
             break;
@@ -8236,13 +8285,13 @@ void* dispatch_syscall(interrupt_frame* frame) {
     default:
         return process_syscall(frame);
     }
-    frame->rax = static_cast<u64>(result);
+    frame->result = static_cast<u64>(result);
     return frame;
 }
 
 void* syscall_entry(interrupt_frame* frame) {
     thread_record* caller = active_thread();
-    const u64 number = frame->rax;
+    const u64 number = frame->result;
     caller->output.reset();
     void* returned = dispatch_syscall(frame);
     if (returned == frame && caller->output.failure == memory_result::out_of_memory) {
@@ -8256,16 +8305,18 @@ void* syscall_entry(interrupt_frame* frame) {
         else if (number == sys_ipc_v1) error = static_cast<i64>(ipc_v1_error::resources);
         else if (number == sys_device) error = device_resources;
         else if (number == sys_vm) error = vm_error_resources;
-        frame->rax = static_cast<u64>(error);
+        frame->result = static_cast<u64>(error);
     }
     caller->output.reset();
     return returned;
 }
 
+#if XOS_FOREIGN_DOMAIN
 void* execution_domain_entry(interrupt_frame* frame) { return domain_trap(frame); }
 
+#endif
 void* user_fault(interrupt_frame* frame) {
-    const u64 fault_address = frame->vector == 14 ? read_cr2() : 0;
+    const u64 fault_address = frame->vector == 14 ? fault_location(*frame) : 0;
     if (active_process() && !active_process()->closing && frame->vector == 14 &&
         (frame->error & 4) && !(frame->error & ~u64{0x17})) {
         // A remote CPU may fault while a grant transaction has detached a
@@ -8278,7 +8329,7 @@ void* user_fault(interrupt_frame* frame) {
         if (query_page_in(active_process()->cr3, page, &physical, &permissions) == memory_result::none &&
             permissions.user && (!(frame->error & 2) || permissions.writable) &&
             (!(frame->error & 16) || permissions.executable)) {
-            __asm__ volatile("invlpg (%0)" :: "r"(page) : "memory");
+            invalidate_user_page(page);
             return frame;
         }
     }
@@ -8314,8 +8365,8 @@ void* user_fault(interrupt_frame* frame) {
     return schedule(frame);
 }
 
-bool tasks_create_default() {
-    fpu_init();
+namespace {
+bool create_interactive_tasks() {
     using namespace xos::user_blobs;
     if (create_task("heartbeat", heartbeat, heartbeat_size) == nullptr) { return false; }
     if (create_task("spinner", spinner, spinner_size) == nullptr) { return false; }
@@ -8350,6 +8401,64 @@ bool tasks_create_default() {
     supervisor_task->session_response_handle = response_handle;
     files_task->recv_handle = request_handle;
     files_task->send_handle = response_handle;
+    return true;
+}
+
+#if XOS_HOST_AGENT
+// The agent has an ordinary Files session and one level of child authority.
+// A separate bootstrap supervisor sleeps until a terminal is requested.
+bool create_host_session() {
+    auto* files = create_files_service();
+    if (!files) return false;
+    files_pid = files->pid;
+    auto* agent = create_bootstrap("xew_agent", user_images::xew_agent,
+        user_images::bootstrap_segments_xew_agent, user_images::bootstrap_entry_xew_agent);
+    if (!agent) return false;
+    host_agent_pid = agent->pid;
+    agent->spawn_depth = 1;
+    agent->send_handle = agent->session_request_handle =
+        endpoint_attach(files_pid, agent->pid, agent->pid, file_message_bytes);
+    agent->recv_handle = agent->session_response_handle =
+        endpoint_attach(agent->pid, files_pid, agent->pid, file_message_bytes, true);
+    if (!agent->send_handle || !agent->recv_handle) return false;
+    agent->state = task_state::fresh;
+    format::text("[task] event=created pid="); format::decimal(host_agent_pid);
+    format::text(" name=xew_agent bootstrap=trusted_segments\r\n");
+    auto* shell = create_supervisor();
+    if (!shell) return false;
+    shell->send_handle = shell->session_request_handle = files->recv_handle =
+        endpoint_attach(files_pid, shell->pid, shell->pid, file_message_bytes);
+    shell->recv_handle = shell->session_response_handle = files->send_handle =
+        endpoint_attach(shell->pid, files_pid, shell->pid, file_message_bytes, true);
+    if (!shell->send_handle || !shell->recv_handle) return false;
+    // Two private sys81 channels. Terminal bytes stay on the console device.
+    const u32 request = endpoint_attach(shell->pid, agent->pid, agent->pid, default_message_bytes);
+    const u32 response = endpoint_attach(agent->pid, shell->pid, agent->pid, default_message_bytes);
+    if (!request || !response) return false;
+    endpoint_for(request)->generic_channel = true;
+    endpoint_for(response)->generic_channel = true;
+    return true;
+}
+#endif
+}
+
+bool tasks_create_default() {
+    fpu_init(fpu_template);
+#if XOS_HOST_AGENT
+    const bool created = platform::host_channel_instance() ? create_host_session() : create_interactive_tasks();
+#else
+    const bool created = create_interactive_tasks();
+#endif
+    if (!created) return false;
+#if XOS_USER_CONSOLE
+    auto* console = create_bootstrap("console", user_images::console,
+        user_images::bootstrap_segments_console, user_images::bootstrap_entry_console);
+    if (!console) return false;
+    console_pid = console->pid;
+    console->state = task_state::fresh;
+    format::text("[task] event=created pid="); format::decimal(console_pid);
+    format::text(" name=console bootstrap=trusted_segments\r\n");
+#endif
     format::text("[task] event=ready count=");
     format::decimal(task_total);
     format::text("\r\n");
@@ -8360,11 +8469,15 @@ bool tasks_create_default() {
     local_accounting().valid = execution_clock_init();
     if (local_accounting().valid) { local_accounting().last = execution_counter(); }
     else { format::text("[clock] event=cpu_time unavailable=calibration_failed\r\n"); }
+#if XOS_PC_RUNTIME
     display::input_init();
+#endif
     if (!platform::realtime_clock_init(clock::monotonic_ns())) {
         format::text("[clock] event=realtime unavailable=rtc_invalid\r\n");
     }
+#if XOS_PC_RUNTIME
     (void)start_application_processors();
+#endif
     u32 placement = 0;
     const u32 mask = online_cpu_mask();
     for (auto& task : tasks) {
@@ -8375,7 +8488,11 @@ bool tasks_create_default() {
             if (thread.process == &task) thread.scheduler_wait.owner_cpu = placement;
         placement = (placement + 1) % cpu_capacity;
     }
+#if XOS_PC_RUNTIME
     release_application_processors(); // returns holding the shared kernel gate
+#else
+    kernel_gate_enter();
+#endif
     thread_record* first = pick_ready();
     if (first == nullptr) {
         format::text("[sched] event=no_ready_tasks result=halt\r\n");
@@ -8390,6 +8507,9 @@ bool tasks_create_default() {
     if (local_accounting().valid) { local_accounting().select(&first->process->cpu, &first->cpu, false, execution_counter()); }
     format::text("[smp] event=runtime online="); format::decimal(online_cpu_count());
     format::text(" placement=process kernel_gate=serialized\r\n");
+#if XOS_USER_CONSOLE
+    platform::start_console_transport();
+#endif
     kernel_gate_leave();
     enter_frame(frame);
 }

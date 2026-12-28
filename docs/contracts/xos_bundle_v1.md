@@ -4,12 +4,13 @@
 保留 v1 字节布局；当前验收见对应工作日志，下面 §6 为历史测量。
 对应设计见 [DU4 计划](../plans/daily_utilities_iso_payload.md)。本契约只约束
 宿主生成器与用户态解析；**固件/loader/内核不解析容器**，继续把 ISO 根 `DASH.ELF`
-当不透明字节经 `sys_boot_payload` 交付。
+当不透明字节经 `sys_boot_payload` 交付。PC EFI 也支持从 ESP 根加载同名文件。
+同一 ESP 上的 AArch64 引导器跳过该 PC 载荷。
 
 ## 1. 目标与非目标
 
 - **目标**：在单一 ISO 载荷文件中携带 dash ELF + bootstrap xypm XPK + 日常工具 XPK
-  等有界成员，供用户态 supervisor 校验后分别安装/启动。
+  等有界成员，供用户态启动安装器校验，按成员类型安装或暂存。
 - **非目标**：签名与发布者身份（摘要只检损坏）；内核内包解析；绕过 P2 维护门禁的
   授权；自动升级旧 dash ISO；改变 `sys_boot_payload` ABI。
 
@@ -87,9 +88,27 @@ SHA-256 不符；type1/type5 非 ELF；type∈{2,3,4} 非 xpk（偏移 257 无 `
 | 机制 | 关系 |
 |---|---|
 | `sys_boot_payload(off, buf, len)` | 按不透明字节分块拷贝；总长与物理地址来自经验证的动态 RAM 载荷描述符 |
-| `install_boot_dash()`（file_ui） | 保留旧入口名，分派至 `install_boot_payload()`；容器先验证再逐成员处理，不把整个容器写入或执行为 dash；非容器 ELF 保留旧路径 |
+| `boot_install`（PC 内置用户程序） | 在同一个维护写租约中完成来源固定、全容器校验与逐文件写入。裸 ELF 仅在缺少 `/usr/bin/dash` 时安装 |
 | 通用 ELF reader | 内存、内置模块和文件源共用逐页装载；不再要求 128 KiB 整体缓冲。容器不作为 ELF 执行 |
 | P2 xypm 安装 | 容器只负责**运送**；安装仍走 P2 门禁/租约/journal |
+
+### 5.1 启动顺序与写入权限
+
+supervisor 先检查 `transaction`、`txdata` 和 `transaction_commit`。发现恢复材料或无法
+确认其缺失时，只连接 Files 供诊断，跳过启动安装和 `hello.elf` 初始化。
+有可用载荷时先停止启动演示，通过 `sys_process_guard` 建立准入屏障，再从内置映像目录
+启动 `boot_install`。Files 只向此会话指定的 worker 发放维护写租约。
+
+仅 supervisor 调用 `sys_boot_payload`。两条私有管道连接 worker 的 fd 0 和 fd 2，
+fd 1 用于诊断。先传长度，再按请求传输有界分片。引用型 `XOSBREF1` 由 worker 获得
+租约后固定源文件并校验全文件摘要。所有成员均通过格式和摘要检查后才创建目录，
+逐文件提交时保留已有文件。发现同名同长但摘要不同的成员即报冲突。
+
+worker 关闭源后回报结果。supervisor 检查状态、数量和每个暂存路径，等其正常退出，
+复查恢复标记，由 Files 完成同步并释放写租约，最后解除准入屏障。正常拒绝的载荷
+打印 `boot installation incomplete`，无暂存路径交给后续包安装。通信中断、worker
+异常及清理失败保留恢复门禁。通过检查的 XPK 仍逐个交给独立的 xypm 维护会话。
+单文件替换只保证该文件的提交，写盘中途失败时可在下次启动按摘要重试。
 
 ## 6. 实测基线（2026-11-05）
 

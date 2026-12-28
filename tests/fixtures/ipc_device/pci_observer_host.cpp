@@ -8,11 +8,11 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
-#include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 using namespace xos;
+extern "C" { alignas(page_size) u8 host_aperture[device_max_grants * page_size]; }
 namespace {
 u32 config[64]{};
 u32 peer_config[64]{};
@@ -122,10 +122,10 @@ void out_word(u16 port, u16 value) {
 namespace xos {
 memory_result map_pci_device_page(u64 address, u64 physical) {
     if (fail_map) return memory_result::out_of_memory;
-    assert(!mapped_address && address >= 0x32000000 && address < 0x33000000);
-    void* page = mmap(reinterpret_cast<void*>(address), page_size, PROT_READ | PROT_WRITE,
-                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    assert(page == reinterpret_cast<void*>(address));
+    const auto begin = reinterpret_cast<u64>(host_aperture);
+    assert(!mapped_address && address >= begin && address - begin < sizeof(host_aperture));
+    assert(address % page_size == 0);
+    std::memset(reinterpret_cast<void*>(address), 0, page_size);
     mapped_address = address; mapped_physical = physical; ++maps;
     *reinterpret_cast<volatile u8*>(address + 20) = initial_status;
     return memory_result::none;
@@ -133,7 +133,7 @@ memory_result map_pci_device_page(u64 address, u64 physical) {
 memory_result unmap_page(u64 address) {
     assert(address == mapped_address);
     if (fail_unmap) return memory_result::invalid;
-    assert(munmap(reinterpret_cast<void*>(address), page_size) == 0);
+    std::memset(reinterpret_cast<void*>(address), 0xff, page_size);
     mapped_address = mapped_physical = 0; ++unmaps;
     return memory_result::none;
 }

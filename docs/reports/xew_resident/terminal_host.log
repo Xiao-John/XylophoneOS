@@ -1,0 +1,6 @@
+xew: initialized instance=fresh instance work_mib=512
+xew: Ctrl-] stops the VM forcibly. Run sync in Xsh first.
+xew: state=starting operation=start profile=apple_vz_aarch64_v1 instance=CD661A3C-7C22-4552-9A74-B002752A2699 time_ns=70485628992500
+xew: state=running isa=aarch64 profile=apple_vz_aarch64_v1 instance=CD661A3C-7C22-4552-9A74-B002752A2699 time_ns=70485973592375
+xew: state=stopping mode=force signal=2 profile=apple_vz_aarch64_v1 instance=CD661A3C-7C22-4552-9A74-B002752A2699 time_ns=70487758060333
+xew: state=stopped reason=forced_stop sync=unconfirmed profile=apple_vz_aarch64_v1 instance=CD661A3C-7C22-4552-9A74-B002752A2699 time_ns=70487766247416

@@ -1,0 +1,215 @@
+UEFI firmware (version edk2-stable202408-prebuilt.qemu.org built at 16:28:50 on Sep 12 2024)
+ArmTrngLib could not be correctly initialized.
+Error: Image at 0005FDB6000 start failed: 00000001
+Error: Image at 0005FD6D000 start failed: Not Found
+Error: Image at 0005FCBA000 start failed: Unsupported
+Error: Image at 0005FC3F000 start failed: Not Found
+Error: Image at 0005FB65000 start failed: Aborted
+Tpm2SubmitCommand - Tcg2 - Not Found
+Tpm2GetCapabilityPcrs fail!
+Tpm2SubmitCommand - Tcg2 - Not Found
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x1,0x0)
+BdsDxe: starting Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x1,0x0)
+[uefi] XOS UEFI loader starting
+[uefi] exiting boot services
+[boot] event=kernel_enter arch=aarch64 build=394e408f14e612e7
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[arm] el=1 mmu=on wx=verified regions=11 identity=off
+[arm] probe=ro_write origin=4 esr=0x000000009600004f far=0xffff000042034000 elr=0xffff0000420020d0
+[arm] probe=nx_fetch origin=4 esr=0x000000008600000f far=0xffff00004208f000 elr=0xffff00004208f000
+[arm] probe=stack_guard origin=4 esr=0x0000000096000047 far=0xffff00004226c000 elr=0xffff0000420020d0
+[mem] event=initialized pages=121469 free_pages=120717 high=0x0000000060000000
+[physical-memory] high_page=pass minimum=0x0000000020000000 physical=0x00000000422f0000 managed_bytes=497537024 metadata_bytes=520192
+[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range
+[cow1-probe] page_tables=pass
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x00000000422f0000
+[virt] pci=ecam functions=2 dma=trusted-files
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=created pid=9 name=console bootstrap=trusted_segments
+[task] event=ready count=9
+[virt] gic=v2 timer=cntv ppi=27 tick_ns=10000000
+[boot] result=ready stage=E04
+[sched] event=start tasks=9
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+[virt] pl011 owner=el0
+[arm] el0 ipc=length+pointer rejected
+[task] event=fault pid=5 vector=14 elr=0x0000000040000008 far=0xffff000042000000 result=killed tid=5
+[task] event=reclaimed pid=5 pages=11
+[arm] el0 exit=clean
+[task] event=reclaimed pid=6 pages=11
+[arm] el0 ipc=ping
+[arm] el0 context=tls+simd+gpr pass fpcr+fpsr=preserved
+[files] hello.elf present bytes=13304
+
+Welcome to Xshell | XylophoneOS
+AArch64 native   help: commands   trace on: diagnostics
+
+xsh> demo quiet
+[sup] demo tasks stopped
+xsh> trace on
+xsh: trace on
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-file /arm/pc.elf
+elf: rejected reason=target
+xsh: /arm/pc.elf: incompatible target or format (format=target, error=-2)
+xsh> exec-file /arm/unaligned.elf
+elf: rejected reason=entry
+xsh: /arm/unaligned.elf: not executable (format=entry, error=-2)
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-file /arm/native.elf bad_svc
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x0000000042301000
+[loader] started pid=10 file=/arm/native.elf
+[process] event=wait_blocked parent=7 child=10
+ARM_SVC_NEGATIVE
+[task] event=fault pid=10 vector=13 elr=0x0000000040000adc result=killed tid=10
+[task] event=reclaimed pid=10 pages=51
+[wait] pid=10 kind=faulted code=0 vector=13 address=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-file /arm/native.elf virt
+[process] event=started pid=11 parent=7
+[process] pid=11 address_space=0x0000000042301000
+[loader] started pid=11 file=/arm/native.elf
+[process] event=wait_blocked parent=7 child=11
+ARM_DEVICE_PASS bootstrap=denied block=denied
+ARM_CLOCK_PASS realtime_ns=1704067207520000000
+ARM_VM_PASS wx=denied rx=42,43 demand=zero reclaim=stable
+ARM_THREADS_PASS tls=isolated wait=woken timeout=expired join=64bit
+ARM_SDK_PASS files=sync
+ARM_SDK_FINI
+[task] event=reclaimed pid=11 pages=51
+[wait] pid=11 kind=exited code=0
+xsh> cat /arm/proof.txt
+hello from native AArch64
+xsh> sync
+[files] sync=ok
+xsh> files-resources
+[files-resources] at_ns=2570000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535654400/535805952
+[storage] backend=virtio at_ns=2580000000 ready=1 failed=0 readonly=0 saturated=0 last_sectors_512=1048576 logical_bytes=512
+[storage-queue] descriptors=8 in_flight=0 avail=124 used=124 submitted=124 completed=124 failures=0
+[storage-flush] submitted=14 succeeded=14
+[storage-reset] attempts=1 confirmed=1 last_confirmed=1 last_io=0 last_close=unknown kernel_dma_reclamation=unobserved
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-file /arm/indirect.elf
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x0000000042301000
+[loader] started pid=12 file=/arm/indirect.elf
+[process] event=wait_blocked parent=7 child=12
+ARM_INDIRECT_PASS blr=ok br=ok ticks>=64
+[task] event=reclaimed pid=12 pages=45
+[wait] pid=12 kind=exited code=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-file /arm/layout.elf
+[process] event=started pid=13 parent=7
+[process] pid=13 address_space=0x0000000042301000
+[loader] started pid=13 file=/arm/layout.elf
+[process] event=wait_blocked parent=7 child=13
+ARM_TLS_LAYOUT_PASS tdata=8 tbss=64 reuse=3
+[task] event=reclaimed pid=13 pages=47
+[wait] pid=13 kind=exited code=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-file /bin/demand_zero.elf basic
+[process] event=started pid=14 parent=7
+[process] pid=14 address_space=0x0000000042301000
+[loader] started pid=14 file=/bin/demand_zero.elf
+[process] event=wait_blocked parent=7 child=14
+F22_DEMAND_CPU_OK
+F22_DEMAND_COPYIN_OK
+F22_DEMAND_COPYOUT_OK
+F22_DEMAND_BAD_TAIL_OK
+F22_DEMAND_LIFECYCLE_OK
+[task] event=reclaimed pid=14 pages=47
+[wait] pid=14 kind=exited code=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-driver /bin/demand_zero.elf budget
+[process] event=started pid=15 parent=7
+[process] pid=15 address_space=0x0000000042301000
+[loader] started pid=15 file=/bin/demand_zero.elf
+[process] event=wait_blocked parent=7 child=15
+[process] event=fork_prepared pid=16 parent=15 depth=1 pages=41
+[process] event=fork_committed pid=16 parent=15
+[process] event=wait_blocked parent=15 child=16
+[task] event=reclaimed pid=16 pages=47
+F22_DEMAND_BUDGET_ROLLBACK_OK
+[task] event=reclaimed pid=15 pages=47
+[wait] pid=15 kind=exited code=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-file /bin/demand_zero.elf wait_word
+[process] event=started pid=17 parent=7
+[process] pid=17 address_space=0x0000000042301000
+[loader] started pid=17 file=/bin/demand_zero.elf
+[process] event=wait_blocked parent=7 child=17
+F22_DEMAND_WAIT_WORD_OK
+[task] event=reclaimed pid=17 pages=47
+[wait] pid=17 kind=exited code=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-driver /bin/demand_zero.elf fork
+[process] event=started pid=18 parent=7
+[process] pid=18 address_space=0x0000000042301000
+[loader] started pid=18 file=/bin/demand_zero.elf
+[process] event=wait_blocked parent=7 child=18
+[process] event=fork_prepared pid=19 parent=18 depth=1 pages=42
+[process] event=fork_committed pid=19 parent=18
+[process] event=wait_blocked parent=18 child=19
+[task] event=reclaimed pid=19 pages=52
+F22_DEMAND_FORK_OK
+[task] event=reclaimed pid=18 pages=47
+[wait] pid=18 kind=exited code=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-file /bin/demand_zero.elf fault_read_only
+[process] event=started pid=20 parent=7
+[process] pid=20 address_space=0x0000000042301000
+[loader] started pid=20 file=/bin/demand_zero.elf
+[process] event=wait_blocked parent=7 child=20
+F22_DEMAND_FAULT_READ_ONLY
+[task] event=fault pid=20 vector=14 elr=0x00000000400015f0 far=0x0000100000000000 result=killed tid=25
+[task] event=reclaimed pid=20 pages=47
+[wait] pid=20 kind=faulted code=0 vector=14 address=17592186044416
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> stats
+[resources] free=120223 tasks=3 completions=0
+xsh> exec-file /bin/demand_zero.elf fault_nx
+[process] event=started pid=21 parent=7
+[process] pid=21 address_space=0x0000000042301000
+[loader] started pid=F22_DEMAND_FAULT_NX
+[task] event=fault pid=21 vector=14 elr=0x0000100000000000 far=0x0000100000000000 result=killed tid=26
+[task] event=reclaimed pid=21 pages=51
+21 file=/bin/demand_zero.elf
+[wait] pid=21 kind=faulted code=0 vector=14 address=17592186044416
+xsh> 

@@ -1,5 +1,49 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-27 · AArch64 原生环境与双目标引导
+
+单核 QEMU `virt-10.0` 已从 AAVMF 进入高地址 EL1 和 EL0 Xsh。
+`make run_aarch64_work` 启动可持久化的独立工作盘。默认 `make run_aarch64`
+禁用工作盘 DMA，进入维护环境。共享调度、IPC、VM/COW、用户态串口、
+Files/Virtio 和独立静态 SDK 已通过 5 次启动、14 项原生检查，
+包括在 Apple VZ 复现并修复的[间接分支抢占回归](reports/aarch64_indirect_preemption/README.md)。
+
+`make smoke_boot_work` 对 ARM 和 PC 各使用两份独立构建。直接 EFI、GRUB EFI、
+双向回退、拒绝坏输入、返回固件和 PC BIOS 共 44 个用例通过。
+`make smoke_boot_delivery` 另测 4 项 BIOS 完整内核和 13 项安装介质行为。
+PC 的启动安装使用内置维护 worker 写入受保护目录，启动恢复检查先于安装。
+操作见[引导管理](boot_manager.md)与[独立程序示例](e04_loader_sdk.md#在-aarch64-工作盘上运行独立程序)。
+[计划对照](plans/aarch64.md) · [工作记录](work_log/102f8278_aarch64_native.md) ·
+[构建与串口证据](reports/aarch64_native/README.md)
+
+## 2026-12-27 · XEW Apple Silicon
+
+在 Apple Silicon macOS 上运行 `make run_xew` 进入 AArch64 Xsh。独立 Apple EFI
+配置、EL0 Virtio console、Files 工作盘同步和冷启动读回已在 Virtualization.framework
+上通过实测。支持 `build/xew exec hello`、文件导入导出和客体同步回执。
+`build/xew start` 启动常驻 VM，`build/xew attach` 或 TTY 下的裸 `build/xew` 接入同一代 Xsh。
+按 Ctrl-] 断开后可以继续输入半行命令、编辑文件或等待子进程。常驻实例支持暂停与恢复，
+`stop` 等待同步回执，`last-exit` 核对最终记录。独占 `build/xew run` 仍须先在 Xsh
+执行 `sync`，再按 Ctrl-] 强停。
+
+`make package_xew` 生成 `build/xew_apple_silicon.zip`。解压后可依次执行
+`./xew start`、`./xew attach`，断开后执行 `./xew exec hello`、`./xew stop`。
+新实例可用 `printf 'hello\n' | ./xew exec -i cat` 传入标准输入，按次和常驻均可用。
+输入先读到 EOF，最多 60 KiB。旧工作盘可用 `./xew import xew_guest/user_cat.elf cat` 补装。
+512 MiB 工作盘首次实占 2 MiB。[最新实机结果](reports/xew_stdin/README.md)包含 36 组 Apple
+回归、8 组独立包检查，以及同一代 VM 的 72 次 60 KiB 往返和旧实例升级回退。
+
+[使用说明](../tools/xew_macos/README.md) · [控制台](reports/xew_apple_vz/README.md) ·
+[命令实测](reports/xew_agent/README.md) · [常驻会话](reports/xew_resident/README.md) ·
+[独立包](reports/xew_package/README.md) · [常驻终端实测](reports/xew_console/README.md)
+
+## 2026-12-25 · 双目标启动与 virt A1
+
+AArch64 virt 已进入高地址 EL1，真实权限异常、物理页、共享 VM 与 COW 页表自检通过。
+同盘 x86-64 与 AArch64 的直接 EFI、GRUB EFI、手动选槽及 CRC 回退通过 16 个客体。
+操作见[引导管理](boot_manager.md)，分阶段验收见[移植计划](plans/aarch64.md)、
+[引导记录](work_log/11d48d40_dual_boot_manager.md)和[运行时记录](work_log/c8caf44b_aarch64_virt_runtime.md)。
+
 ## 2026-12-24 · 开放 PR 组合
 
 初始 29 项 PR 已按依赖整合，MITNC #697 先行合入，其余 28 项由 #698
@@ -521,9 +565,8 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
   含 **Qt 静态资产**（用户指令）。[回执](releases/release_0_0_2_1103.json)、
   [发行说明](releases/0.0.2-1103.md)、[playbook](releases/playbook.md)。
   0.0.1-1026 仍可下载（历史）。流程脚本：`scripts/release_pipeline.sh`。
-- 宪法 xos_plan v1.7：C28 驱动纯洁性、C29 时间域、C30 命名归属、C31 建设基础
-  而非制造已经完成的假象；v1.7 删除 localpilot 隔离表述（`localpilot/` 已移出主
-  工作区）。
+- 宪法 xos_plan v1.8：C02/C23 修订为正式支持 x86-64 与 AArch64 双目标 ISA，并将 UEFI
+  确立为双架构统一引导方向（保留既有 BIOS 基线直至 UEFI 替代验收完成）；既有 C28–C31 保持。
 - ABI 有 79 个已分配 syscall（`docs_consistency` 实测）。sys67 匿名 VM 已实现，
   涵盖 VM1/VM2 和恢复后的 VM3 限定客体场景，完整资格待验。sys112 支撑用户态
   VirtIO-Net 纵切。sys20 wait-any、sys35 当前线程 TLS 和 sys51 有界退出清理
@@ -583,6 +626,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
+| XEW Apple Silicon | `codex/xew_apple_silicon` 维护 Apple VZ profile、EL0 控制台与宿主通道、Swift 命令、独立包和专项验收。常驻 Xsh、交还、有限标准输入和 SDK 示例已完成。见 [1937c3ce](work_log/1937c3ce_xew_resident_xsh_console_attachment.md) 与 [3303a41e](work_log/3303a41e_xew_bounded_stdin_for_native_commands.md)。 |
 | F20/F31 整机观测 | ECS参考档联合峰值、交互尾延迟、XOS内重建与新产物启动；既有局部客体不替代整机结果。 |
 | F22 文件映射 | 线程化provider、fork继承映射、F26应用卷mmap与共享可写映射/持久写回，按真实消费者继续。 |
 | F23 对象组合 | 已完成的Files/IPC/FD模块保持独立证据；按下游实际瓶颈推进跨服务容量组合，新1280 description档尚无客体资格。 |

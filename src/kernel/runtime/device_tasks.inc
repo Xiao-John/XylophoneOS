@@ -87,13 +87,22 @@ bool device_grant_authorized(void*, u64 issuer, u64 target) {
     return child && child->state == task_state::building && !child->closing && !child->replacement_pending;
 }
 bool device_bootstrap_authorized(void*, u64 issuer, u64 target) {
+#if XOS_USER_CONSOLE
+    bool stream = console_pid && issuer == console_pid;
+#if XOS_HOST_AGENT
+    stream = stream || (host_agent_pid && issuer == host_agent_pid);
+#endif
+    if (active_process() && stream && active_process()->pid == issuer &&
+        target == issuer && active_process()->image_generation == 1 && !active_process()->closing &&
+        !active_process()->replacement_pending) return true;
+#endif
     return active_process() && files_pid && active_process()->pid == files_pid && issuer == files_pid && target == files_pid &&
         active_process()->block_access && !active_process()->supervisor && !active_process()->closing && !active_process()->replacement_pending;
 }
 i64 device_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_inspect(instance, rights, out);
 }
-#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE || XOS_USER_CONSOLE
 i64 device_bootstrap_inspect_backend(void*, u64 instance, u64 rights, device_grants::description& out) {
     return platform::device_bootstrap_inspect(instance, rights, out);
 }
@@ -170,7 +179,7 @@ void device_revoke_process(u64 pid) { device_store.revoke_process(device_backend
 
 i64 device_bootstrap_claim(device_output& out) {
     if (!active_process() || !device_bootstrap_authorized(nullptr, active_process()->pid, active_process()->pid)) return device_denied;
-#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
+#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE || XOS_USER_CONSOLE
     // This configuration comes from the system build, never from the request,
     // executable name, environment, or an untrusted self-reported role.
     auto bootstrap_backend = device_backend;
@@ -178,11 +187,29 @@ i64 device_bootstrap_claim(device_output& out) {
     // store.grant checks the sealed caller and existing owner before inspect
     // may pause firmware DMA. Repeated claims cannot reset an active grant.
     bootstrap_backend.inspect = device_bootstrap_inspect_backend;
-#if XOS_BLOCK_NVME_INSTANCE
+#if XOS_USER_CONSOLE
+    if (active_process()->pid == console_pid) {
+        const u64 console = platform::console_device_instance();
+        if (!console) return device_no_device;
+        const device_grant_input serial{console_pid, console, platform::console_device_rights(), 0};
+        return device_store.grant(bootstrap_backend, console_pid, serial, out);
+    }
+#if XOS_HOST_AGENT
+    if (active_process()->pid == host_agent_pid) {
+        const u64 channel = platform::host_channel_instance();
+        if (!channel) return device_no_device;
+        const device_grant_input grant{host_agent_pid, channel,
+            device_right_query | device_right_mmio | device_right_dma, 0};
+        return device_store.grant(bootstrap_backend, host_agent_pid, grant, out);
+    }
+#endif
+    const u64 instance = platform::work_device_instance();
+#elif XOS_BLOCK_NVME_INSTANCE
     constexpr u64 instance = XOS_BLOCK_NVME_INSTANCE;
 #else
     constexpr u64 instance = XOS_BLOCK_VIRTIO_INSTANCE;
 #endif
+    if (!instance) return device_no_device;
     const device_grant_input grant{files_pid, instance,
         device_right_query | device_right_mmio | device_right_dma, 0};
     return device_store.grant(bootstrap_backend, files_pid, grant, out);
@@ -200,9 +227,9 @@ union device_input_snapshot {
     device_irq_input irq;
 };
 i64 read_device_request(interrupt_frame* frame, device_request& request, device_input_snapshot& input) {
-    if (frame->rsi || frame->rdx || (frame->rdi & 7)) return device_invalid;
-    if (!user_range_ok(frame->rdi, sizeof(request), false)) return device_fault;
-    copy_from_user(&request, frame->rdi, sizeof(request));
+    if (frame->second || frame->third || (frame->first & 7)) return device_invalid;
+    if (!user_range_ok(frame->first, sizeof(request), false)) return device_fault;
+    copy_from_user(&request, frame->first, sizeof(request));
     const auto operation = static_cast<u32>(request.operation);
     if (request.version != 1 || request.size != sizeof(request) || request.flags || request.reserved ||
         operation < 1 || operation > 12 || (request.deadline_ns && request.operation != device_operation::irq_wait))
@@ -243,7 +270,7 @@ void* device_authorize_syscall(interrupt_frame* frame) {
     device_input_snapshot input{};
     device_output out{};
     i64 result = read_device_request(frame, request, input);
-    if (result) { frame->rax = static_cast<u64>(result); return frame; }
+    if (result) { frame->result = static_cast<u64>(result); return frame; }
     const u64 pid = active_process()->pid, token = request.object_token;
     switch (request.operation) {
     case device_operation::grant: result = device_store.grant(device_backend, pid, input.grant, out); break;
@@ -278,5 +305,5 @@ void* device_authorize_syscall(interrupt_frame* frame) {
         else { if (result) out = {}; copy_to_user(request.output_address, &out, sizeof(out)); }
         active_thread()->ipc_v1_pins[0].clear();
     }
-    frame->rax = static_cast<u64>(result); return frame;
+    frame->result = static_cast<u64>(result); return frame;
 }

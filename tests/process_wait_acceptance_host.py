@@ -28,7 +28,7 @@ def main():
     output.mkdir(parents=True, exist_ok=False)
     paths = [Path(__file__).resolve(), ROOT / 'tests/process_wait_any_guest.py',
              ROOT / 'tests/shell_launch_support.py', ROOT / 'tests/kernel_process_wait_race_test.py',
-             ROOT / 'tests/fixtures/process_wait/probe.cpp', ROOT / 'src/kernel/arch/x86_64/tasks.cpp',
+             ROOT / 'tests/fixtures/process_wait/probe.cpp', ROOT / 'src/kernel/runtime/tasks.cpp',
              ROOT / 'src/shared/include/xos/process_abi.hpp', ROOT / 'src/shared/include/xos/abi_types.hpp']
     inputs = {str(path.relative_to(ROOT)): sha(path) for path in paths}
     report = {'status': 'failed', 'sources': inputs, 'guest': 'not_run', 'results': [],
@@ -123,7 +123,7 @@ def main():
         # Mutate a private source copy only after extraction, when the compiler
         # starts. The real host harness must report the bytes it compiled.
         source_copy = output / 'tasks.cpp'
-        source_copy.write_bytes((ROOT / 'src/kernel/arch/x86_64/tasks.cpp').read_bytes())
+        source_copy.write_bytes((ROOT / 'src/kernel/runtime/tasks.cpp').read_bytes())
         original_sha = sha(source_copy)
         wrapper = output / 'mutating_cxx'
         wrapper.write_text('#!' + sys.executable + '\nimport os,sys\nfrom pathlib import Path\n'

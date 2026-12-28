@@ -45,6 +45,8 @@ i64 syscall(u64 number, u64, u64, u64) {
 }
 extern "C" void xos_file_session_lock() {}
 extern "C" void xos_file_session_unlock() {}
+// Mach-O needs the fallback symbol. Only the full session exchange is valid here.
+extern "C" xos::u32 xos_file_request_id() { std::abort(); }
 extern "C" xos::i64 xos_file_session_lock_until(xos::u64) { return 0; }
 extern "C" xos::i64 xos_file_session_exchange(const xos::file::request* input,
                                               xos::file::response* output) {

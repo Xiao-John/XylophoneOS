@@ -18,8 +18,8 @@ def main():
     parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
     out = args.output.resolve(); out.mkdir(parents=True, exist_ok=True)
-    source = (ROOT / 'src/kernel/arch/x86_64/tasks.cpp').read_text()
-    budget = (ROOT / 'src/kernel/arch/x86_64/process_budget_tasks.inc').read_text()
+    source = (ROOT / 'src/kernel/runtime/tasks.cpp').read_text()
+    budget = (ROOT / 'src/kernel/runtime/process_budget_tasks.inc').read_text()
     records = '\n'.join(definition(source, name).rstrip() + ';' for name in (
         'enum class task_state : u32', 'struct endpoint_record', 'struct ipc_connection_record', 'struct ipc_name_record'))
     records += definition(budget, 'struct process_budget_domain').rstrip() + ';\n'
@@ -48,7 +48,7 @@ i64 dispatch(u64 first, u64 second, u64 third) {
     if args.sanitize:
         environment['ASAN_OPTIONS'] = 'detect_leaks=0:abort_on_error=1'
         environment['UBSAN_OPTIONS'] = 'halt_on_error=1:print_stacktrace=1'
-    inputs = ['src/kernel/arch/x86_64/tasks.cpp', 'src/kernel/arch/x86_64/process_budget_tasks.inc',
+    inputs = ['src/kernel/runtime/tasks.cpp', 'src/kernel/runtime/process_budget_tasks.inc',
               'src/shared/include/xos/ipc_peer_budget_abi.hpp', 'src/shared/include/xos/process_abi.hpp',
               'src/user/include/xos/sdk.hpp', 'tests/fixtures/ipc_peer_budget_host.cpp',
               'tests/ipc_peer_budget_host.py', 'tests/kernel_process_wait_race_test.py']

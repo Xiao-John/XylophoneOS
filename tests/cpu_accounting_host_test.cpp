@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "core/cpu_accounting.hpp"
+#include "core/realtime.hpp"
 #include <cassert>
 #include <cstdio>
 
 int main() {
     using namespace xos;
+    clock::realtime_origin origin;
+    assert(origin.read(0) == realtime_error_io);
+    assert(origin.set(1, 100));
+    assert(origin.read(99) == realtime_error_io);
+    assert(origin.read(101) == 1000000001);
+    assert(origin.read(~u64{0}) == realtime_error_io);
+    constexpr u64 maximum = (~u64{0}) >> 1;
+    assert(origin.set(maximum / 1000000000, 0));
+    assert(origin.read(maximum % 1000000000) == static_cast<i64>(maximum));
+    assert(origin.read(maximum % 1000000000 + 1) == realtime_error_io);
+    assert(!origin.set(maximum / 1000000000 + 1, 0));
+    assert(origin.read(0) == realtime_error_io);
     cpu_totals first{}, first_thread{}, other_thread{}, second{}, second_thread{};
     cpu_accounting usage;
     usage.valid = true;

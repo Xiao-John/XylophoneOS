@@ -23,7 +23,7 @@ struct host_leaf { u64 space, address, physical; };
 host_leaf leaves[64];
 u32 references[ipc_v1_max_grants_system], removals, backing_frees;
 constexpr u64 physical_base = 0x900000;
-memory_result vm_remove_page_in(u64 space, u64 address, u64* physical) {
+memory_result vm_detach_page_in(u64 space, u64 address, u64* physical) {
     for (auto& leaf : leaves) if (leaf.space == space && leaf.address == address) {
         *physical = leaf.physical; leaf = {}; ++removals; return memory_result::none;
     }
@@ -36,6 +36,7 @@ memory_result release_user_page(u64 physical) {
     if (!--references[slot]) ++backing_frees;
     return memory_result::none;
 }
+memory_result vm_install_page_in(u64, u64, u64, vm_page_protection) { std::abort(); }
 void vm_prune_empty_page_tables_in(u64, u64) {}
 }
 namespace xos::arch {
@@ -46,6 +47,7 @@ process_record tasks[4];
 thread_record threads[thread_max_total];
 process_record* current;
 thread_record* current_thread;
+process_record* active_process() { return current; }
 ipc_v1_grant_record ipc_v1_grants[ipc_v1_max_grants_system];
 ipc_v1_grant_handle_record ipc_v1_grant_handles[ipc_v1_max_grants_system * ipc_v1_max_handles_per_process];
 ipc_v1_grant_mapping_record ipc_v1_grant_mappings[ipc_v1_max_grant_mappings_system];
@@ -174,8 +176,8 @@ void owner_first_and_close() {
 namespace xos::sdk {
 i64 syscall(u64 number, u64 first, u64 second, u64 third) {
     assert(number == sys_ipc_v1);
-    arch::interrupt_frame frame{}; frame.rdi = first; frame.rsi = second; frame.rdx = third;
-    arch::ipc_v1_syscall(&frame); return static_cast<i64>(frame.rax);
+    arch::interrupt_frame frame{}; frame.first = first; frame.second = second; frame.third = third;
+    arch::ipc_v1_syscall(&frame); return static_cast<i64>(frame.result);
 }
 }
 int main() {

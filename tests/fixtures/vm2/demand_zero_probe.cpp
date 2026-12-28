@@ -124,6 +124,10 @@ void basic() {
     same_pages(initial, "commit_parity_reclaims_data_and_tables");
 
     const auto pipe = open_pipe();
+    // F23 charges the live pipe object to the kernel allocator. Compare
+    // activation with that object present, then require full recovery on close.
+    const auto pipe_open = sample();
+    expect(pipe_open.process_user_pages, initial.process_user_pages, "pipe_not_user_memory");
     reserve(base, 9);
     expect(vm(vm_operation::demand_zero, base + 9 * page, 1, vm_protection::read), vm_error_unmapped, "activate_without_reservation");
     expect(vm(vm_operation::demand_zero, base, 1), vm_error_invalid, "activate_without_rights");
@@ -132,7 +136,7 @@ void basic() {
     activate(base + page, 6);
     activate(base + 8 * page, 1);
     expect(vm(vm_operation::demand_zero, base, 1, vm_protection::read), vm_error_busy, "activate_already_lazy");
-    same_pages(initial, "activation_has_no_resident_pages");
+    same_pages(pipe_open, "activation_has_no_resident_pages");
 
     need(word(base) == 0, "read_only_first_access_zero");
     need(word(base + page) == 0, "read_write_first_access_zero");
@@ -200,18 +204,51 @@ void basic() {
     sdk::print("F22_DEMAND_LIFECYCLE_OK\n");
 }
 
+i64 now();
+void commit_and_wait(i64 child) {
+    if (child < 0) fail("fork_prepare", child);
+    file::client files;
+    need(files.init(), "fork_files_init");
+    i64 cloned = static_cast<i64>(file::status::would_block);
+    const i64 end = now() + 2'000'000'000;
+    while (cloned == static_cast<i64>(file::status::would_block) && now() < end) {
+        cloned = files.clone_session(static_cast<u64>(child));
+        if (cloned == static_cast<i64>(file::status::would_block)) sdk::yield();
+    }
+    expect(cloned, 0, "fork_clone_files");
+    expect(sdk::syscall(sys_process_fork_commit, static_cast<u64>(child)), 0, "fork_commit");
+    process_status completion{};
+    expect(sdk::wait(static_cast<u64>(child), completion), 0, "fork_wait");
+    need(completion.outcome == process_outcome::exited && completion.code == 0, "fork_child_success");
+}
+
+// Xsh installs a root budget before launch. Exercise narrowing in a real
+// child and require the inherited domain and the new domain to coexist.
 void tree_budget() {
+    const auto parent = budget();
+    need(parent.domain_id && parent.owner_pid == sdk::pid(), "root_budget");
+    const i64 child = sdk::syscall(sys_process_fork_prepare);
+    if (child) {
+        commit_and_wait(child);
+        need(budget().domain_id == parent.domain_id, "root_preserved");
+        sdk::print("F22_DEMAND_BUDGET_ROLLBACK_OK\n");
+        return;
+    }
     reserve(base, 2);
     activate(base, 2);
     const auto pipe = open_pipe();
-    const auto unbudgeted = budget();
-    const auto owned = unbudgeted.attributed;
-    need(unbudgeted.domain_id == 0, "budget_starts_unconstrained");
+    const auto inherited = budget();
+    const auto owned = inherited.attributed;
+    need(inherited.domain_id == parent.domain_id && inherited.owner_pid == parent.pid, "budget_inherited");
     const u64 limit = owned.pages + 1;
     expect(sdk::set_process_budget(sdk::pid(), {1, limit, 1, owned.ipc_objects, owned.names, owned.pipes}), 0, "budget_set");
     const auto before = sample();
     const auto capped = budget();
-    need(capped.domain_id && capped.usage.pages == owned.pages && before.free_pages > 32, "budget_pressure_with_free_memory");
+    need(capped.domain_id && capped.domain_id != parent.domain_id && capped.owner_pid == sdk::pid() &&
+         capped.usage.pages == owned.pages && before.free_pages > 32, "budget_pressure_with_free_memory");
+    process_budget_snapshot ancestor{};
+    expect(sdk::query_process_budget(sdk::pid(), ancestor, parent.domain_id), 0, "budget_ancestor_query");
+    need(ancestor.domain_id == parent.domain_id && ancestor.owner_pid == parent.pid, "budget_retains_root");
 
     constexpr u64 destination = base + page - 5;
     write_payload(pipe);
@@ -229,7 +266,7 @@ void tree_budget() {
     expect(vm(vm_operation::unmap, base, 2), 0, "unmap_budgeted_range");
     need(budget().usage.pages == owned.pages, "unmap_returns_budget_credit");
     close_pipe(pipe);
-    sdk::print("F22_DEMAND_BUDGET_ROLLBACK_OK\n");
+    sdk::exit(0);
 }
 
 i64 now() {
@@ -242,12 +279,17 @@ extern "C" [[noreturn]] void demand_wait_worker(u32* target) {
     const i64 result = thread::wait(target, 0);
     const i64 begun = sdk::syscall(sys_thread_begin_exit);
     (void)sdk::syscall(sys_thread_exit, static_cast<u64>(begun < 0 ? begun : result));
-    for (;;) __asm__ volatile("ud2");
+    __builtin_trap();
 }
 
 extern "C" void demand_wait_enter();
+#if defined(__aarch64__)
+__asm__(".text\n.globl demand_wait_enter\ndemand_wait_enter:\n"
+        "mov x29, xzr\nbl demand_wait_worker\nbrk #1\n");
+#else
 __asm__(".text\n.globl demand_wait_enter\ndemand_wait_enter:\n"
         "cld\nxor %ebp,%ebp\nand $-16,%rsp\ncall demand_wait_worker\nud2\n");
+#endif
 
 void pinned_wait_word() {
     expect(thread::enable(), 0, "wait_thread_profile");
@@ -306,20 +348,7 @@ void fork_isolation() {
         expect(sample().process_user_pages, before.process_user_pages + 1, "child_lazy_fault_charges_own_page");
         sdk::exit(0);
     }
-    if (child < 0) fail("fork_prepare", child);
-    file::client files;
-    need(files.init(), "fork_files_init");
-    i64 cloned = static_cast<i64>(file::status::would_block);
-    const i64 end = now() + 2'000'000'000;
-    while (cloned == static_cast<i64>(file::status::would_block) && now() < end) {
-        cloned = files.clone_session(static_cast<u64>(child));
-        if (cloned == static_cast<i64>(file::status::would_block)) sdk::yield();
-    }
-    expect(cloned, 0, "fork_clone_files");
-    expect(sdk::syscall(sys_process_fork_commit, static_cast<u64>(child)), 0, "fork_commit");
-    process_status completion{};
-    expect(sdk::wait(static_cast<u64>(child), completion), 0, "fork_wait");
-    need(completion.outcome == process_outcome::exited && completion.code == 0, "fork_child_success");
+    commit_and_wait(child);
     expect(sample().process_user_pages, before.process_user_pages, "child_fault_leaves_parent_nonresident");
     need(word(base) == sentinel && word(base + page) == 0, "fork_private_writes_stay_isolated");
     expect(vm(vm_operation::unmap, base, 2), 0, "fork_unmap");
@@ -337,7 +366,12 @@ void fork_isolation() {
 [[noreturn]] void execute_nx() {
     reserve(base, 1);
     activate(base, 1);
-    *bytes(base) = 0xc3; // A return instruction detects accidental execute permission.
+    // A return instruction detects accidental execute permission.
+#if defined(__aarch64__)
+    *reinterpret_cast<volatile u32*>(base) = 0xd65f03c0;
+#else
+    *bytes(base) = 0xc3;
+#endif
     sdk::print("F22_DEMAND_FAULT_NX\n");
     reinterpret_cast<void (*)()>(base)();
     fail("execute_nx_did_not_fault", 0);

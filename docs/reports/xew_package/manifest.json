@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "5edbcbef12062900abadce739b12c97ee15eebe4e7ab3484dbd9fc6aed18158d",
+    "relocated_host.log": "318864617b2956149d2a15631acb55b9be8ad36f69a588142bdc5633d06be55a",
+    "relocated_serial.log": "ff8fd883268104fe94f18e910fff49bd5f99efa6c85ae20c961550d934d4750d",
+    "report.json": "89dde45653f43c7f7b43aff374428b6b0b0370a5506c2af85868dfcead881d79",
+    "suite.json": "98daa0a9c5f4630f81d363875ea483ec32030eeab807f6ad3ca078095327009b"
+  }
+}

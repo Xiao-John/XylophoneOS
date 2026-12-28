@@ -1,0 +1,4 @@
+xew: state=starting operation=start profile=apple_vz_aarch64_v1 instance=9A12D403-CBF6-49E0-AE71-E18083B3195D time_ns=68228420465083
+xew: state=running isa=aarch64 profile=apple_vz_aarch64_v1 instance=9A12D403-CBF6-49E0-AE71-E18083B3195D time_ns=68228740446041
+xew: state=stopping mode=force signal=15 profile=apple_vz_aarch64_v1 instance=9A12D403-CBF6-49E0-AE71-E18083B3195D time_ns=68233656427916
+xew: state=stopped reason=forced_stop sync=unconfirmed profile=apple_vz_aarch64_v1 instance=9A12D403-CBF6-49E0-AE71-E18083B3195D time_ns=68233662122875

@@ -1,0 +1,420 @@
+{
+  "status": "passed",
+  "system": {
+    "build_id": "60b6131cb3be2cd7",
+    "trusted": true,
+    "manifest": "2d3e56d9ccfa2408d35ec80d00579699236491ceb85210b8b6255aceda9efa0f",
+    "sdk": "1ff9053e3d422b927dca7d9b261d3a058d374ebae86d3bab06abd40d9cca932f",
+    "kernel": "e8e018022181720a060a0b214a934629878c8d2fe20432d196682f397f381dce",
+    "efi": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa"
+  },
+  "disabled": {
+    "build_id": "3c609145f2b44305",
+    "trusted": false,
+    "manifest": "af33888be184720eddd3b51d33ea3e628fdba020aecb6d281ad42ab0bd7b849f",
+    "sdk": "88680a634787df4ffeaf4a8da9cdc5a166d7cfdb7bfcd94895590395a8c0eb9c",
+    "kernel": "3ec9b279f0072793a3b0e170f2bfe9b568f691ee83b3e0ae0cc6379fb87bf87b",
+    "efi": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa"
+  },
+  "runner": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+  "checks": [
+    {
+      "name": "el0_preemption_ipc_context_and_isolation",
+      "spinner_ticks": [
+        40,
+        51
+      ],
+      "live_pids": [
+        2,
+        7,
+        8,
+        9
+      ],
+      "resources": [
+        120201,
+        4,
+        0
+      ],
+      "probe_reclaim_trace": true,
+      "status": "passed"
+    },
+    {
+      "name": "process_loader_wait_faults_and_reap",
+      "status": "passed",
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "elf_rejections": 4,
+      "isolated_faults": 3,
+      "pressure_pages": 65536,
+      "killed_pid": 91,
+      "foreground_cancelled": true,
+      "after": [
+        120223,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "reject_unassigned_svc",
+      "status": "passed",
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "after": [
+        120223,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "relocated_sdk",
+      "status": "passed",
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "realtime_ns": 1704067207800000000,
+      "flushes": 14,
+      "after": [
+        120223,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "indirect_branch_preemption",
+      "status": "passed",
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "after": [
+        120223,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "mixed_tls_alignment_and_worker_reuse",
+      "status": "passed",
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "after": [
+        120223,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "demand_zero_basic",
+      "mode": "basic",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_CPU_OK",
+        "F22_DEMAND_COPYIN_OK",
+        "F22_DEMAND_COPYOUT_OK",
+        "F22_DEMAND_BAD_TAIL_OK",
+        "F22_DEMAND_LIFECYCLE_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_budget",
+      "mode": "budget",
+      "entrance": "exec-driver",
+      "status": "passed",
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_BUDGET_ROLLBACK_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_wait_word",
+      "mode": "wait_word",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_WAIT_WORD_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_fork",
+      "mode": "fork",
+      "entrance": "exec-driver",
+      "status": "passed",
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FORK_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_fault_read_only",
+      "mode": "fault_read_only",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_READ_ONLY"
+      ]
+    },
+    {
+      "name": "demand_zero_fault_nx",
+      "mode": "fault_nx",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_NX"
+      ]
+    },
+    {
+      "name": "demand_zero_fault_decommit",
+      "mode": "fault_decommit",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        120223,
+        3,
+        0
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        120223,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_DECOMMIT"
+      ]
+    },
+    {
+      "name": "cold_restart_and_relaunch",
+      "status": "passed",
+      "before": [
+        120223,
+        3,
+        0
+      ],
+      "realtime_ns": 1704067207080000000,
+      "flushes": 16,
+      "after": [
+        120223,
+        3,
+        0
+      ]
+    }
+  ],
+  "programs": {
+    "native": {
+      "source": "a127212402ce1c9d29414372fa3bea7b88d39949d8d54c298d5056e867ea10c4",
+      "elf": "57f4c14b06de7515fb9ed4e9ebe9460e9e3b90c69f937e8ba4dd9c2054873908"
+    },
+    "indirect": {
+      "source": "5efc5a8c05f2fb732a7f4544422b5da8f5df86b04ad073d0e527210def931d3c",
+      "elf": "85461a81d4fbdb6c39689d761351182aa09ad0278a0b509bb83fe42997f27697"
+    },
+    "layout": {
+      "source": "fc5814570e577551d61fd9a74c866cdb5f148bf10102665003f4fdb7d9c9ce67",
+      "elf": "cf90ad7d46cbbfbd1064a8a794cd10b6521a373a24b6b4c9a7541820a64c3640"
+    },
+    "demand": {
+      "source": "0a57fef94bf84889abfa12cdc2f593f12ac2d3fd9b52ce55974bac65d902fc15",
+      "elf": "3de89ccc3e448c4effb5d985d8f0cebe3d272497891aa76b1c91649ab1189136"
+    }
+  },
+  "boots": [
+    {
+      "name": "denied",
+      "status": "passed",
+      "build_id": "3c609145f2b44305",
+      "profile": "denied",
+      "disk": true,
+      "esp": "f8763a485b0a960d9e7e58aea9ac202e992f72f5df0a1ae180c23b2bc34ade8d",
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "rtc": "base=2024-01-01T00:00:00,clock=vm",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542"
+    },
+    {
+      "name": "absent",
+      "status": "passed",
+      "build_id": "60b6131cb3be2cd7",
+      "profile": "trusted-files",
+      "disk": false,
+      "esp": "59799f6ef73ee5b04c3d61a644d8bd0a0a68c27fb7581714a66bddf1b0d924ae",
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "rtc": "base=2024-01-01T00:00:00,clock=vm",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542"
+    },
+    {
+      "name": "install",
+      "status": "passed",
+      "build_id": "60b6131cb3be2cd7",
+      "profile": "trusted-files",
+      "disk": true,
+      "esp": "59799f6ef73ee5b04c3d61a644d8bd0a0a68c27fb7581714a66bddf1b0d924ae",
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "rtc": "base=2024-01-01T00:00:00,clock=vm",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542"
+    },
+    {
+      "name": "execute",
+      "status": "passed",
+      "build_id": "60b6131cb3be2cd7",
+      "profile": "trusted-files",
+      "disk": true,
+      "esp": "59799f6ef73ee5b04c3d61a644d8bd0a0a68c27fb7581714a66bddf1b0d924ae",
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "rtc": "base=2024-01-01T00:00:00,clock=vm",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542"
+    },
+    {
+      "name": "restart",
+      "status": "passed",
+      "build_id": "60b6131cb3be2cd7",
+      "profile": "trusted-files",
+      "disk": true,
+      "esp": "59799f6ef73ee5b04c3d61a644d8bd0a0a68c27fb7581714a66bddf1b0d924ae",
+      "firmware": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+      "rtc": "base=2024-01-01T00:00:00,clock=vm",
+      "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+      "cpu": "cortex-a57",
+      "cpus": 1,
+      "memory": "512M",
+      "qemu": "QEMU emulator version 11.1.2",
+      "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542"
+    }
+  ],
+  "firmware_checks": {
+    "virt": {
+      "corrupt_data": "passed",
+      "native": "passed",
+      "wrong_machine": "passed"
+    },
+    "virt_maintenance": {
+      "corrupt_data": "passed",
+      "native": "passed",
+      "wrong_machine": "passed"
+    }
+  },
+  "prior_run": {
+    "system": {
+      "build_id": "394e408f14e612e7",
+      "trusted": true,
+      "manifest": "bad9dde8a486f723bc8486b3a248c10fe81632f50fc204daaf94e16da50ee91b",
+      "sdk": "ed5aa5afaefc66cc887c6ad59836ec0df82b36c1249876359085b354d2a2549e",
+      "kernel": "bf8413fb5e962fb469e0d3accbd896abaab94299db82b51883ce1b8f613abbb3",
+      "efi": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa"
+    },
+    "status": "failed",
+    "case": "demand_zero_fault_nx",
+    "reason": "interleaved loader prefix and child output"
+  },
+  "fault_nx_repeats": {
+    "status": "passed",
+    "runs": 48,
+    "first_pid": 10,
+    "last_pid": 57,
+    "resources": [
+      120223,
+      3,
+      0
+    ],
+    "expected_vector": 14,
+    "expected_address": 17592186044416
+  }
+}

@@ -1,7 +1,8 @@
 # XylophoneOS / XOS
 
-给自己和朋友玩的独立操作系统：x86-64、BIOS 启动、NASM + 受限 C++ 微内核，
-目标是能在系统内编辑、保存、编译和运行程序。
+给自己和朋友玩的独立操作系统，采用受限 C++ 微内核。x86-64 支持 BIOS 和 UEFI 启动，
+可在系统内编辑、保存、编译和运行程序。AArch64 可在 QEMU virt 上启动 Xsh，读写工作盘并运行原生静态程序。
+两种架构共用一套支持直接 EFI 和 GRUB EFI 的 A/B 引导管理器。
 
 ## SDK 预发布
 
@@ -66,6 +67,60 @@ make clean        # 只删除 build/（含验证产物）
 
 工具链默认使用已准备的 `x86_64-elf` GCC/G++ 16.2.0 和 NASM；可用
 `make smoke NASM=... QEMU=...` 覆盖路径。镜像只读、网络关闭，不安装到宿主磁盘。
+
+### 在 Apple Silicon Mac 上使用 XEW
+
+`make package_xew` 生成 [XOS Everywhere 独立包](tools/xew_macos/README.md#使用独立包)
+`build/xew_apple_silicon.zip`。解压后进入 `xew_apple_silicon` 目录，然后在 macOS 终端执行以下命令。
+
+```sh
+./xew start
+./xew exec hello
+./xew stop
+```
+
+`hello` 输出 `hello from file`。新实例还可以用
+`printf '来自 macOS\n' | ./xew exec -i cat` 把管道内容传给 XOS 程序。
+想在停机前进入同一台 VM，运行 `./xew attach`。
+在 `xsh>` 下试试 `exec demo hello world`，按 Ctrl-] 回到 macOS，
+再运行 `./xew` 可接回刚才的 Xsh。用 `./xew import` 和 `./xew export` 交换文件。
+
+从源码运行可用 `make xew` 构建，随后用 `build/xew` 替换以上命令中的 `./xew`。
+没有常驻实例时，`build/xew` 直接启动独占 Xsh。这时先执行 `sync`，
+看到 `[files] sync=ok` 后再按 Ctrl-] 停机。
+[安装、工作盘与命令](tools/xew_macos/README.md) · [Apple 实机验收](docs/reports/xew_resident/README.md) ·
+[独立包验收](docs/reports/xew_package/README.md) · [终端接入实测](docs/reports/xew_console/README.md)
+
+### AArch64 virt 与统一引导
+
+安装 Python 3.11+、Clang、LLD、`llvm-ar`、`llvm-objcopy`、QEMU 和 AAVMF，
+在仓库根目录运行 `make run_aarch64_work`。首次运行会创建独立的 512 MiB
+稀疏 FAT32 工作盘 `work_disk_aarch64.img`。后续启动复用这张盘。
+看到 `xsh>` 后可以依次输入以下命令。
+
+```text
+demo quiet
+ps
+ls
+exec-file hello.elf
+sync
+```
+
+`hello.elf` 应输出 `hello from file`。同步完成后按 Ctrl-C 退出 QEMU。
+用 `AARCH64_WORK_DISK=另一个路径` 选择自己的 ARM 工作盘。
+工作盘模式在单核 `virt-10.0` 上只向初始 Files 服务授予 Virtio 块设备的 DMA 权限。
+默认 `make run_aarch64` 启动恢复环境，禁用工作盘 DMA。
+
+```sh
+make smoke_aarch64_native  # 两种 ARM 配置、独立 SDK、用户程序和冷启动
+make boot_grub_work        # 构建双架构直接 EFI 和 GRUB EFI 工作包
+make smoke_boot_work       # 四个独立槽位、故障回退和 PC BIOS 回归
+make smoke_boot_delivery   # 完整复验，另含 BIOS 完整 ELF 和安装介质测试，选用新输出目录
+```
+
+双架构构建还需要 [PC 工具链](docs/toolchain.md)。参见
+[编译并导入 ARM 程序](docs/e04_loader_sdk.md#在-aarch64-工作盘上运行独立程序)、
+[引导管理](docs/boot_manager.md)和[移植验收](docs/plans/aarch64.md)。
 
 ## 稳定版系统能力
 

@@ -1,0 +1,6 @@
+xew: Ctrl-] detaches this terminal. The VM keeps running.
+xsh> [Kwait 9
+xsh: program cancelled (code=-9)
+xsh> stats
+[resources] free=121131 tasks=4 completions=0
+xsh> 

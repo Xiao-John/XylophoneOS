@@ -1,26 +1,32 @@
 # XOS 命令使用手册（索引）
 
 本目录是宿主侧使用文档，面向内核调试控制台、原生Xsh和实模式练习。
-客体有独立FAT32工作盘、newlib C/C++运行基底与 `xsh>` 文件命令；正常
-`sync` 后重启内容仍在。但工作盘只放用户文件，不能用命令打开这些 Markdown；
-请从宿主阅读。
+PC 和 AArch64 工作环境分别使用独立的 FAT32 工作盘。两者都能在 `xsh>`
+执行文件命令，经 `sync` 后重启读回。PC 工具链与 ARM 静态 SDK 各有使用说明。
+这些 Markdown 在宿主仓库中阅读。
 
 ## 控制台与入口
 
 | 控制台 | 入口 | 提示符 | 输入 | 阶段 |
 |---|---|---|---|---|
 | 内核调试控制台 | `make run` | `xos64> ` | COM1 轮询 | E02–E07 |
-| 原生Xsh（supervisor） | 内核控制台输入 `run` | `xsh> ` | SDK 输入句柄 | E04–E09 / 0027 |
+| PC 原生 Xsh | 内核控制台输入 `run` | `xsh> ` | SDK 输入句柄 | E04–E09 / 0027 |
+| AArch64 原生 Xsh | `make run_aarch64_work` 自动进入 | `xsh> ` | 用户态 PL011 | [A0–A5](../plans/aarch64.md) |
 | 实模式练习控制台 | `make run_real_mode` | `xos> ` | COM1 + BIOS 键盘 | 0001 |
 
 内核控制台单向进入 supervisor，不返回。实模式练习是另一镜像，不互相切换。
 `make run_vga` 只是显示后端，内核控制台仍从串口读取输入。
 
+在 ARM 工作环境可依次运行 `ps`、`ls`、`exec-file hello.elf` 和 `sync`。
+`make run_aarch64` 启动恢复环境，禁用工作盘 DMA。直接 EFI、GRUB、A/B 选槽和
+回滚见[引导管理](../boot_manager.md)。
+
 ## 用户态开发
 
 | 主题 | 说明 | 文档 |
 |---|---|---|
-| 用户态程序开发上手 | 从零写 hello：宿主 `compile.py` 编译、导入工作盘、`make run` → `xsh>` 运行，含日志位置与常见错误 | [getting_started](userland/getting_started.md) |
+| AArch64 用户程序 | 使用可搬移的静态 SDK 编译、导入和运行 ARM 程序，重启后再读回 | [ARM 示例](../e04_loader_sdk.md#在-aarch64-工作盘上运行独立程序) |
+| PC 用户态程序开发上手 | 从零写 hello：宿主 `compile.py` 编译、导入工作盘、`make run` → `xsh>` 运行，含日志位置与常见错误 | [getting_started](userland/getting_started.md) |
 | 客体内编译 | `edit` → `exec-driver gcc` → `exec-file` → `sync` 全链与宿主路径对比 | [in_guest_build](userland/in_guest_build.md) |
 | XPK 包化应用开发 | 宿主 `xos_app.py` init/build/check/pack、profile/SDK 树哈希绑定、`xypm` 安装查询与维护事务 | [xpk_packages](userland/xpk_packages.md) |
 | dash 脚本 | 发行盘如何获得 dash、写/跑 `.sh`、与 xsh 内建分工、C1–C3 资格边界 | [dash](userland/dash.md) |

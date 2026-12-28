@@ -20,7 +20,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
-    source = (ROOT / 'src/kernel/arch/x86_64/tasks.cpp').read_text()
+    source = (ROOT / 'src/kernel/runtime/tasks.cpp').read_text()
     records = '\n'.join(definition(source, 'struct ' + name + ' {').rstrip() + ';'
                         for name in ('stdio_route', 'pipe_reference', 'pipe_object'))
     records += '\n' + definition(source, 'enum class task_state :').rstrip() + ';'

@@ -66,7 +66,7 @@ def main():
         report['sdk_artifacts'] = sdk['artifacts']
         report['sdk_inputs'] = sdk['inputs']
         source = ROOT/'tests/fixtures/dash_c1/pipe_pthread.cpp'
-        for path in (source, Path(__file__).resolve(), ROOT/'src/kernel/arch/x86_64/tasks.cpp',
+        for path in (source, Path(__file__).resolve(), ROOT/'src/kernel/runtime/tasks.cpp',
                      ROOT/'src/user/libc/newlib_syscalls.cpp'):
             report['sources'][str(path.relative_to(ROOT))] = sha(path)
         compiler = tool('g++')

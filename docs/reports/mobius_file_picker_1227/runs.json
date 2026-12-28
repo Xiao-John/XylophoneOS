@@ -1,0 +1,275 @@
+{
+  "status": "passed",
+  "system_build_id": "ee6a216738edaae9",
+  "iso_sha256": "c55b32d5d6e918b68aa4b73701d4defc8d5005e9d75df8218b401b794a79bc9b",
+  "manifest_sha256": "b17cc2f07a7aef141b6d449291c73cc8dfac5bd5280ac2e89b6c0b17e62eaf4c",
+  "runner_sha256": "8d333ec31f95573f82cbf5c72fd3db76d1d92d3735ae444967b800d2ae9f0573",
+  "cpus": 1,
+  "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+  "source_disk_sha256": "9679231b4b4acae785c60421d1b9decd957f742de7c6c6581e779cd2e7e8de9d",
+  "boots": {
+    "edit": {
+      "frames": [
+        "desktop",
+        "home",
+        "notes",
+        "conflict",
+        "saved"
+      ],
+      "listings": [
+        {
+          "mode": "open",
+          "count": 7,
+          "inode": 13
+        },
+        {
+          "mode": "open",
+          "count": 3,
+          "inode": 16
+        },
+        {
+          "mode": "open",
+          "count": 7,
+          "inode": 13
+        },
+        {
+          "mode": "open",
+          "count": 7,
+          "inode": 13
+        },
+        {
+          "mode": "open",
+          "count": 3,
+          "inode": 16
+        },
+        {
+          "mode": "open",
+          "count": 3,
+          "inode": 16
+        },
+        {
+          "mode": "open",
+          "count": 3,
+          "inode": 16
+        },
+        {
+          "mode": "save",
+          "count": 3,
+          "inode": 16
+        },
+        {
+          "mode": "save",
+          "count": 3,
+          "inode": 16
+        }
+      ],
+      "files": {
+        "input.txt": "df265ebdca14e8524b2a9333c8c2df55b201f3c5efe69897c3693744fb3e2d1d",
+        "invalid.txt": "59b271ae1bbcb1d31d41929817f4b16fb439eb4f31520b5ad1d5ce98920a7138",
+        "other.txt": "d59c2a5f721ce135ce54628b1ad8ad8b8eb26c8bbe2e2abe1cdca97e2d6ab446",
+        "result.txt": "5ad17f2ffde8e7af8f651eb89c728cd4cf842b375dbbc193c9c4f4bf567baa03"
+      },
+      "qemu": "QEMU emulator version 11.1.2",
+      "baseline": [
+        129428,
+        2,
+        0
+      ],
+      "with_graphics": [
+        122665,
+        4,
+        2
+      ],
+      "apps": [
+        {
+          "id": "xos.notes",
+          "pid": 14,
+          "generation": 1
+        }
+      ],
+      "after_logout": [
+        122665,
+        4,
+        2
+      ],
+      "after_services": [
+        129428,
+        2,
+        0
+      ]
+    },
+    "reopen": {
+      "frames": [
+        "desktop",
+        "home",
+        "reopened"
+      ],
+      "listings": [
+        {
+          "mode": "open",
+          "count": 7,
+          "inode": 14
+        },
+        {
+          "mode": "open",
+          "count": 4,
+          "inode": 22
+        }
+      ],
+      "files": {
+        "input.txt": "df265ebdca14e8524b2a9333c8c2df55b201f3c5efe69897c3693744fb3e2d1d",
+        "invalid.txt": "59b271ae1bbcb1d31d41929817f4b16fb439eb4f31520b5ad1d5ce98920a7138",
+        "other.txt": "d59c2a5f721ce135ce54628b1ad8ad8b8eb26c8bbe2e2abe1cdca97e2d6ab446",
+        "result.txt": "5ad17f2ffde8e7af8f651eb89c728cd4cf842b375dbbc193c9c4f4bf567baa03"
+      },
+      "qemu": "QEMU emulator version 11.1.2",
+      "baseline": [
+        129428,
+        2,
+        0
+      ],
+      "with_graphics": [
+        122665,
+        4,
+        2
+      ],
+      "apps": [
+        {
+          "id": "xos.notes",
+          "pid": 14,
+          "generation": 1
+        }
+      ],
+      "after_logout": [
+        122665,
+        4,
+        2
+      ],
+      "after_services": [
+        129428,
+        2,
+        0
+      ]
+    }
+  },
+  "installed": {
+    "packages": {
+      "xos.mobius": "7fe8f6f3d9d56d85dbf93da5a01093324d2ec6333407b4b7e1cab72f689710c1",
+      "xos.notes": "52629998056d801aa2d4dfb11bfde8ad5896e42fba1f038a22dbabb7f04b62d3",
+      "friends.qt_demo": "4c850eed64f8ad4273214070782234961262103340a00ca97d4dcfbb864feba0"
+    },
+    "elfs": {
+      "/usr/bin/mobius.elf": "cf0a76d2e7f1d4e8c5a261fb54604c332cf1aecafbadc97d6852be49fd35407e",
+      "/usr/bin/mobius-session.elf": "bb029f84be9194c20214ddf39da33c7a803bac2a649784e3f7f9f6b6919bdaa1",
+      "/usr/bin/notes.elf": "118cf85367590d0ed6b2ced5c2434116a23403a81a713529f64a3c163d26e217",
+      "/usr/bin/qt_demo.elf": "014d90dedd05df73ac6945edcd73f9c40ca717c0b128b81734ec367d1834301a"
+    },
+    "inventory": {
+      "files": 157
+    },
+    "controller_pins": {
+      "demo": "014d90dedd05df73ac6945edcd73f9c40ca717c0b128b81734ec367d1834301a",
+      "desktop": "cf0a76d2e7f1d4e8c5a261fb54604c332cf1aecafbadc97d6852be49fd35407e",
+      "notes": "118cf85367590d0ed6b2ced5c2434116a23403a81a713529f64a3c163d26e217"
+    },
+    "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "bindings": {
+    "installed_build": {
+      "mobius.receipt.json": {
+        "input_count": 389,
+        "original_receipt_sha256": "c3c4cd5a32dd94f6adaed63da4b211bbc444c33ffa80897d369865693237c920"
+      },
+      "mobius_session.receipt.json": {
+        "input_count": 389,
+        "original_receipt_sha256": "8bad58a61cea93515dd6fe3ec937c4529335a4e3eba78fab275f0e5582716a5b"
+      },
+      "notes.receipt.json": {
+        "input_count": 389,
+        "original_receipt_sha256": "163af0014e11ac3c053035c203af3be1063095b121e4d71fc6f1bd249a79747f"
+      },
+      "qt_demo.receipt.json": {
+        "input_count": 389,
+        "original_receipt_sha256": "b01633ae010b444a4834fcbca418a2c5dd49391215a59df367a2709607154ca1"
+      }
+    },
+    "system_source_count": 3294,
+    "source_differences_from_base": {},
+    "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+    "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+    "widgets_kit_manifest_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343",
+    "frozen_source_tree": "748dd8eef54438b97531695194e17e794b2b9cdc",
+    "system_source_sha256": "ee6a216738edaae910a850d2e6552b122bfe9ed0efc7f6d941273e8bfa923bb3",
+    "notes_sources": {
+      "src/ports/qt6/editor/main.cpp": "d36ff0179acc39f75f4ffcbb47bbf6fe07a318fd40f64554d4f1ac8176407cf3",
+      "src/ports/qt6/editor/safe_file.hpp": "e92dff2f35ce464475bfe0b93e8a7db2be885543c52bb40f77a12e86cfd9e0ea",
+      "src/ports/qt6/editor/picker_files.hpp": "71fd147b6321884c47ce779755f8701e6d43621430e3fb6b4388cfd3a2f255fd",
+      "src/ports/qt6/editor/file_picker.hpp": "b57cc0f971adc92e3fc2480c75831d98c246ef7173d084df8f3c6a32ca4f1d94"
+    },
+    "system_sources_sha256": "8ab1852b8863498009895d5385a3c99e438128d511c6a4a2913f963a217bbac9",
+    "build_inputs_sha256": "daa94698fcc1440553fa968f5a71b989e2167ea0d4dfb8f8441befb99072786e",
+    "approved_external_packages": [
+      "ecbfa6bda5f1fa64d06057d73723240fabb3d303cb3b3872295ff7be7c6dc8b2",
+      "0f14425ecefa71ca02bca4aaac049ed69e784834040fb5a2271a6d8e47e961d2"
+    ]
+  },
+  "host_checks": [
+    "PASS first_login_and_retry",
+    "PASS workspace_and_utf8_bounds",
+    "PASS directory_paging_and_io_errors",
+    "PASS file_and_parent_identity",
+    "PASS empty_multichunk_and_oversize",
+    "PASS no_replace_and_competing_creation",
+    "PASS staging_failure_cleanup",
+    "PASS commit_outcome_unknown",
+    "PASS folder_limit",
+    "PASS browse_navigate_cancel_open",
+    "PASS dirty_guard_and_save_as",
+    "PASS stale_selection_and_save_recheck",
+    "PASS unknown_copy_blocks_replay",
+    "PASS Notes picker Qt 6.12.0"
+  ],
+  "host_reports": {
+    "normal": {
+      "file_count": 118,
+      "ninja_project_input_count": 57,
+      "sources_sha256": "2fc79d0228512faf52a121d31cdd48f03370c96ca678be47fccde55f16f2df6d",
+      "original_sha256": "dbd01fcf602ef7d02050384e5bc3d4d97991a770e25fec02118893b59dad9760"
+    },
+    "sanitized": {
+      "file_count": 118,
+      "ninja_project_input_count": 57,
+      "sources_sha256": "2fc79d0228512faf52a121d31cdd48f03370c96ca678be47fccde55f16f2df6d",
+      "original_sha256": "430a6c25cac7b7383be30ca023456c680e8ec59447642ef4894abcf26d64e3df"
+    }
+  },
+  "host_fixture_inputs": {
+    "tests/fixtures/mobius_picker/CMakeLists.txt": "7c36cbada2745c870dfed6488d13003f9e294cc8c7b445942cc1952684517dfc",
+    "tests/fixtures/mobius_picker/picker_cases.hpp": "86a921bae6f1302065b24d4144d4a24c0023d80fa969a052091448da3d5b1e99",
+    "tests/fixtures/mobius_picker/picker_host.cpp": "cce18b708f9d71014c6028c30f4edb25391dced92709f3995ea27d2cb6b04e63",
+    "tests/mobius_mu5_files_host.py": "3677bfafa76704cd469d54ff3f69a1044c3e9215404fadef80e3cbd8262f2e9a"
+  },
+  "pr700_host_compatibility": {
+    "base": "b2b578c5ae26385a2dd393395c397d55ae99e117",
+    "topic": "4307d37ed3e2d03d5542b42204b078bfce9f6688",
+    "guest": "not_run_on_overlay",
+    "scope": "File service and shared host test changes over the frozen 118 inputs; remove duplicate target_elf_machine definition from picker_host.cpp",
+    "reports": {
+      "normal": {
+        "original_sha256": "2bcf01819ec1095700e01e6436e878e6efcd6f447509af41fffb2d8da64d6ea7",
+        "checks_match_primary": true
+      },
+      "sanitized": {
+        "original_sha256": "49551410a72e9ddbc8c1565b168baea878748e490c8a8937ef2c6b905ef48acc",
+        "checks_match_primary": true
+      }
+    },
+    "changed_inputs": {
+      "src/user/services/block_backend.hpp": "bc411c989ea199ed0dbd246425c75303a1a1f5a0f15325530dece39e96c716fb",
+      "src/user/services/files.cpp": "c99ba527fab97151c54d08d7c54e8ac21a7627b9bc115ce5c9108e1c920e7618",
+      "tests/fixtures/file_semantics/file_semantics.cpp": "70cfb5684a2d2cc27f9df58f2bf3b0c2f3a7a594cc04cab8e33c0b7b13990120",
+      "tests/fixtures/mobius_picker/picker_host.cpp": "e27e738aa2fabfcdd6db4351ac7ca99b9f7823d02beb8daf73fc9977e165799c"
+    },
+    "sources_sha256": "b5be53ba82c55d61527f75fee0e5c90f5d10239ab4380bd8e9c923d0f44d1f92"
+  }
+}

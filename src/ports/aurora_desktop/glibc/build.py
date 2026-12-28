@@ -147,7 +147,8 @@ def main():
                                PORT.parent / "session_catalog_files.cpp", ROOT / "src/user/programs/xypm_native.hpp",
                                ROOT / "scripts/xypm_format.py", approved, *selections])
     if args.build_mu1_apps:
-        product_inputs.extend([PORT / "mu1_app/CMakeLists.txt", QT / "editor/main.cpp", QT / "editor/safe_file.hpp",
+        product_inputs.extend([PORT / "mu1_app/CMakeLists.txt", QT / "editor/main.cpp",
+                               *sorted((QT / "editor").glob("*.hpp")),
                                QT / "aurora/interactium_showcase.cpp", ROOT / "src/user/ssg/pipe_wire.hpp"])
     if args.build_shell:
         from shell_assets import prepare

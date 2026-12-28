@@ -4,6 +4,8 @@
 #include "../aurora/style.hpp"
 #ifdef XOS_RESIDENT_APP
 #include "../aurora/resident_window.hpp"
+#include "file_picker.hpp"
+#include <utility>
 #endif
 #include "../aurora/ssg.hpp"
 #include "../aurora/ssg_pipe_provider.hpp"
@@ -56,6 +58,10 @@ class editor final : public aurora::canvas {
     QWidget *confirmation;
 #ifdef XOS_RESIDENT_APP
     aurora::resident_window *resident = nullptr;
+    xos_editor::picker::file_picker* picker = nullptr;
+    xos_editor::picker::selection loaded_file, pending_file;
+    QWidget *document_toolbar, *document_paper;
+    QPushButton *browse, *save_as;
 #endif
     QPushButton *saveButton,*exitButton,*discardButton,*cancelButton;
     QByteArray original;
@@ -75,9 +81,69 @@ class editor final : public aurora::canvas {
         fileTitle->setText(fileTitle->fontMetrics().elidedText("LOCAL / "+name.toUpper(),Qt::ElideMiddle,460));
     }
     void message(const QString &s) {status->setText(s);std::printf("EDITOR_STATUS %s\n",s.toUtf8().constData());}
+#ifdef XOS_RESIDENT_APP
+    void show_picker(bool saving) {
+        if (pending != Pending::None || picker->isVisible()) return;
+        if (saving && uncertain) {
+            message("Save blocked: prior commit outcome unknown; recover first");
+            return;
+        }
+        document_toolbar->hide();
+        document_paper->hide();
+        browse->setEnabled(false);
+        save_as->setEnabled(false);
+        picker->begin(saving, loadedPath.section('/', -1));
+    }
+    void hide_picker() {
+        picker->hide();
+        document_toolbar->show();
+        document_paper->show();
+        browse->setEnabled(true);
+        save_as->setEnabled(true);
+        text->setFocus();
+    }
+    void cancel_picker() {
+        hide_picker();
+        std::printf("EDITOR_PICKER_CANCEL\n");
+    }
+    void accept_file(xos_editor::picker::selection chosen) {
+        if (!picker->saving()) {
+            hide_picker();
+            pending_file = std::move(chosen);
+            request(Pending::Open);
+            return;
+        }
+        const auto bytes = encode();
+        const auto result = xos_editor::picker::save_copy(chosen, bytes);
+        if (!result.saved && !result.unknown) {
+            picker->show_error(result.message);
+            return;
+        }
+        hide_picker();
+        uncertain = result.unknown;
+        message(result.message);
+        if (!result.saved) return;
+        loaded_file = std::move(chosen);
+        loadedPath = loaded_file.path();
+        path->setText(loadedPath);
+        fileLabel(loadedPath);
+        original = bytes;
+        text->document()->setModified(false);
+        std::printf("EDITOR_SAVE_AS_OK bytes=%lld\n", (long long)bytes.size());
+    }
+#endif
     void openFile() {
         QByteArray bytes;QString error;
-        if(!xos_editor::read(path->text(),bytes,error)) {message("Open failed: "+error);return;}
+        QString source = path->text();
+#ifdef XOS_RESIDENT_APP
+        const auto selected = std::exchange(pending_file, {});
+        if (selected.inode) {
+            source = selected.path();
+            error = xos_editor::picker::read_selected(selected, bytes);
+            if (!error.isEmpty()) { message("Open failed: " + error); return; }
+        } else
+#endif
+        if(!xos_editor::read(source,bytes,error)) {message("Open failed: "+error);return;}
         auto payload=bytes;const bool hasBom=payload.startsWith("\xef\xbb\xbf");
         if(hasBom) payload.remove(0,3);
         const auto decoded=QString::fromUtf8(payload);
@@ -89,8 +155,12 @@ class editor final : public aurora::canvas {
         // QTextDocument normalizes some Unicode separators; reject loss before loading.
         QTextDocument check;check.setPlainText(normalized);
         if(check.toPlainText()!=normalized){message("Open refused: unsupported Unicode paragraph separators");return;}
-        fileLabel(path->text());
-        loading=true;bom=hasBom;crlf=windows;original=bytes;loadedPath=path->text();
+#ifdef XOS_RESIDENT_APP
+        loaded_file = selected;
+        if (selected.inode) path->setText(source);
+#endif
+        fileLabel(source);
+        loading=true;bom=hasBom;crlf=windows;original=bytes;loadedPath=source;
         text->setPlainText(normalized);text->document()->setModified(false);loading=false;uncertain=false;
         message(QString("Opened %1 bytes; UTF-8%2%3").arg(bytes.size()).arg(bom?" BOM":"").arg(crlf?" CRLF":" LF"));
         std::printf("EDITOR_OPEN_OK bytes=%lld\n",(long long)bytes.size());text->setFocus();
@@ -102,14 +172,34 @@ class editor final : public aurora::canvas {
         // consumer check, not a filesystem CAS or a concurrent-writer guarantee.
         if(target==loadedPath) {
             QByteArray current;QString error;
-            if(!xos_editor::read(loadedPath,current,error) || current!=original){message("Save refused: file changed or cannot be read; keep buffer");return false;}
+            bool ok = false;
+#ifdef XOS_RESIDENT_APP
+            if (loaded_file.inode) ok = xos_editor::picker::read_selected(loaded_file, current).isEmpty();
+            else
+#endif
+            ok = xos_editor::read(loadedPath, current, error);
+            if(!ok || current!=original){message("Save refused: file changed or cannot be read; keep buffer");return false;}
         }
         const auto result=xos_editor::save(target,bytes);
+#ifdef XOS_RESIDENT_APP
+        if (result.saved && loaded_file.inode) {
+            if (target != loadedPath) loaded_file = {};
+            else if (!xos_editor::picker::rebind(loaded_file, bytes)) {
+                uncertain = true;
+                message("Save outcome unknown. Check the file before retrying.");
+                return false;
+            }
+        }
+#endif
         uncertain=result.unknown;message(result.message);
         if(result.saved){fileLabel(target);original=bytes;loadedPath=target;text->document()->setModified(false);}
         return result.saved;
     }
     void request(Pending action) {
+#ifdef XOS_RESIDENT_APP
+        if (picker->isVisible()) cancel_picker();
+        if (action != Pending::Open) pending_file = {};
+#endif
         if(text->document()->isModified() || uncertain) {
             pending=action;confirmation->show();
             QTimer::singleShot(0,this,[this]{logPoint("discard",discardButton);logPoint("cancel",cancelButton);});message("Unsaved changes: Save and continue, Discard, or Cancel");
@@ -140,13 +230,35 @@ public:
         setStyleSheet("QLabel { color: #becce2; background: transparent; } QLineEdit { background: rgba(9,20,40,120); color: #e0eafa; border: 1px solid rgba(180,207,243,35); border-radius: 10px; padding: 6px 10px; selection-background-color: #536eb7; } QLineEdit:focus { border-color: #8abddf; } QPlainTextEdit { color: #dce4f3; background: transparent; border: 0; selection-background-color: #4a5e9d; selection-color: #ffffff; } QScrollBar:vertical { background: transparent; width: 7px; margin: 6px 0; } QScrollBar::handle:vertical { background: #52627e; border-radius: 3px; min-height: 28px; } QScrollBar::handle:vertical:hover { background: #8299bf; } QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical { height: 0px; } QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical { background: transparent; } QScrollBar:horizontal { background: transparent; height: 7px; } QScrollBar::handle:horizontal { background: #52627e; min-width: 28px; border-radius: 3px; } QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal { width: 0; }");
         auto *shell=new QHBoxLayout(this);shell->setContentsMargins(32,32,32,32);shell->setSpacing(32);
         auto *sidebar=new QWidget(this);sidebar->setFixedWidth(156);auto *nav=new QVBoxLayout(sidebar);nav->setContentsMargins(0,0,0,0);nav->setSpacing(14);
-        nav->addWidget(new aurora::brand);nav->addSpacing(14);
+        nav->addWidget(new aurora::brand);
+#ifndef XOS_RESIDENT_APP
+        nav->addSpacing(14);
+#endif
         auto caption=[&](QString title){auto *l=new QLabel(title);l->setStyleSheet("color: #9caecb; font-size: 10px; letter-spacing: 1px; padding: 5px 8px;");return l;};
         nav->addWidget(caption("WORKSPACE"));auto *current=new aurora::button("Current note",true);current->setFixedHeight(42);nav->addWidget(current);
+#ifdef XOS_RESIDENT_APP
+        current->setFixedHeight(34);
+        browse = new aurora::button("Browse…");
+        save_as = new aurora::button("Save as…");
+        browse->setObjectName("browse");
+        save_as->setObjectName("save_as");
+        nav->addWidget(browse);
+        nav->addWidget(save_as);
+#endif
         nav->addSpacing(6);nav->addWidget(caption("LOCAL FILE"));sideFile=new QLabel("Untitled");sideFile->setTextFormat(Qt::PlainText);sideFile->setStyleSheet("color: #d4e1f4; font-size: 12px; padding: 0 8px;");sideFile->setWordWrap(true);nav->addWidget(sideFile);
-        auto *local=new QLabel("UTF-8 document");local->setStyleSheet("color: #8fa9c6; font-size: 10px; padding: 0 8px;");nav->addWidget(local);nav->addSpacing(12);
-        nav->addWidget(caption("QUICK KEYS"));auto *keys=new QLabel("Save                 Ctrl S\n\nOpen path       Ctrl O\n\nExit                      Esc");keys->setStyleSheet("font-size: 11px; color: #b3c3dc; padding: 0 8px;");nav->addWidget(keys);nav->addStretch();nav->addWidget(caption("AURORA GLASS"));
-        auto *motto=new QLabel("A little more imagination.");motto->setStyleSheet("color: #8fa9c6; font-size: 10px; padding: 0 8px;");nav->addWidget(motto);shell->addWidget(sidebar);
+        auto *local=new QLabel("UTF-8 document");local->setStyleSheet("color: #8fa9c6; font-size: 10px; padding: 0 8px;");nav->addWidget(local);
+#ifndef XOS_RESIDENT_APP
+        nav->addSpacing(12);
+#endif
+        nav->addWidget(caption("QUICK KEYS"));auto *keys=new QLabel("Save                 Ctrl S\n\nOpen path       Ctrl O\n\nExit                      Esc");keys->setStyleSheet("font-size: 11px; color: #b3c3dc; padding: 0 8px;");nav->addWidget(keys);nav->addStretch();
+#ifdef XOS_RESIDENT_APP
+        keys->setText("Save               Ctrl S\nOpen path      Ctrl O\nBrowse   Ctrl Shift O\nSave as   Ctrl Shift S");
+        nav->setSpacing(4);
+#else
+        nav->addWidget(caption("AURORA GLASS"));
+        auto *motto=new QLabel("A little more imagination.");motto->setStyleSheet("color: #8fa9c6; font-size: 10px; padding: 0 8px;");nav->addWidget(motto);
+#endif
+        shell->addWidget(sidebar);
         auto *column=new QVBoxLayout;column->setContentsMargins(0,0,0,0);column->setSpacing(18);shell->addLayout(column,1);
         auto *toolbar=new aurora::panel(this,20);toolbar->setFixedHeight(54);auto *top=new QHBoxLayout(toolbar);top->setContentsMargins(10,8,10,8);top->setSpacing(8);
         path=new QLineEdit(initial);path->setObjectName("path");path->setMinimumWidth(100);path->setContextMenuPolicy(Qt::NoContextMenu);path->setPlaceholderText("/path/to/note.txt");path->setStyleSheet("font-size: 12px;");
@@ -161,14 +273,34 @@ public:
         text->document()->clearUndoRedoStacks();
         text->document()->setModified(false);
         new note_highlight(text->document());body->addWidget(text,1);
+#ifdef XOS_RESIDENT_APP
+        document_toolbar = toolbar;
+        document_paper = paper;
+        picker = new xos_editor::picker::file_picker(this,
+            [this](auto file) { accept_file(std::move(file)); }, [this] { cancel_picker(); });
+        column->addWidget(picker, 1);
+        connect(current, &QPushButton::clicked, this, [this] {
+            if (picker->isVisible()) cancel_picker();
+            else text->setFocus();
+        });
+        connect(browse, &QPushButton::clicked, this, [this] { show_picker(false); });
+        connect(save_as, &QPushButton::clicked, this, [this] { show_picker(true); });
+#else
         connect(current,&QPushButton::clicked,text,[this]{text->setFocus();});
+#endif
         confirmation=new QWidget(this);auto *confirm=new QHBoxLayout(confirmation);confirm->setContentsMargins(0,0,0,0);confirm->setSpacing(6);
         auto *keep=new aurora::button("Save and continue",true);auto *discard=new aurora::button("Discard");auto *cancel=new aurora::button("Cancel");
         discardButton=discard;cancelButton=cancel;confirm->addWidget(keep);confirm->addWidget(discard);confirm->addWidget(cancel);body->addWidget(confirmation);confirmation->hide();
         position=new QLabel("Ln 1, Col 1 · UTF-8");position->setStyleSheet("color: #8fa6c7; font-size: 10px;");body->addWidget(position);
         status=new QLabel("New document · Local files only");status->setTextFormat(Qt::PlainText);status->setStyleSheet("color: #a8c7c6; font-size: 10px;");status->setWordWrap(true);body->addWidget(status);
         connect(text,&QPlainTextEdit::cursorPositionChanged,this,[this]{const auto c=text->textCursor();position->setText(QString("Ln %1, Col %2  ·  %3 characters  ·  UTF-8%4").arg(c.blockNumber()+1).arg(c.positionInBlock()+1).arg(text->document()->characterCount()-1).arg(crlf?" CRLF":" LF"));});
-        connect(open,&QPushButton::clicked,this,[this]{request(Pending::Open);});
+        auto open_path = [this] {
+#ifdef XOS_RESIDENT_APP
+            pending_file = {};
+#endif
+            request(Pending::Open);
+        };
+        connect(open,&QPushButton::clicked,this,open_path);
         connect(save,&QPushButton::clicked,this,[this]{saveFile(path->text());});
         connect(quit,&QPushButton::clicked,this,[this]{request(Pending::Quit);});
         connect(keep,&QPushButton::clicked,this,[this]{
@@ -180,6 +312,7 @@ public:
         connect(discard,&QPushButton::clicked,this,[this]{perform(pending);});
         connect(cancel,&QPushButton::clicked,this,[this]{
 #ifdef XOS_RESIDENT_APP
+            pending_file = {};
             if(resident && pending==Pending::Quit) resident->finish_close(true);
 #endif
             pending=Pending::None;confirmation->hide();text->setFocus();
@@ -188,10 +321,19 @@ public:
             else message("Editing resumed");
         });
         auto shortcut=[this](QKeySequence seq,auto callback){auto *s=new QShortcut(seq,this);connect(s,&QShortcut::activated,this,callback);};
-        shortcut(QKeySequence(Qt::CTRL|Qt::Key_S),[this]{saveFile(path->text());});
-        shortcut(QKeySequence(Qt::CTRL|Qt::Key_O),[this]{path->setFocus();path->selectAll();});
-        shortcut(QKeySequence(Qt::Key_Escape),[this]{request(Pending::Quit);});
-        connect(path,&QLineEdit::returnPressed,this,[this]{request(Pending::Open);});
+#ifdef XOS_RESIDENT_APP
+        shortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O), [this] { show_picker(false); });
+        shortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), [this] { show_picker(true); });
+#endif
+        shortcut(QKeySequence(Qt::CTRL|Qt::Key_S),[this]{if (path->isVisible()) saveFile(path->text());});
+        shortcut(QKeySequence(Qt::CTRL|Qt::Key_O),[this]{if (path->isVisible()) { path->setFocus();path->selectAll(); }});
+        shortcut(QKeySequence(Qt::Key_Escape),[this]{
+#ifdef XOS_RESIDENT_APP
+            if (picker->isVisible()) { cancel_picker(); return; }
+#endif
+            request(Pending::Quit);
+        });
+        connect(path,&QLineEdit::returnPressed,this,open_path);
         connect(text,&QPlainTextEdit::textChanged,this,[this]{if(!loading){message("Modified — not saved");std::printf("EDITOR_CHANGE characters=%d\n",text->document()->characterCount()-1);}});
         connect(text,&QPlainTextEdit::selectionChanged,this,[this]{std::printf("EDITOR_SELECTION start=%d end=%d\n",text->textCursor().selectionStart(),text->textCursor().selectionEnd());});
         if(ssg_probe){scene=std::make_unique<aurora::qt_scene>(this);scene->host_allow_observation(true);
@@ -214,7 +356,6 @@ public:
             // Keep space for the title, the resize grip and the inline save
             // prompt. A long path must not widen the window behind the Dock.
             shell->setContentsMargins(32, 38, 32, 24);
-            nav->setSpacing(6);
             column->setSpacing(12);
             fileTitle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
             resident = new aurora::resident_window(*this, "xos.notes", "editor", QSize(640, 434));
@@ -252,6 +393,10 @@ public:
             std::printf("EDITOR_SAMPLE pages=%u threads=%u scroll=%d cursor=%d\n",stats.process_user_pages,stats.threads,text->verticalScrollBar()->value(),text->textCursor().position());
         });sampler->start();
         QTimer::singleShot(250,this,[this,ssg_probe]{logPoint("save",saveButton);logPoint("exit",exitButton);logPoint("document",text->viewport());logPoint("path",path);
+#ifdef XOS_RESIDENT_APP
+            logPoint("browse", browse);
+            logPoint("save_as", save_as);
+#endif
             if(scene && ssg_probe){std::printf("SSG_NOTES_TREE %s\n",QJsonDocument(scene->snapshot()).toJson(QJsonDocument::Compact).constData());dump_scene();}
             std::printf("QT_EDITOR_READY viewport=%dx%d\n",text->viewport()->width(),text->viewport()->height());});
     }

@@ -38,6 +38,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sanitize", action="store_true")
+    parser.add_argument("--session-appearance", action="store_true",
+                        help="change the application color scheme while the picker loses focus")
     parser.add_argument("--jobs", type=int, default=2)
     args = parser.parse_args()
     if args.jobs <= 0:
@@ -49,6 +51,7 @@ def main():
               "guest": "not_run_by_host_test"}
     try:
         subprocess.run(["cmake", "-S", SOURCE, "-B", out, "-G", "Ninja",
+                        "-DPICKER_SESSION_APPEARANCE=" + ("ON" if args.session_appearance else "OFF"),
                         "-DPICKER_SANITIZE=" + ("ON" if args.sanitize else "OFF")], check=True)
         subprocess.run(["cmake", "--build", out, "--parallel", str(args.jobs)], check=True)
         with TemporaryDirectory(dir=out) as tmp:
@@ -62,6 +65,13 @@ def main():
             print(completed.stdout, end="")
             completed.check_returncode()
             report["checks"] = [line for line in completed.stdout.splitlines() if line.startswith("PASS ")]
+            if args.session_appearance:
+                report["appearance"] = [line for line in completed.stdout.splitlines()
+                                        if line.startswith("EDITOR_APPEARANCE ")]
+                if report["appearance"] != ["EDITOR_APPEARANCE scheme=1 modified=0",
+                                            "EDITOR_APPEARANCE scheme=0 modified=1",
+                                            "EDITOR_APPEARANCE scheme=1 modified=1"]:
+                    raise RuntimeError("appearance change or dirty state mismatch")
             if len(report["checks"]) != 14 or not report["checks"][-1].startswith("PASS Notes picker Qt "):
                 raise RuntimeError("incomplete picker host checks")
         if snapshot() != report["sources"]:

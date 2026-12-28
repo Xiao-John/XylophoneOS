@@ -233,6 +233,15 @@ void ui_tests(client& files, const folder& root) {
         peer.activateWindow();
         check(QTest::qWaitForWindowActive(&peer, 2000) && field.hasFocus() && !original->hasFocus(),
               "second window holds input focus");
+#ifdef XOS_SESSION_APPEARANCE
+        const int next_scheme = aurora::preferences().scheme == aurora::Scheme::midnight ? 1 : 0;
+        const auto initial_text = document->toPlainText();
+        const auto dirty = document->document()->isModified();
+        qApp->setProperty("xosAppearanceScheme", next_scheme);
+        events();
+        check(int(aurora::preferences().scheme) == next_scheme && document->toPlainText() == initial_text &&
+              document->document()->isModified() == dirty, "live appearance change while inactive");
+#endif
         window.activateWindow();
         check(QTest::qWaitForWindowActive(&window, 2000) && original->hasFocus(),
               "picker regains input focus");

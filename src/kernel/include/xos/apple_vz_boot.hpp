@@ -11,9 +11,10 @@ struct boot_record {
     u32 version, size;
     u64 esp_instance, utc_seconds;
 };
+inline constexpr u32 topology_capacity = 16;
 struct cpu_topology {
     u32 count, reserved;
-    u64 affinity[boot_cpu_capacity];
+    u64 affinity[topology_capacity];
 };
 struct handoff {
     boot_info header;
@@ -22,7 +23,7 @@ struct handoff {
     cpu_topology cpus;
 };
 static_assert(sizeof(boot_record) == 32 && __builtin_offsetof(handoff, record) == 1600);
-static_assert(sizeof(cpu_topology) == 40 && __builtin_offsetof(handoff, cpus) == 1632);
+static_assert(sizeof(cpu_topology) == 136 && __builtin_offsetof(handoff, cpus) == 1632);
 static_assert(sizeof(handoff) <= 4096);
 inline bool valid(const boot_record& value) {
     return value.magic == boot_signature && value.version == 1 && value.size == sizeof(value) &&

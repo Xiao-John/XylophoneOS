@@ -59,17 +59,17 @@ void setup(tables& data) {
 void multiprocessor_topology() {
     tables data{};
     setup(data);
-    u8 madt[160 + 4 * 76]{};
+    u8 madt[160 + 16 * 76]{};
     std::memcpy(madt, data.gic, 160);
     apple_vz::cpu_topology cpus{};
-    for (u32 count = 1; count <= 5; ++count) {
+    for (u32 count = 1; count <= 17; ++count) {
         const u32 end = 160 + (count - 1) * 76;
         auto* cpu = count == 1 ? madt + 44 : madt + end - 76;
         std::memcpy(cpu, data.gic + 44, 76);
         put(cpu + 68, count - 1);
         put(madt + 156, count * 0x20000, 4);
-        assert(madt_matches(madt, end, &cpus) == (count <= 4));
-        if (count <= 4) assert(cpus.count == count && cpus.affinity[count - 1] == count - 1);
+        assert(madt_matches(madt, end, &cpus) == (count <= 16));
+        if (count <= 16) assert(cpus.count == count && cpus.affinity[count - 1] == count - 1);
         put(cpu + 68, 0);
         if (count > 1) assert(!madt_matches(madt, end, &cpus));
         put(cpu + 68, count - 1);

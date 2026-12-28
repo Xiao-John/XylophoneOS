@@ -57,8 +57,8 @@ def main():
         env.update(XEW_SYSTEM=str(system), XEW_INSTANCE=str(scratch / "vm"), XEW_TRACE="0")
         invoke(env, "import", probe, "parallel", stdout=b"", timeout=45)
         rejected = report["rejected"] = []
-        for key, value in (("XEW_CPUS", "0"), ("XEW_CPUS", "5"), ("XEW_CPUS", "bad"),
-                           ("XEW_MEMORY_MIB", "448"), ("XEW_MEMORY_MIB", "513"), ("XEW_MEMORY_MIB", "2112")):
+        for key, value in (("XEW_CPUS", "0"), ("XEW_CPUS", "17"), ("XEW_CPUS", "bad"),
+                           ("XEW_MEMORY_MIB", "448"), ("XEW_MEMORY_MIB", "513"), ("XEW_MEMORY_MIB", "49216")):
             invoke(dict(env, **{key: value}), "exec", "hello", rc=1, stdout=b"", error=b"invalid_config")
             rejected.append([key, value])
         pages = report["pages"] = {}

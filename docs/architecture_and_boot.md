@@ -54,10 +54,10 @@ EFI 按 ACPI 规范化区域检查 MADT、GTDT 和 MCFG，并从加载设备路�
 `SPSR_EL1` 可带有尚未消费的 `BTYPE`。向量入口保存该值，返回时连同条件码一起恢复。
 见 [EL0 返回校验](contracts/aarch64_virt.md#时间与异常返回)。
 Apple 使用 GICv3、虚拟计时器 PPI 27、ECAM 和高位 PCI BAR。
-EFI 从 MADT 交接 1 至 4 核拓扑，多核时核对 FADT 的 PSCI HVC 标志。
+EFI 从 MADT 交接 1 至 16 核拓扑，多核时核对 FADT 的 PSCI HVC 标志。
 内核用 PSCI CPU_ON 启动次级核心，TPIDR_EL1 索引每核 16 KiB 栈和 4 KiB 保护页。
 CPU 0 负责全局时钟，各核运行自己的抢占计时器，SGI 1 触发跨核重新调度。
-进程在不同核心并行进入 EL0，共享内核对象沿用串行入口保护。
+同一或不同进程的线程在不同核心并行进入 EL0，共享内核对象沿用串行入口保护。
 启动文字先进入有限队列，由初始 EL0 Virtio console 服务接管后发往宿主。
 Apple 的独占交互拓扑直接进入 Xsh。提供唯一 Virtio socket 时启动 Files、
 xew_agent、supervisor 和 console。supervisor 先在私有 sys81 通道上等待，

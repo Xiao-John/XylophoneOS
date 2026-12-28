@@ -9,6 +9,7 @@
 namespace xos::platform {
 namespace {
 using apple_vz::distributor;
+static_assert(arch::cpu_capacity == apple_vz::topology_capacity);
 apple_vz::cpu_topology topology;
 u64 frames[arch::cpu_capacity];
 volatile u32& reg(u64 address) {

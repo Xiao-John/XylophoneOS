@@ -775,8 +775,8 @@ device_request 与 device_output，无用户可选的地址或权利字段。详
 
 #### Apple VZ 私有启动拓扑
 
-已分配 Apple 交接页偏移 1632 起的 40 字节，按顺序为 u32 数量、u32 保留零、
-四项 u64 MPIDR 亲和标识，首项为启动 CPU 0。仅限配套 Apple EFI 和内核。
+已分配 Apple 交接页偏移 1632 起的 136 字节，按顺序为 u32 数量、u32 保留零、
+十六项 u64 MPIDR 亲和标识，首项为启动 CPU 0。仅限配套 Apple EFI 和内核。
 公共 boot_info、syscall 与 XEW1 版本沿用现有定义。
 
 #### XEW 顺序请求通道

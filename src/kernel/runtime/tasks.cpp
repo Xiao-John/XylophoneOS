@@ -430,8 +430,14 @@ constinit device_grants::store device_store;
 // frame, scan cursor and accounting owner are private to the executing CPU.
 constexpr u32 scheduler_wake_capacity = 32;
 using scheduler_core = scheduler::core_state<thread_record, process_record, scheduler_wake_capacity>;
-constinit scheduler_core scheduler_cores[cpu_capacity]{scheduler_core{0}, scheduler_core{1},
-                                                     scheduler_core{2}, scheduler_core{3}};
+constinit scheduler_core scheduler_cores[cpu_capacity]{
+    scheduler_core{0}, scheduler_core{1}, scheduler_core{2}, scheduler_core{3},
+#if !XOS_PC_RUNTIME
+    scheduler_core{4}, scheduler_core{5}, scheduler_core{6}, scheduler_core{7},
+    scheduler_core{8}, scheduler_core{9}, scheduler_core{10}, scheduler_core{11},
+    scheduler_core{12}, scheduler_core{13}, scheduler_core{14}, scheduler_core{15},
+#endif
+};
 scheduler_core& local_core() { return scheduler_cores[current_cpu_id()]; }
 thread_record*& active_thread() { return local_core().current_thread; }
 process_record*& active_process() { return local_core().current_process; }
@@ -445,14 +451,12 @@ bool process_on_cpu(const process_record* process, bool remote_only = false) {
         if ((!remote_only || cpu != local) && scheduler_cores[cpu].current_process == process) return true;
     return false;
 }
-#if XOS_PC_RUNTIME
 u32 process_cpu_mask(const process_record* process) {
     u32 mask = 0;
     for (u32 cpu = 0; cpu < cpu_capacity; ++cpu)
         if (scheduler_cores[cpu].current_process == process) mask |= 1u << cpu;
     return mask;
 }
-#endif
 bool thread_on_cpu(const thread_record* thread) {
     for (const auto& core : scheduler_cores) if (core.current_thread == thread) return true;
     return false;
@@ -1928,7 +1932,9 @@ void finish_task(process_record* task, process_outcome outcome, i64 code,
             task->remote_exit_pending = true;
             task->closing = true;
         }
-        (void)request_reschedule(task->scheduler_cpu);
+        const u32 peers = process_cpu_mask(task) & ~(1u << current_cpu_id());
+        for (u32 cpu = 0; cpu < cpu_capacity; ++cpu)
+            if (peers & (1u << cpu)) (void)request_reschedule(cpu);
         return;
     }
     task->remote_exit_pending = false;
@@ -2230,10 +2236,27 @@ void deliver_wait(thread_record* thread, interrupt_frame* frame) {
     wake_process_waiters(thread->process->pid);
 }
 
+#if !XOS_PC_RUNTIME
+// An idle secondary may be in its long WFI interval. Spread bursts of
+// new threads across online CPUs even before the first SGI is serviced.
+void place_fresh(thread_record& thread) {
+    static u32 cursor;
+    const u32 mask = online_cpu_mask();
+    for (u32 i = 0; i < cpu_capacity; ++i) {
+        const u32 cpu = (cursor + i) % cpu_capacity;
+        if (cpu == current_cpu_id() || !(mask & (1u << cpu)) || !scheduler_cores[cpu].idle) continue;
+        cursor = (cpu + 1) % cpu_capacity;
+        thread.scheduler_wait.owner_cpu = cpu;
+        if (thread.main) thread.process->scheduler_cpu = cpu;
+        (void)request_reschedule(cpu);
+        return;
+    }
+}
+#endif
+
 thread_record* pick_ready() {
-    // A process is the initial placement unit: its threads share VM
-    // continuation state and may execute on only one CPU at a time. A whole
-    // inactive group can migrate atomically under the kernel gate.
+    // A VM continuation pins its owner. Parallel user threads migrate
+    // individually only when ready, with no live wait or executing frame.
     thread_record* steal = nullptr;
     for (u32 i = 0; i < system_thread_capacity; ++i) {
         const u32 index = (local_cursor() + i) % system_thread_capacity;
@@ -2248,7 +2271,7 @@ thread_record* pick_ready() {
         if (thread.state == thread_state::ready || thread.state == thread_state::fresh) {
             if (thread.scheduler_wait.owner_cpu != local_core().cpu_id) {
                 if (!steal && !thread.process->closing && !thread.process->continuation.active() &&
-                    !process_on_cpu(thread.process)) steal = &thread;
+                    (XOS_PC_RUNTIME ? !process_on_cpu(thread.process) : !thread_on_cpu(&thread))) steal = &thread;
                 continue;
             }
             local_cursor() = (index + 1) % system_thread_capacity;
@@ -2256,11 +2279,16 @@ thread_record* pick_ready() {
         }
     }
     if (steal) {
-        const u32 source = steal->process->scheduler_cpu;
+        const u32 source = steal->scheduler_wait.owner_cpu;
+#if XOS_PC_RUNTIME
         for (auto& thread : threads) {
             if (thread.process == steal->process) thread.scheduler_wait.owner_cpu = local_core().cpu_id;
         }
         steal->process->scheduler_cpu = local_core().cpu_id;
+#else
+        steal->scheduler_wait.owner_cpu = local_core().cpu_id;
+        if (steal->main) steal->process->scheduler_cpu = local_core().cpu_id;
+#endif
         local_cursor() = (slot_index(threads, steal) + 1) % system_thread_capacity;
         // Pending wake slots migrate with the thread. Old inbox records still
         // carry the former owner and cannot wake the transferred generation.
@@ -2366,7 +2394,11 @@ interrupt_frame* schedule(interrupt_frame* frame, thread_record* preferred = nul
                 load_address_space(kernel_address_space());
                 enter_scheduler_idle(scheduler_idle_stack());
             }
+#if XOS_PC_RUNTIME
             arch::wait_for_interrupt();
+#else
+            arch::wait_for_interrupt(true);
+#endif
             drain_scheduler_wakes();
 #if XOS_FOREIGN_DOMAIN
             domain_expire();
@@ -2975,10 +3007,13 @@ void reap_threads() {
     for (auto& thread : threads) {
         if (thread.state != thread_state::dead || thread.process == nullptr ||
             thread.process->state == task_state::dead || thread.process->continuation.active() || thread_on_cpu(&thread)) { continue; }
+        if (thread.reaped && !thread.joiner && !thread.detached) continue;
+#if XOS_PC_RUNTIME
         if (thread.process->scheduler_cpu != current_cpu_id()) {
             (void)request_reschedule(thread.process->scheduler_cpu);
             continue;
         }
+#endif
         local_vm_scope update(thread.process->cr3);
         if (!update.ready()) continue; // Keep stacks, VMA ownership and result until admission succeeds.
         if (!thread.reaped) {
@@ -3264,7 +3299,11 @@ void* thread_syscall(interrupt_frame* frame) {
         }
         target->entry = request.entry; target->argument = request.argument;
         target->initial_stack = request.stack; target->thread_pointer = request.thread_pointer;
-        target->state = thread_state::fresh; result = 0; break;
+        target->state = thread_state::fresh;
+#if !XOS_PC_RUNTIME
+        place_fresh(*target);
+#endif
+        result = 0; break;
     }
     case sys_thread_abort: {
         thread_record* target = thread_by_id(first);
@@ -3375,6 +3414,11 @@ void* thread_syscall(interrupt_frame* frame) {
         if (active_process()->exit_owner != 0 && active_process()->exit_owner != active_thread()->tid) {
             result = process_error_state; break;
         }
+#if !XOS_PC_RUNTIME
+        if (!park_vm_peers(process_cpu_mask(active_process()) & ~(1u << current_cpu_id()))) {
+            result = process_error_state; break;
+        }
+#endif
         active_process()->closing = true; active_process()->exit_owner = active_thread()->tid;
         for (auto& peer : threads) {
             if (peer.process == active_process() && &peer != active_thread() && peer.state != thread_state::free) {
@@ -3464,6 +3508,9 @@ void* thread_syscall(interrupt_frame* frame) {
             thread_record* oldest = nullptr;
             for (auto& peer : threads) {
                 if (peer.process == active_process() && peer.state == thread_state::blocked &&
+                    // A remote waiter stays blocked until its CPU drains the
+                    // inbox. Count each published generation exactly once.
+                    peer.wake_generation != peer.scheduler_wait.generation &&
                     peer.wait_kind == thread_wait_kind::word && peer.wait_target == first &&
                     (oldest == nullptr || peer.wait_order < oldest->wait_order)) { oldest = &peer; }
             }
@@ -7425,6 +7472,9 @@ void* process_syscall(interrupt_frame* frame) {
         if (!valid_process_entry(task, entry)) { break; }
         task->entry = entry.entry; task->initial_stack = entry.stack; task->startup = entry.startup;
         task->state = task_state::fresh;
+#if !XOS_PC_RUNTIME
+        place_fresh(main_thread(task));
+#endif
         if (task->completion_slot != 0) completions[task->completion_slot - 1].published = true;
         if (process_trace_enabled) {
             format::text("[process] event=started pid="); format::decimal(task->pid);
@@ -7795,8 +7845,16 @@ void cpu_interrupt_leave(interrupt_frame* frame) {
     }
 }
 
+#if !XOS_PC_RUNTIME
+bool defer_user_dispatch() {
+    return active_process() && active_thread() && active_process()->continuation.active() &&
+        active_process()->continuation.owner_tid != active_thread()->tid;
+}
+#endif
 bool cpu_dispatch_allowed() {
-    return active_process() && active_thread() && !active_process()->closing &&
+    return active_process() && active_thread() && !active_process()->remote_exit_pending &&
+        (!active_process()->closing || (!XOS_PC_RUNTIME &&
+            (active_process()->exit_owner == active_thread()->tid || active_thread()->leaving))) &&
         active_thread()->state != thread_state::dead;
 }
 
@@ -8502,7 +8560,11 @@ bool tasks_create_default() {
     format::text("\r\n");
     if (local_accounting().valid) { local_accounting().select(&first->process->cpu, &first->cpu, false, execution_counter()); }
     format::text("[smp] event=runtime online="); format::decimal(online_cpu_count());
+#if XOS_PC_RUNTIME
     format::text(" placement=process kernel_gate=serialized\r\n");
+#else
+    format::text(" placement=thread kernel_gate=serialized\r\n");
+#endif
 #if XOS_USER_CONSOLE
     platform::start_console_transport();
 #endif

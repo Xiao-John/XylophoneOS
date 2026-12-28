@@ -7,10 +7,14 @@
 extern "C" xos::u8 kernel_stack_top[];
 namespace xos::arch {
 namespace {
-// Shared runtime objects use a FIFO gate with IRQs masked. User processes
+// Runtime objects use one gate with IRQs masked. User threads
 // run concurrently after their per-CPU frame and address space are selected.
-u32 serving, tickets, online = 1;
+alignas(128) u32 gate;
+alignas(128) u32 online = 1;
 bool held[cpu_capacity];
+// A peer waiting for the gate has saved its EL0 registers and cannot
+// resume or change TTBR0 until the current owner releases the gate.
+u32 at_gate;
 u64 frequency, interval, deadlines[cpu_capacity];
 }
 u32 online_cpu_mask() { return __atomic_load_n(&online, __ATOMIC_ACQUIRE); }
@@ -20,23 +24,45 @@ void kernel_gate_enter() {
     asm volatile("mrs %0, daif" : "=r"(mask) :: "memory");
     auto& local = held[current_cpu_id()];
     if (local || !(mask & 128)) halt();
-    const u32 ticket = __atomic_fetch_add(&tickets, 1u, __ATOMIC_RELAXED);
-    while (__atomic_load_n(&serving, __ATOMIC_ACQUIRE) != ticket) asm volatile("yield");
+    __atomic_fetch_or(&at_gate, 1u << current_cpu_id(), __ATOMIC_RELEASE);
+    // A descheduled vCPU must not block unrelated entrants while the
+    // gate is free. Poll read-only until a new acquisition is possible.
+    do {
+        while (__atomic_load_n(&gate, __ATOMIC_RELAXED)) asm volatile("yield");
+    } while (__atomic_exchange_n(&gate, 1u, __ATOMIC_ACQUIRE));
     local = true;
 }
 void kernel_gate_leave() {
     auto& local = held[current_cpu_id()];
     if (!local) halt();
+    __atomic_fetch_and(&at_gate, ~(1u << current_cpu_id()), __ATOMIC_RELEASE);
     local = false;
-    __atomic_fetch_add(&serving, 1u, __ATOMIC_RELEASE);
+    __atomic_store_n(&gate, 0u, __ATOMIC_RELEASE);
+}
+bool park_vm_peers(u64 mask) {
+    if (!held[current_cpu_id()] || (mask & ~u64{online_cpu_mask()})) return false;
+    const u64 start = execution_counter();
+    for (u32 cpu = 0; cpu < cpu_capacity; ++cpu)
+        if ((mask & (1ull << cpu)) && !(__atomic_load_n(&at_gate, __ATOMIC_ACQUIRE) & (1u << cpu)) &&
+            !request_reschedule(cpu)) return false;
+    while (mask & ~u64{__atomic_load_n(&at_gate, __ATOMIC_ACQUIRE)}) {
+        if (execution_counter() - start >= frequency) return false;
+        asm volatile("yield");
+    }
+    return true;
 }
 u64 scheduler_idle_stack() { return reinterpret_cast<u64>(kernel_stack_top) - current_cpu_id() * 20480ull; }
-void wait_for_interrupt() {
+void wait_for_interrupt(bool idle) {
+    const bool backoff = idle && current_cpu_id() != 0;
+    if (backoff) {
+        asm volatile("msr cntv_cval_el0, %0\n isb" :: "r"(execution_counter() + 10 * interval) : "memory");
+    }
     kernel_gate_leave();
     // A masked pending physical interrupt wakes WFI. Unmask briefly to
     // deliver it before reacquiring the shared gate.
     asm volatile("dsb sy\n wfi\n msr daifclr, #2\n isb\n msr daifset, #2" ::: "memory");
     kernel_gate_enter();
+    if (backoff) reload_timer();
 }
 bool request_reschedule(u32 cpu) {
     if (cpu >= cpu_capacity || !(online_cpu_mask() & (1u << cpu))) return false;
@@ -78,7 +104,7 @@ bool start_timer() {
 }
 void reload_timer() {
     auto& next = deadlines[current_cpu_id()];
-    next += interval;
+    next = (current_cpu_id() ? execution_counter() : next) + interval;
     asm volatile("msr cntv_cval_el0, %0\n isb" :: "r"(next) : "memory");
 }
 }

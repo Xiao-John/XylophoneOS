@@ -104,12 +104,15 @@ final class instance_files {
         loader.variableStore = VZEFIVariableStore(url: paths[1])
         configuration.bootLoader = loader
         let environment = ProcessInfo.processInfo.environment
-        let cpuLimit = min(4, VZVirtualMachineConfiguration.maximumAllowedCPUCount)
+        let cpuLimit = min(16, VZVirtualMachineConfiguration.maximumAllowedCPUCount)
         let available = min(cpuLimit, ProcessInfo.processInfo.activeProcessorCount)
-        let memoryLimit = min(2048, Int(VZVirtualMachineConfiguration.maximumAllowedMemorySize >> 20))
+        // Leave room for the platform RAM base and PCI windows inside the 36-bit IPA.
+        let hostMiB = Int(ProcessInfo.processInfo.physicalMemory >> 20)
+        let memoryLimit = min(48 * 1024, hostMiB, Int(VZVirtualMachineConfiguration.maximumAllowedMemorySize >> 20)) / 64 * 64
+        let automaticMiB = min(memoryLimit, max(512, hostMiB / 4 / 64 * 64))
         guard let cpus = Int(environment["XEW_CPUS"] ?? String(available)),
               cpus >= 1 && cpus <= cpuLimit,
-              let mib = Int(environment["XEW_MEMORY_MIB"] ?? String(min(memoryLimit, max(512, cpus * 256)))),
+              let mib = Int(environment["XEW_MEMORY_MIB"] ?? String(automaticMiB)),
               mib >= 512 && mib <= memoryLimit && mib % 64 == 0 else {
             throw xew_error("invalid_config XEW_CPUS=1...\(cpuLimit) XEW_MEMORY_MIB=512...\(memoryLimit) step=64")
         }

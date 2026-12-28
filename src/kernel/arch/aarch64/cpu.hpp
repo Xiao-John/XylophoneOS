@@ -4,7 +4,9 @@
 #include "frame.hpp"
 
 namespace xos::arch {
-inline constexpr u32 cpu_capacity = boot_cpu_capacity;
+inline constexpr u32 cpu_capacity = 16;
+bool park_vm_peers(u64 mask);
+bool defer_user_dispatch();
 inline constexpr u32 local_timer_vector = 27;
 inline u32 current_cpu_id() {
     u64 id;
@@ -24,7 +26,7 @@ inline void device_barrier() { asm volatile("dsb sy" ::: "memory"); }
 inline void instruction_barrier() { asm volatile("isb" ::: "memory"); }
 void kernel_gate_enter();
 void kernel_gate_leave();
-void wait_for_interrupt();
+void wait_for_interrupt(bool idle = false);
 u64 scheduler_idle_stack();
 u64 execution_counter();
 bool execution_clock_init();

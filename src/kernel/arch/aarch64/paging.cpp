@@ -16,7 +16,7 @@ using protection = vm_page_protection;
 constexpr u64 logical_write = 1ull << 55, hidden = 1ull << 56, private_copy = 1ull << 57;
 constexpr u64 first_user = 0x40000000, end_user = 1ull << 47;
 constexpr u32 shifts[] = {39, 30, 21};
-constinit tlb::registry<XOS_PROCESS_CAPACITY> spaces;
+constinit tlb::registry<XOS_PROCESS_CAPACITY, arch::cpu_capacity> spaces;
 
 u64 active_root() {
     u64 root;
@@ -177,7 +177,7 @@ u64 release_tables(u64 root, u32 level) {
 memory_result begin_local_vm_update(u64 space, local_vm_update& update) {
     if (update.root) return result::invalid;
     tlb::ticket ticket{};
-    if (spaces.begin_local(space, arch::current_cpu_id(), ticket) != tlb::result::complete) return result::out_of_memory;
+    if (spaces.begin_local(space, arch::current_cpu_id(), ticket, arch::park_vm_peers) != tlb::result::complete) return result::out_of_memory;
     update = {space, ticket.identity, ticket.generation, arch::current_cpu_id()};
     return result::none;
 }

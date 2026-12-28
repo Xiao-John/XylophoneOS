@@ -77,7 +77,7 @@ inline bool madt_matches(const u8* table, u32 size, apple_vz::cpu_topology* resu
             if (length < 76) return false;
             if (entry[12] & 1) {
                 const u64 id = little(entry + 68, 8);
-                if (cpus >= boot_cpu_capacity || (id & ~0xff00ffffffull)) return false;
+                if (cpus >= apple_vz::topology_capacity || (id & ~0xff00ffffffull)) return false;
                 for (u32 i = 0; i < cpus; ++i) if (topology.affinity[i] == id) return false;
                 if (!id && cpus) {
                     topology.affinity[cpus++] = topology.affinity[0];

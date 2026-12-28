@@ -28,8 +28,8 @@ EFI 变量、磁盘、控制台和 guest agent。XOS 内核不依赖 Apple API�
 | isa | `aarch64` |
 | endian | little-endian |
 | boot | `VZEFIBootLoader` |
-| initial_cpu_count | 1–4，默认取宿主活动处理器数、VZ 上限和 4 的最小值 |
-| initial_memory | 512–2048 MiB，默认每核 256 MiB，至少 512 MiB，受 VZ 上限约束 |
+| initial_cpu_count | 1–16，默认取宿主活动处理器数、VZ 上限和 16 的最小值 |
+| initial_memory | 512–49152 MiB，默认宿主物理内存的 1/4，按 64 MiB 向下取整，受物理容量和 VZ 上限约束 |
 | console | Virtio console，双向 |
 | storage | Virtio block，单个可写工作盘 |
 | network | v1 禁用 |
@@ -52,8 +52,8 @@ xew_instance_config_v1 {
     path efi_variable_store;    // per-instance, private, writable
     path machine_identifier;    // per-instance VZGenericMachineIdentifier bytes
     path work_disk;              // regular file, writable, distinct from ESP
-    u32 memory_mib;              // 512..2048, multiples of 64
-    u32 cpu_count;               // 1..4
+    u32 memory_mib;              // 512..49152, multiples of 64
+    u32 cpu_count;               // 1..16
     u32 flags;                   // 0 in v1
     u32 reserved;
 }
@@ -243,7 +243,7 @@ EFI 变量、机器标识与工作盘一同独占发布。已有实例直接沿�
 - Hyper-V Gen2
 - 透明宿主目录挂载
 - 任意断电安全
-- 同一进程的线程跨核并行、CPU 热插拔
+- CPU 热插拔
 - 图形桌面
 - 宿主直接调用 XOS 内核对象
 
@@ -254,7 +254,7 @@ EFI 变量、机器标识与工作盘一同独占发布。已有实例直接沿�
 32 字节记录。字段依次为 u64 magic、u32 version=1、u32 size=32、u64 ESP PCI
 instance（根总线 BDF + 1）、u64 UTC 秒数（全 1 表示不可用）。载入器检查
 固件提供的 GICv3、CNTV 和 ECAM 布局，解析启动设备路径。内核只消费规范化结果。
-偏移 1632 处跟随 40 字节私有拓扑，包含 u32 CPU 数量、u32 保留零和四个 u64 MPIDR
+偏移 1632 处跟随 136 字节私有拓扑，包含 u32 CPU 数量、u32 保留零和十六个 u64 MPIDR
 亲和标识。EFI 检查 MADT 启用的 GICC 唯一且包含亲和标识 0，把它排在首位，
 并核对 GICR 跨度每核 128 KiB。多核还要求 FADT 声明 PSCI HVC。EL1 以 64 位读取
 GICR_TYPER，按亲和标识匹配各核，核验最后一帧及 SGI 目标范围。
@@ -262,8 +262,8 @@ GICR_TYPER，按亲和标识匹配各核，核验最后一帧及 SGI 目标范�
 
 次级 CPU 经 PSCI CPU_ON 启动，建立各自的 EL1 栈和向量入口，启用 SIMD、GICv3
 接口和 CNTV。各核 PPI 27 触发抢占，只有 CPU 0 推进全局时钟。跨核唤醒使用 SGI 1。
-所有核心就绪后启动核在持有内核锁时释放次级核心。共享调度器按进程分配，
-空闲核可以接管未在执行且可迁移的进程。线程跟随进程，内核入口串行，用户态并行。
+所有核心就绪后启动核在持有内核锁时释放次级核心。空闲核可接管未执行的就绪线程。
+同进程线程可同时执行 EL0 代码，内核入口串行。次级核空闲时将计时器间隔放宽至 100 ms。
 每核在切换 TTBR0 时刷新本地 TLB，页表更新沿用内部共享域失效和完成屏障。
 常驻 XEW1 保持单请求顺序，Xsh 的 `spawn-file` 支持并发提交。
 
@@ -406,3 +406,16 @@ query 在 `capabilities` 中追加 `stdin`，并报告 `max_stdin=61440`。
 宿主按当前 VM 缓存一次可选能力查询。缺少能力时返回 `unsupported_profile`，
 常驻实例继续接受已有操作，按次实例完成同步停机。旧宿主仍可使用请求 3。
 新实例预装由独立 SDK 构建的 `/xew/cat`。旧工作盘可显式导入该 ELF。
+
+
+## 17. 常驻空闲与唤醒
+
+`XEW_IDLE_SECONDS` 以秒计，默认 5，允许 0 至 86400，0 禁用。
+无活动请求、终端会话和待发送输入时，常驻实例由 running 经 sleeping 进入 asleep。
+status 仅读取状态。下一条工作请求经 waking 恢复同一代次，stop 先恢复再同步停机。
+转换中可暂存一条请求，其余返回 busy。手动 pause 保持 paused 直至 resume 或停机。
+暂停保留内存。CPU 数和内存容量在启动时确定。
+
+`XEW_IDLE_ACTION` 默认为 `pause`。显式选择 `stop` 时，达到相同空闲条件后
+执行 XEW1 同步停机，释放这代实例的内存。若客体拒绝停机，重新计算空闲时间。
+下一次无代次约束的命令沿用原工作盘冷启动。绑定旧代次的客户端收到代次失效。

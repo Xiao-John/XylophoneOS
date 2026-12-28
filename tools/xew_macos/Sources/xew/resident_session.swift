@@ -13,12 +13,25 @@ final class resident_session {
     private weak var vm: vm_session?
     private var generation = ""
     private var phase = "starting"
-    private var active: control_peer?
+    private var active: control_peer? {
+        didSet { schedule_rest() }
+    }
+    private let idle_seconds: Int
+    private let stop_on_idle: Bool
+    private var idle_task: Task<Void, Never>?
+    private var waiting: (control_request, control_peer)?
     private var stop_client: control_peer?
     private var forced = false
     private var failure: xew_error?
 
     init(_ instance: managed_instance, background: Bool) throws {
+        let environment = ProcessInfo.processInfo.environment
+        let action = environment["XEW_IDLE_ACTION"] ?? "pause"
+        guard action == "pause" || action == "stop" else { throw xew_error("invalid_config XEW_IDLE_ACTION=pause|stop") }
+        stop_on_idle = action == "stop"
+        guard let seconds = Int(environment["XEW_IDLE_SECONDS"] ?? "5"),
+              (0...86400).contains(seconds) else { throw xew_error("invalid_config XEW_IDLE_SECONDS=0...86400") }
+        idle_seconds = seconds
         console = try resident_console()
         self.instance = instance
         self.background = background
@@ -43,6 +56,7 @@ final class resident_session {
         try server.listen()
         self.server = server
         phase = "running"
+        schedule_rest()
         try FileHandle.standardOutput.write(contentsOf: Data("\(description)\n".utf8))
         if background {
             // Release the launcher's readiness pipe, including its stderr end.
@@ -55,7 +69,63 @@ final class resident_session {
         }
     }
 
+    // Only sleep a parked agent. An attached or detached shell may have
+    // background jobs, and input may still be on its way to the guest.
+    private func schedule_rest() {
+        idle_task?.cancel()
+        idle_task = nil
+        guard idle_seconds > 0, phase == "running", active == nil, !console.capturing else { return }
+        let seconds = idle_seconds
+        idle_task = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+            self?.rest()
+        }
+    }
+
+    private func rest() {
+        guard let vm, phase == "running", active == nil, !console.capturing else { return }
+        guard !console.pending_input else { schedule_rest(); return }
+        if stop_on_idle {
+            phase = "stopping"
+            vm.sync_and_stop()
+            return
+        }
+        guard vm.machine.canPause else { schedule_rest(); return }
+        phase = "sleeping"
+        vm.machine.pause { [weak self, weak vm] _ in
+            guard let self, let vm, self.phase == "sleeping" else { return }
+            self.phase = vm.machine.state == .paused ? "asleep" : "running"
+            self.schedule_rest()
+            if let (request, peer) = self.waiting {
+                self.waiting = nil
+                if !peer.closed { self.handle(request, peer) }
+            }
+            vm.stop_if_ready()
+        }
+    }
+
+    private func wake(_ request: control_request, _ client: control_peer, _ vm: vm_session) {
+        phase = "waking"
+        waiting = (request, client)
+        vm.machine.resume { [weak self, weak vm] result in
+            guard let self, let vm, self.phase == "waking", let (next, peer) = self.waiting else { return }
+            self.waiting = nil
+            self.phase = vm.machine.state == .paused ? "asleep" : "running"
+            self.schedule_rest()
+            defer { vm.stop_if_ready() }
+            guard !peer.closed else { return }
+            if case .failure(let error) = result {
+                peer.respond(control_reply("virtualization_error \(error_summary(error))", 1))
+            } else if next.action == .resume {
+                peer.respond(control_reply(self.description))
+            } else {
+                self.handle(next, peer)
+            }
+        }
+    }
+
     func stopping() {
+        idle_task?.cancel()
         if phase != "failed" { phase = "stopping" }
     }
 
@@ -68,6 +138,7 @@ final class resident_session {
         phase = "running"
         stop_client?.respond(control_reply("busy return to the Xsh prompt and wait for children before stopping", 1))
         stop_client = nil
+        schedule_rest()
     }
 
     private func open_console(_ vm: vm_session, _ client: control_peer) {
@@ -79,6 +150,7 @@ final class resident_session {
             guard reply.result == 0 else {
                 self.active = nil
                 self.console.parked()
+                self.schedule_rest()
                 let reason = reply.result == 6 ? "recovery_required" : "unavailable"
                 client.respond(control_reply("agent \(reason)", 125))
                 return
@@ -100,6 +172,20 @@ final class resident_session {
             return
         }
         if request.action == .status { client.respond(control_reply(description)); return }
+        if phase == "sleeping" || phase == "waking" {
+            if waiting == nil { waiting = (request, client) }
+            else { client.respond(control_reply("busy wake in progress", 1)) }
+            return
+        }
+        if phase == "asleep" {
+            if request.action == .pause {
+                phase = "paused"
+                client.respond(control_reply(description))
+                return
+            }
+            if request.action != .force { wake(request, client, vm); return }
+            phase = "paused"
+        }
         guard phase == "running" || phase == "paused" else {
             client.respond(control_reply("invalid_state \(phase)", 1))
             return
@@ -178,7 +264,7 @@ final class resident_session {
         phase = pause ? "pausing" : "resuming"
         let completed: (Result<Void, Error>) -> Void = { [weak self, weak vm] result in
             guard let self, let vm else { return }
-            defer { vm.stop_if_ready() }
+            defer { self.schedule_rest(); vm.stop_if_ready() }
             switch result {
             case .success:
                 self.phase = pause ? "paused" : "running"
@@ -200,6 +286,9 @@ final class resident_session {
 
     // Called after the VM and the machine file lock have been released.
     func complete(_ status: Int32) {
+        idle_task?.cancel()
+        waiting?.1.respond(control_reply("agent_closed VM stopped", 125))
+        waiting = nil
         console.close()
         let error = failure ?? xew_error("agent_closed VM stopped sync=unconfirmed", 125)
         active?.respond(control_reply(error.message, error.status))

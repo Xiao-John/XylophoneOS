@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
+#include <initializer_list>
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -465,6 +466,21 @@ int main() {
     }));
     assert(io_inbox.complete(1, replacement_generation) && !io_inbox.complete(1, 2));
     std::puts("PASS I/O bitmap mailbox preserves remaining grants and rejects stale acknowledgements");
+
+    tlb::registry<1, 16> shared;
+    assert(shared.create(4096) == result::complete);
+    for (u32 cpu : {1u, 15u}) {
+        assert(shared.add_cpu(cpu, 9) == result::complete);
+        assert(shared.switch_space(cpu, 9, 4096, []() { return true; }) == result::complete);
+    }
+    tlb::ticket exclusive{};
+    assert(shared.begin_local(4096, 0, exclusive) == result::pending);
+    assert(shared.begin_local(4096, 0, exclusive, [](u64) { return false; }) == result::pending);
+    assert(shared.begin_local(4096, 0, exclusive, [](u64 targets) { return targets == 0x8002; }) == result::complete);
+    assert(shared.switch_space(15, 9, 4096, []() { std::abort(); return true; }) == result::pending);
+    assert(shared.end_local(exclusive, 0) == result::complete);
+    assert(shared.switch_space(15, 9, 4096, []() { return true; }) == result::complete);
+    std::puts("PASS multi-resident lease requires every remote CPU to park before publication");
 
     tlb::registry<1> leases;
     assert(leases.add_cpu(1, 9) == result::complete);

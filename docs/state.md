@@ -1,5 +1,14 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-28 · XEW 同进程多线程并行与空闲资源
+
+Apple VZ 客体 `86c87824e617f187` 支持 1 至 16 核、512 MiB 至 48 GiB，
+受 VZ 和宿主内存容量限制。本机默认 10 核、6 GiB，已实测 16 核、24 GiB 启动。
+固定 1 GiB 的同进程八线程计算，单核与十核平均耗时分别为 5.757 和 1.234 秒。
+空闲五秒自动暂停，工作请求唤醒。可选空闲同步停机释放内存。
+[用法](../tools/xew_macos/README.md) · [实测](reports/xew_adaptive/README.md) ·
+[工作记录](work_log/7c240f86_xew_adaptive_resources_and_parallel_threads.md)
+
 ## 2026-12-28 · XEW Apple Silicon 多核
 
 Apple VZ 客体 `4dafe48136ee9d5c` 支持 1 至 4 核、512 到 2048 MiB，按进程并行。

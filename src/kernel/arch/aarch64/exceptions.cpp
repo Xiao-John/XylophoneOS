@@ -78,6 +78,11 @@ extern "C" void* arm_exception(interrupt_frame* frame) {
                 format::decimal(id);
                 halt();
             }
+        } else if (defer_user_dispatch()) {
+            // Another CPU owns a multi-step VM update. Retry the original
+            // instruction after publication. SVC alone advances ELR on entry.
+            if ((frame->syndrome >> 26) == 0x15) frame->instruction -= 4;
+            result = reschedule_entry(frame);
         } else if (!cpu_dispatch_allowed()) {
             result = reschedule_entry(frame);
         } else if ((frame->syndrome >> 26) == 0x15 && !(frame->syndrome & 0xffff)) {

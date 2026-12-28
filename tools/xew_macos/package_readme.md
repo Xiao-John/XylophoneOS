@@ -7,18 +7,26 @@ Virtualization.framework。包内的 `xew` 使用本地 ad hoc 签名，首次�
 
 ## CPU 和内存
 
-启动时默认使用宿主可用逻辑处理器，最多 4 核。默认每核 256 MiB，至少 512 MiB。
-可通过 `XEW_CPUS` 选择 1 到 4 核，通过 `XEW_MEMORY_MIB` 选择 512 到 2048 MiB
-之间的 64 MiB 整数倍。实际配置受宿主 VZ 上限约束。常驻实例在下一次启动时应用设置。
+默认按宿主活动逻辑处理器数和物理内存的四分之一启动，内存向下取整到 64 MiB。
+可用 `XEW_CPUS` 选择 1 至 16 核，`XEW_MEMORY_MIB` 选择 512 至 49152 MiB
+之间的 64 MiB 整数倍。实际配置受 VZ 上限约束，内存还受宿主物理容量限制。
+设置在启动时生效。无需为每条命令重设。
+
+常驻实例空闲 5 秒后自动暂停，`status` 显示 `asleep`，下一条命令自动唤醒。
+这会保留内存和实例代次。手动 `pause` 后用 `resume` 恢复。
+接入或断开后仍有 Xsh 会话时保持运行。可用 `XEW_IDLE_SECONDS` 设置
+1 至 86400 秒，设为 0 关闭自动暂停。如需自动释放内存，用
+`XEW_IDLE_ACTION=stop XEW_IDLE_SECONDS=60 ./xew start`，空闲一分钟后同步停机。
+下次 `exec` 从同一工作盘冷启动。需要继续常驻时，重新运行 `start`。
 
 ```sh
-XEW_CPUS=4 XEW_MEMORY_MIB=2048 ./xew start
+XEW_CPUS=8 XEW_MEMORY_MIB=4096 ./xew start
 ./xew exec hello
 ./xew stop
 XEW_CPUS=1 XEW_MEMORY_MIB=512 ./xew run
 ```
 
-多个 XOS 进程可以并行运行。同一进程的线程共用一个调度核心。
+XOS 可以并行调度多个进程，也可以把同一进程的多个就绪线程分配到不同核心。
 常驻 `exec` 仍按请求顺序执行，在 Xsh 中可用 `spawn-file` 并发启动多个程序。
 使用早期单核客体时请显式选择 1 核和 512 MiB。
 

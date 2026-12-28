@@ -11,19 +11,22 @@
   [整套回退](reports/mobius_mu8_profile_1228/README.md)已有实测。
   [五轮单核 TCG](work_log/5e21de60_mu7_integrated_startup.md)桌面首屏中位数
   43.022 秒，Notes 首开中位数 59.461 秒。
+  [同轮分段分析](work_log/fd199a02_mu7.md)显示 15 次操作中 Opening 到启动消息至少占首屏耗时 84.16%。
 - MWH 已支持限定的 [fork 与套接字继承](work_log/77391719_mwh_fork_unix_sockets.md)、
   [execve](work_log/0395c896_mwh_linux_execve.md)、[glibc posix_spawn](work_log/18682eff_mwh_linux_glibc_posix_spawn.md)。
   Linux [xwud](reports/mwh_x11_xwud_1228/README.md) 和
   [双顶层窗口](reports/mwh_x11_pair_1228/README.md)已在 Interactium 显示。
+  [ClientMessage 和关闭协议](work_log/db52e1e2_mwh_x11_private_clientmessage_and_wm_delete_wind.md)通过宿主测试和目标链接，桌面关闭交互待验。
 - [ClarkE 离线整页](work_log/5d30c5cc_clarke_webcore_offline_page_and_qt_viewport.md)完成
   WebCore 静态链接、DOM/CSS、JSC 事件与 Qt 阅读器。三次冷启动共 27 帧，均退出并回收。
+  新版另验[正常交互与首帧前关闭](work_log/e2f9a293_clarke_loading_close_guest.md)，两轮均恢复资源基线。
 - [默认 BIOS](reports/x86_runtime_1228/README.md)在 QEMU 11.1.3 通过 79 项。
   [双架构预合流](reports/dual_isa_runtime_1228/README.md)另验直接 EFI、GRUB、BIOS、
   安装及恢复。[XEW](work_log/653a5183_apple_vz_native_files_cold_reads_through_xew.md)
   在 Apple VZ 单核 AArch64 上验证原生文件操作与冷启动读回。组合树独立复建，#700 单独维护。
 - [F31](work_log/2c064f6b_f31_xypm_wc.md)在 XOS 内两次重建生产 wc 和 xypm。
   [客体组盘](work_log/97097abb_f31_x86_64_bios.md)已用初始内核冷启单核和四核。
-  内核重编已验证 3 个汇编对象和 27 个 C++ 单元中的 2 个。
+  [内核重编及串口重放](work_log/be68bf94_f31.md)已验证 3 个汇编对象和 27 个 C++ 单元中的 4 个。
 
 ## 2026-12-24 · 开放 PR 组合
 
@@ -624,7 +627,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 - 用相同桌面和工作盘比较首屏及重开的分段耗时。MWH 复验并发负载下的四核 TLB
   等待尾延迟，保留[首次超时与严格复测](work_log/f8063f9d_primary_bios_runtime_and_pinned_qemu_regression.md)。
-- ClarkE 从离线页面推进可取消的异步导航。F31 继续在 XOS 内构建剩余 25 个 C++ 单元，
+- ClarkE 从离线页面推进可取消的异步导航。F31 继续在 XOS 内构建剩余 23 个 C++ 单元，
   核对链接产物并用新内核组盘启动。
 - 后续构建及复验以已核实的 SDK/R1 发布回执选择输入；保持两者 profile、源材料和
   冻结 newlib 回退的明确对应，不替换历史资格。

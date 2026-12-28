@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Request two WM_DELETE_WINDOW events via a real Interactium desktop sibling."""
+"""Exercise minimize, restore and WM_DELETE_WINDOW on two private XCB windows."""
 import argparse
 import json
 import os
@@ -46,25 +46,43 @@ def exercise(guest, out, report):
     start = position = len(guest.output)
     xos.send_bytes(guest, entry.encode() + b'\r')
     frames = report['frames'] = []
-    for x, stage in ((64, 'READY'), (88, 'CANCELLED')):
+    for stage, key, document, sibling in (
+            ('READY', 'm', 64, 120), ('MINIMIZE', 'r', None, 120), ('RESTORE', 'c', 68, 128),
+            ('CANCELLED', 'c', 88, 128), ('ACCEPTED', 'q', None, 128)):
         position = xos.wait_for(guest, position, ('MWH_CLOSE_' + stage).encode(), timeout=100)
         position = xos.wait_for(guest, position, b'MWH_POLL_PARKED ')
-        area = x, 40, 280, 160
-        rgb = bytes.fromhex('236bbb') * (280 * 160)
-        # Only the client area is checked: the desktop sibling owns the background.
+        if stage == 'ACCEPTED':
+            # The test desktop can exit after checking the stale object. Its
+            # background is then gone, so only check the remaining client.
+            xos.wait_for(guest, start, b'MWH_SIBLING_FOCUSED')
+            area = sibling, 48, 280, 160
+            rgb = bytes.fromhex('179683') * (280 * 160)
+        else:
+            area = 0, 0, 448, 240
+            rgb = scene(document, sibling)
         frames.append(capture(guest, out, stage.lower(), area, rgb))
-        xos.key(guest, 'c')
+        xos.key(guest, key)
     guest.expect(b'xsh> ', start=position, timeout=90)
     reply = guest.output[start:]
     markers = re.findall(rb'^MWH_CLOSE_\w+', reply, re.M)
-    require(markers == [b'MWH_CLOSE_READY', b'MWH_CLOSE_CANCELLED', b'MWH_CLOSE_ACCEPTED',
+    require(markers == [b'MWH_CLOSE_READY', b'MWH_CLOSE_MINIMIZE', b'MWH_CLOSE_RESTORE',
+                        b'MWH_CLOSE_CANCELLED', b'MWH_CLOSE_ACCEPTED', b'MWH_CLOSE_SIBLING_EXIT',
                         b'MWH_CLOSE_MANAGER_PASS'], 'unexpected close sequence')
     require(all(m in reply for m in (b'MWH_TARGET_OUTCOME 1', b'MWH_TARGET_CODE 0', b'kind=exited code=0'))
-            and reply.count(b'MWH_POLL_WAKE ') >= 2, 'expected successful Linux and desktop exits')
+            and reply.count(b'MWH_POLL_WAKE ') >= 5, 'expected successful Linux and desktop exits')
     report['after'] = xos.reclaim(guest, report['baseline'])
     report['desktop_after'] = xos.vacant(guest)
     require(report['desktop_after'] == report['desktop_baseline'], 'desktop resource drift')
     xos.stop_desktop(guest, report, processes)
+
+
+def scene(document, sibling):
+    from PIL import Image
+    image = Image.new('RGB', (448, 240), '#101820')
+    image.paste('#179683', (sibling, 48, sibling + 280, 208))
+    if document is not None:
+        image.paste('#236bbb', (document, 40, document + 280, 200))
+    return image.tobytes()
 
 
 def capture(guest, out, name, area, expected):

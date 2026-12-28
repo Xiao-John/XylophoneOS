@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "files": {
+    "accepted.png": "d11d9e12f005f103d798869913b940983b9d03bcbed8ac244cce7b3e0f8443d2",
+    "cancelled.png": "4ffee1dc7f16776257cf7300dcfa2374b9d375305a8ca04b44d25f2192f34d9e",
+    "minimize.png": "116de2012fdcbd4eca34cf14e9d5ddc72e9768d75c43f174620e3396990a6552",
+    "ready.png": "3db530a39280595d0398f9340317de7ef65586457489621c9df62563d6e520da",
+    "restore.png": "0f2a6b0dcb191a720c0d326008102f61a9c28e26506c15204f3403fb33ab33fe",
+    "runs.json": "e341620669c8da4fa450a2d1ef21d948dcefcacd5d5b34893403a9ac99b6fa51",
+    "serial_1.log.gz": "9b55f044cc5500273f57e52dc9dd4c8154c9a5033a1da2d6982f6ff60b2cdcdf",
+    "serial_4.log.gz": "83504c31f5121d194ede0123d4be3516cb8e16a8da512554f70f652119a78e71"
+  }
+}

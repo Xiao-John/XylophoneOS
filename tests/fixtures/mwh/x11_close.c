@@ -19,8 +19,19 @@ static xcb_atom_t atom(const char *name) {
     return value;
 }
 
-static void move_to(uint32_t x) {
-    check(!xcb_request_check(c, xcb_configure_window_checked(c, id, XCB_CONFIG_WINDOW_X, &x)));
+static void move_to(xcb_window_t window, uint32_t x) {
+    check(!xcb_request_check(c, xcb_configure_window_checked(c, window, XCB_CONFIG_WINDOW_X, &x)));
+}
+
+static void key_release(xcb_window_t window, uint8_t code) {
+    xcb_generic_event_t *event = xcb_wait_for_event(c);
+    check(event && event->response_type == XCB_KEY_RELEASE);
+    xcb_key_release_event_t *key = (xcb_key_release_event_t *)event;
+    check(key->event == window && key->detail == code);
+    free(event);
+    xcb_get_input_focus_reply_t *focus = xcb_get_input_focus_reply(c, xcb_get_input_focus(c), NULL);
+    check(focus && focus->focus == window);
+    free(focus);
 }
 
 int main(void) {
@@ -29,6 +40,13 @@ int main(void) {
     check(!xcb_connection_has_error(c) && screen == 0);
     xcb_screen_t *s = xcb_setup_roots_iterator(xcb_get_setup(c)).data;
     check(s && s->root_depth == 24);
+    // The sibling is deliberately underneath the document. It receives
+    // input while the document is minimized and again after its destruction.
+    xcb_window_t sibling = xcb_generate_id(c);
+    uint32_t base[] = {0x179683, XCB_EVENT_MASK_KEY_RELEASE};
+    xcb_create_window(c, 24, sibling, s->root, 120, 48, 280, 160, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT,
+                      s->root_visual, XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, base);
+    check(!xcb_request_check(c, xcb_map_window_checked(c, sibling)));
     id = xcb_generate_id(c);
     uint32_t values[] = {0x236bbb, XCB_EVENT_MASK_KEY_RELEASE};
     xcb_create_window(c, 24, id, s->root, 64, 40, 280, 160, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT,
@@ -37,13 +55,15 @@ int main(void) {
     xcb_change_property(c, XCB_PROP_MODE_REPLACE, id, protocols, XCB_ATOM_ATOM, 32, 1, &remove);
     check(!xcb_request_check(c, xcb_map_window_checked(c, id)));
     mark("MWH_CLOSE_READY");
+    key_release(id, 58); // M
+    move_to(id, 68);
+    mark("MWH_CLOSE_MINIMIZE");
+    key_release(sibling, 27); // R
+    move_to(sibling, 128);
+    mark("MWH_CLOSE_RESTORE");
     for (int i = 0; i < 2; ++i) {
-        xcb_generic_event_t *key = xcb_wait_for_event(c);
-        check(key && key->response_type == XCB_KEY_RELEASE);
-        xcb_key_release_event_t *k = (xcb_key_release_event_t *)key;
-        check(k->event == id && k->detail == 54);
-        free(key);
-        move_to(i ? 100 : 72);
+        key_release(id, 54); // C
+        move_to(id, i ? 100 : 72);
         xcb_generic_event_t *event = xcb_wait_for_event(c);
         check(event && event->response_type == (0x80 | XCB_CLIENT_MESSAGE));
         xcb_client_message_event_t *msg = (xcb_client_message_event_t *)event;
@@ -52,12 +72,15 @@ int main(void) {
         for (int j = 2; j < 5; ++j) check(!msg->data.data32[j]);
         free(event);
         if (!i) {
-            move_to(88);
+            move_to(id, 88);
             mark("MWH_CLOSE_CANCELLED");
         }
     }
     check(!xcb_request_check(c, xcb_destroy_window_checked(c, id)));
     mark("MWH_CLOSE_ACCEPTED");
+    key_release(sibling, 24); // Q
+    check(!xcb_request_check(c, xcb_destroy_window_checked(c, sibling)));
+    mark("MWH_CLOSE_SIBLING_EXIT");
     xcb_disconnect(c);
     return 0;
 }

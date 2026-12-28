@@ -30,22 +30,49 @@ int shell(u64 pid, u64 generation) {
         desktop.capabilities() != capability_shell_windows ||
         desktop.create({0, 0, 800, 600, window_role::desktop, 0, 0}, background, deadline())) return 31;
     const auto end = now() + 90000000000ull;
-    for (int i = 0; i < 2; ++i) {
+    application_windows_reply list{};
+    auto query = [&]() { return desktop.application_windows(pid, generation, list, deadline()); };
+    auto manage = [&](window_action action) {
+        return desktop.manage_window(object, pid, generation, action, deadline());
+    };
+    // Identify both objects by geometry once. Require the same native
+    // identities through minimization, restoration and cancelled close.
+    u64 sibling = 0;
+    for (int stage = 0; stage < 4; ++stage) {
+        constexpr i32 expected[] = {68, 68, 72, 100};
         for (;;) {
             if (now() > end) return 32;
-            application_windows_reply list{};
-            if (!desktop.application_windows(pid, generation, list, deadline()) && list.count == 1 &&
-                list.windows[0].x == (i ? 100 : 72)) {
-                if (!(list.windows[0].flags & window_accepts_close) ||
-                    (i && object != list.windows[0].object)) return 33;
-                object = list.windows[0].object;
-                break;
+            if (!query() && list.count == 2) {
+                const auto& base = list.windows[0];
+                const auto& doc = list.windows[1];
+                if ((stage && (object != doc.object || sibling != base.object)) ||
+                    !(doc.flags & window_accepts_close)) return 33;
+                if (doc.x == expected[stage] && base.x == (stage ? 128 : 120)) {
+                    object = doc.object;
+                    sibling = base.object;
+                    break;
+                }
             }
             (void)sdk::syscall(sys_sleep_until, now() + 10000000);
         }
-        if (desktop.manage_window(object, pid, generation, window_action::request_close, deadline())) return 34;
+        if (!stage) {
+            if (manage(window_action::minimize) || query() || list.count != 2 ||
+                list.windows[1].flags != (window_minimized | window_accepts_close) ||
+                !(list.windows[0].flags & window_active) || manage(window_action::activate) != -2) return 34;
+        } else if (stage == 1) {
+            if (manage(window_action::restore) || query() || list.count != 2 ||
+                list.windows[1].flags != (window_visible | window_active | window_accepts_close)) return 35;
+        } else if (manage(window_action::request_close)) return 36;
     }
-    return 0;
+    while (now() < end) {
+        if (!query() && list.count == 1 && list.windows[0].object == sibling &&
+            (list.windows[0].flags & window_active) && manage(window_action::request_close) == -2) {
+            sdk::print("MWH_SIBLING_FOCUSED\n");
+            return 0;
+        }
+        (void)sdk::syscall(sys_sleep_until, now() + 10000000);
+    }
+    return 37;
 }
 }
 #define SPAWN "_ZN3xos3sdk18spawn_file_optionsEPKcjPKS2_RKNS0_13spawn_optionsE"

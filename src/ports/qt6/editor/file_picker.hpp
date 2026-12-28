@@ -22,6 +22,7 @@ class file_picker final : public aurora::panel {
     QListWidget* rows_;
     QPushButton *up_, *accept_, *cancel_;
     bool saving_ = false;
+    bool clear_error_on_edit_ = false;
     std::function<void(selection)> chosen_;
 
     static QIcon icon(bool directory) {
@@ -81,6 +82,14 @@ class file_picker final : public aurora::panel {
                             (saving_ ? !name_->text().isEmpty() : row >= 0)));
     }
 
+    void show_hint() {
+        clear_error_on_edit_ = false;
+        feedback_->setStyleSheet("font-size: 12px; color: #98b5ce;");
+        feedback_->setText(saving_ ? QStringLiteral("Use a new name. Existing files are kept.") :
+            rows_->count() ? QStringLiteral("Choose a UTF-8 note up to 1 MiB.") :
+                             QStringLiteral("This folder is empty."));
+    }
+
     void navigate(const folder& target) {
         listing next;
         const auto error = scan(target, next);
@@ -94,12 +103,7 @@ class file_picker final : public aurora::panel {
         }
         up_->setEnabled(target.path != home);
         if (!error.isEmpty()) show_error(error);
-        else {
-            feedback_->setStyleSheet("font-size: 12px; color: #98b5ce;");
-            feedback_->setText(saving_ ? QStringLiteral("Use a new name. Existing files are kept.") :
-                rows_->count() ? QStringLiteral("Choose a UTF-8 note up to 1 MiB.") :
-                                 QStringLiteral("This folder is empty."));
-        }
+        else show_hint();
         if (saving_) {
             rows_->setCurrentRow(-1);
             name_->setFocus();
@@ -223,6 +227,9 @@ public:
                 name_->setText(listing_.items.at(row).name);
             update_action();
         });
+        connect(name_, &QLineEdit::textChanged, this, [this] {
+            if (clear_error_on_edit_) show_hint();
+        });
         connect(name_, &QLineEdit::textEdited, this, [this] {
             rows_->setCurrentRow(-1);
             update_action();
@@ -243,6 +250,9 @@ public:
     bool saving() const { return saving_; }
 
     void show_error(const QString& error) {
+        // A different name starts a new save attempt. Folder errors persist
+        // until a successful refresh or navigation restores the listing.
+        clear_error_on_edit_ = saving_ && listing_.current.inode;
         feedback_->setStyleSheet("font-size: 12px; color: #ffc195;");
         feedback_->setText(error);
         std::printf("EDITOR_PICKER_ERROR %s\n", error.toUtf8().constData());

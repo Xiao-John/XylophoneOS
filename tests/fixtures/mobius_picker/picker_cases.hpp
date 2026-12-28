@@ -39,7 +39,16 @@ void first_login(client& files) {
     auto* browse = window.findChild<QPushButton*>("browse");
     auto* refresh = window.findChild<QPushButton*>("picker_refresh");
     auto* rows = window.findChild<QListWidget*>("picker_rows");
-    check(browse && refresh && accept && rows && feedback, "first login controls");
+    auto* save_as = window.findChild<QPushButton*>("save_as");
+    auto* cancel = window.findChild<QPushButton*>("picker_cancel");
+    auto* name = window.findChild<QLineEdit*>("picker_name");
+    check(browse && refresh && accept && rows && feedback && save_as && cancel && name, "first login controls");
+    QTest::mouseClick(save_as, Qt::LeftButton);
+    QCoreApplication::processEvents();
+    QTest::keyClicks(name, "draft.txt");
+    check(feedback->isVisible() && feedback->text().contains("Home is not ready") &&
+          !accept->isEnabled(), "editing the filename preserves the folder error");
+    QTest::mouseClick(cancel, Qt::LeftButton);
     QTest::mouseClick(browse, Qt::LeftButton);
     QCoreApplication::processEvents();
     check(feedback->isVisible() && feedback->text().contains("Home is not ready") &&
@@ -216,6 +225,18 @@ void ui_tests(client& files, const folder& root) {
         QTest::keyClick(qApp->focusWidget(), code, modifiers);
         events();
     };
+    auto switch_focus = [&](QWidget* original) {
+        check(window.isActiveWindow() && original->hasFocus(), "picker focus before switching");
+        QWidget peer;
+        QLineEdit field(&peer);
+        peer.show();
+        peer.activateWindow();
+        check(QTest::qWaitForWindowActive(&peer, 2000) && field.hasFocus() && !original->hasFocus(),
+              "second window holds input focus");
+        window.activateWindow();
+        check(QTest::qWaitForWindowActive(&window, 2000) && original->hasFocus(),
+              "picker regains input focus");
+    };
     auto picture = [&](const char* filename) {
         events();
         check(window.grab().save(filename), "save host screenshot");
@@ -235,6 +256,10 @@ void ui_tests(client& files, const folder& root) {
     check(document->hasFocus() && path->text().isEmpty(), "return to editor after cancel");
     key(Qt::Key_O, Qt::ControlModifier | Qt::ShiftModifier);
     select("input.txt");
+    auto* selected = rows->currentItem();
+    switch_focus(rows);
+    check(rows->currentItem() == selected && selected && selected->isSelected() &&
+          selected->text() == "input.txt", "current file survives focus changes");
     button("picker_accept");
     check(path->text() == docs + "/input.txt" && document->toPlainText() == QStringLiteral("Café λ\nnext"),
           "open selected UTF-8 with BOM and CRLF");
@@ -254,11 +279,26 @@ void ui_tests(client& files, const folder& root) {
     check(document->hasFocus() && document->toPlainText() == edited, "Esc cancels picker");
     key(Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier);
     check(name->hasFocus() && name->selectedText() == "input.txt", "save as prefill");
+    const auto save_hint = feedback->text();
+    const auto document_cursor = document->textCursor();
+    name->setSelection(1, 3);
+    const auto cursor = name->cursorPosition();
+    switch_focus(name);
+    check(name->cursorPosition() == cursor && name->selectionStart() == 1 && name->selectedText() == "npu" &&
+          document->textCursor().position() == document_cursor.position() &&
+          document->textCursor().anchor() == document_cursor.anchor(),
+          "filename selection and document cursor survive switching");
     key(Qt::Key_Return);
     check(feedback->text().contains("already in use") && rows->isVisible(), "visible save conflict");
+    switch_focus(name);
+    check(name->selectedText() == "input.txt" && feedback->text().contains("already in use"),
+          "conflict and correction selection survive focus changes");
     fill("bad/name");
+    check(feedback->text() == save_hint, "editing the filename dismisses the old conflict");
     key(Qt::Key_Return);
     check(feedback->text().contains("filename") && rows->isVisible(), "invalid name stays editable");
+    select("other.txt");
+    check(name->text() == "other.txt" && feedback->text() == save_hint, "new selection clears invalid name");
     fill("saved.txt");
     picture("save_as.png");
     button("picker_accept");

@@ -41,7 +41,7 @@ def seed(disk, folder):
         fs.command("sync")
 
 
-def exercise(guest, output, report, timeout, reopen):
+def exercise(guest, output, report, timeout, reopen, picker_focus=False):
     def frame(label, condition):
         pump(guest, .7)
         image = capture(guest.qmp, output, label, condition, timeout=60)
@@ -98,6 +98,32 @@ def exercise(guest, output, report, timeout, reopen):
         red, green, blue = im.getpixel((at[0] - 48, at[1]))
         return blue > 170 and blue > red + 60 and blue > green + 45
 
+    def switch_away_and_back(label, accept):
+        # Use the same window through both Dock operations. The next key must
+        # reach the selected row or replace the selected text without a click.
+        menu = len(guest.output)
+        gesture(guest, dock, "right")
+        minimize = point(guest, f"MU2_MENU id={NOTES} action=2 xy=", menu)
+        guest.expect(b"active=1 popup=1", start=menu, timeout=60)
+        pump(guest, .65)
+        for action, button in ((2, minimize), (3, dock)):
+            mark = click(button, f" action={action} result=".encode())
+            start = guest.output.index(f" action={action} result=".encode(), mark)
+            guest.expect(b"\n", start=start, timeout=15)
+            match = re.search(rb"MU2_ACTION id=xos\.notes object=(\d+) action=" + str(action).encode()
+                              + rb" result=0\r?\n", guest.output[mark:])
+            require(match and int(match[1]) > 0, "failed picker window management")
+            obj = int(match[1])
+            require(report.setdefault("editor_object", obj) == obj, "picker window identity changed")
+            report.setdefault("picker_actions", []).append(action)
+            focus = f"[qpa-focus] object={obj} active="
+            if action == 2:
+                guest.expect((focus + "0 popup=0").encode(), start=menu, timeout=60)
+                frame(label + "_minimized", lambda im: not title(im, editor))
+            else:
+                guest.expect((focus + "1 popup=0").encode(), start=mark, timeout=60)
+                frame(label + "_restored", lambda im: title(im, editor) and primary(im, accept))
+
     home = picker(browse)
     frame("home", lambda im: title(im, editor) and primary(im, home["accept"]))
     click(home["row_0"])
@@ -114,7 +140,12 @@ def exercise(guest, output, report, timeout, reopen):
         notes = picker(home["accept"], count=3)
         frame("notes", lambda im: title(im, editor) and primary(im, notes["accept"]))
         click(notes["row_1"])
-        click(notes["accept"], b"EDITOR_STATUS Open refused: requires valid UTF-8")
+        invalid = b"EDITOR_STATUS Open refused: requires valid UTF-8"
+        if picker_focus:
+            switch_away_and_back("row", notes["accept"])
+            type_key("ret", invalid)
+        else:
+            click(notes["accept"], invalid)
         notes = picker(browse, count=3)
         click(notes["row_0"])
         click(notes["accept"], f"EDITOR_OPEN_OK bytes={len(ORIGINAL['input.txt'])}".encode())
@@ -130,7 +161,10 @@ def exercise(guest, output, report, timeout, reopen):
         save = picker(save_as, save=True, count=3)
         type_key("ret", b"EDITOR_PICKER_ERROR Name already in use")
         frame("conflict", lambda im: title(im, editor) and primary(im, save["accept"]))
-        press(guest, "a", "ctrl")
+        if picker_focus:
+            switch_away_and_back("name", save["accept"])
+        else:
+            press(guest, "a", "ctrl")
         for key in ("r", "e", "s", "u", "l", "t", "dot", "t", "x", "t"):
             press(guest, key)
         click(save["accept"], f"EDITOR_SAVE_AS_OK bytes={len(ORIGINAL['input.txt'])+1}".encode())
@@ -167,6 +201,8 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--cpus", type=int, choices=(1, 4), default=1)
     parser.add_argument("--load-timeout", type=int, default=600)
+    parser.add_argument("--picker-focus", action="store_true",
+                        help="minimize and restore Notes while the file row or name is selected")
     args = parser.parse_args()
     os.environ.setdefault("XOS_QMP_TRANSPORT", "pipe")
     output = args.output.resolve()
@@ -184,6 +220,8 @@ def main():
               "manifest_sha256": frozen[manifest], "runner_sha256": frozen[Path(__file__)], "cpus": args.cpus,
               "profile_sha256": frozen[args.profile], "source_disk_sha256": frozen[args.installed_disk],
               "boots": {}}
+    if args.picker_focus:
+        report["picker_focus"] = True
     try:
         with TemporaryDirectory(dir=output) as tmp:
             disk = Path(tmp) / "work.img"
@@ -198,7 +236,7 @@ def main():
                 guest = Guest(image, "mu5", work_disk=disk, log_dir=folder, cpus=args.cpus)
                 try:
                     run["qemu"] = subprocess.check_output([guest.command[0], "--version"], text=True).splitlines()[0]
-                    exercise(guest, folder, run, args.load_timeout, phase == "reopen")
+                    exercise(guest, folder, run, args.load_timeout, phase == "reopen", args.picker_focus)
                 finally:
                     guest.close()
                     run["serial_sha256"] = sha_file(folder / "mu5_serial.log")

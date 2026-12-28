@@ -20,6 +20,14 @@ from xypm_format import load_json, require, sha_file
 from xypm_image import Disk
 
 
+def check_storage(metadata, backend):
+    storage = metadata['storage_backend']
+    expected = {'ata': ('ata_primary_master', 0, 'dma_denied'),
+                'virtio': ('virtio_blk_modern', 49, 'trusted_device_no_iommu')}
+    require((storage['backend'], storage['pci_instance'], storage['dma_remapping']) == expected[backend],
+            'work disk does not match system storage configuration')
+
+
 class observed_guest(Guest):
     def expect_any(self, expected_values, *, start=0, timeout=12):
         # A panic is a terminal result, even if an ELF has a long load timeout.
@@ -211,6 +219,8 @@ def main():
     for name in ('system', 'build', 'profile', 'packages', 'installed-disk', 'output'):
         parser.add_argument('--' + name, required=True, type=Path)
     parser.add_argument('--cpus', type=int, choices=(1, 4), default=1)
+    parser.add_argument('--work-disk-backend', choices=('ata', 'virtio'), default='ata',
+                        help='match the system build, virtio uses trusted QEMU device 06.0')
     parser.add_argument('--rounds', type=int, choices=range(1, 11), default=5)
     parser.add_argument('--load-timeout', type=int, default=900)
     parser.add_argument('--single-launch', action='store_true', help='omit the second Notes launch')
@@ -220,6 +230,7 @@ def main():
     manifest = args.system / 'manifest.json'
     image = args.system / 'xos-install.iso'
     metadata = load_json(manifest)
+    check_storage(metadata, args.work_disk_backend)
     require(sha_file(image) == metadata['artifacts'][image.name]['sha256'], 'wrong XOS ISO')
     packages = dict(zip(PRODUCTS, (args.packages / (name + '.xpk') for name in ('mobius', 'notes', 'qt_demo'))))
     elfs = {'/' + name: args.build / filename for members in PRODUCTS.values() for name, filename in members.items()}
@@ -237,6 +248,7 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     samples = []
     report = {'status': 'failed', 'controller': controller, 'cpus': args.cpus, 'rounds': args.rounds,
+              'work_disk_backend': args.work_disk_backend, 'storage': metadata['storage_backend'],
               'system_build_id': metadata['build_id'], 'system_manifest_sha256': frozen[manifest],
               'iso_sha256': frozen[image], 'profile_sha256': frozen[args.profile],
               'disk_sha256': frozen[args.installed_disk], 'runner_sha256': frozen[source], 'samples': samples}
@@ -261,7 +273,8 @@ def main():
                 before = verify_product_disk(disk, profile, packages, elfs)
                 require(before == report.setdefault('installed', before), 'product changed before boot')
                 record['initial_disk_sha256'] = sha_file(disk)
-                guest = observed_guest(image, 'mu7', cpus=args.cpus, work_disk=disk, log_dir=folder)
+                guest = observed_guest(image, 'mu7', cpus=args.cpus, work_disk=disk, log_dir=folder,
+                                       work_disk_backend=args.work_disk_backend)
                 try:
                     report['qemu'] = subprocess.check_output([guest.command[0], '--version'], text=True).splitlines()[0]
                     exercise(guest, folder, record, controller, args.load_timeout, not args.single_launch)

@@ -45,6 +45,12 @@ if(NOT XOS_MOBIUS_FONT)
 endif()
 set(user_source "${XOS_SOURCE_ROOT}/src/user")
 
+# The launcher reads and authenticates every byte, including non-loadable
+# sections. Finish release linking before session_pins.py records each ELF.
+if(XOS_RESIDENT_SHELL)
+    add_link_options("$<$<CONFIG:Release>:LINKER:--gc-sections,--strip-all>")
+endif()
+
 if(XOS_RESIDENT_SHELL)
     if(NOT XOS_BUILD_MOBIUS_SHELL OR NOT XOS_BUILD_MU1_APPS)
         message(FATAL_ERROR "The resident shell requires the shell resources and matching applications")

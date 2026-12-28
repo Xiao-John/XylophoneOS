@@ -1,0 +1,51 @@
+{
+  "base": "38de958045f6ca9190be448588123d21d6a61a1a",
+  "ata": {
+    "source_count": 3305,
+    "build_id": "f99e426bba660ee4"
+  },
+  "virtio": {
+    "source_count": 3305,
+    "build_id": "98c44bb9c6252647"
+  },
+  "mobius.elf": {
+    "inputs": 431,
+    "changed": [
+      "SOURCE/src/ports/aurora_desktop/glibc/CMakeLists.txt"
+    ],
+    "before_bytes": 32898232,
+    "after_bytes": 21205752,
+    "before_receipt": "997957c8523881065b8df7a738c9e952b4a3f2b4ff2d10962bff7cf95d41844b",
+    "after_receipt": "40cb6c7efa23549d3c17fdcf76336eebc47a1258e87d2121d3e1962a2fbdfba6"
+  },
+  "mobius_session.elf": {
+    "inputs": 431,
+    "changed": [
+      "SOURCE/src/ports/aurora_desktop/glibc/CMakeLists.txt"
+    ],
+    "before_bytes": 3240560,
+    "after_bytes": 891584,
+    "before_receipt": "dc30f0a234f86c3421c91ceb5898f9ba86d1a740a72455d81c127baa8b910c21",
+    "after_receipt": "b00852861d7e75a7e4be3c166fda2642c9718fdbaa921bdbf88d1bb7dcbe9ac7"
+  },
+  "notes.elf": {
+    "inputs": 431,
+    "changed": [
+      "SOURCE/src/ports/aurora_desktop/glibc/CMakeLists.txt"
+    ],
+    "before_bytes": 36053160,
+    "after_bytes": 24574232,
+    "before_receipt": "a551759f190917f20859cf01a8f6d45e2fd5dcfa6c43c610e9bd2dc80d284b8b",
+    "after_receipt": "dedfdb54c81cc68fe986a8b863dc677e9fe29bfd44972d256b30945a83082d93"
+  },
+  "qt_demo.elf": {
+    "inputs": 431,
+    "changed": [
+      "SOURCE/src/ports/aurora_desktop/glibc/CMakeLists.txt"
+    ],
+    "before_bytes": 35706048,
+    "after_bytes": 24301048,
+    "before_receipt": "211849514fc7804302d59cdf82e264ade936219094e314ddfae0bd573b0f500e",
+    "after_receipt": "3c0bf455fc7ac17926e7c1725a62b8aab857fceabb3a359ef170a855c2629571"
+  }
+}

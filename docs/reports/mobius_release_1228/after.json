@@ -1,0 +1,478 @@
+{
+  "status": "passed",
+  "controller": "/usr/bin/mobius-session.elf",
+  "cpus": 1,
+  "rounds": 2,
+  "work_disk_backend": "ata",
+  "storage": {
+    "backend": "ata_primary_master",
+    "pci_instance": 0,
+    "sector_bytes": 512,
+    "max_transfer_sectors": 8,
+    "authority": "legacy_files_block_access",
+    "application_volume": {
+      "start_block": 0,
+      "blocks": 0,
+      "block_bytes": 4096,
+      "authority": "authenticated_files_delegation",
+      "uid": 1,
+      "gid": 1
+    },
+    "dma_remapping": "dma_denied"
+  },
+  "system_build_id": "f99e426bba660ee4",
+  "system_manifest_sha256": "be3cd3869615ac2247b17d24dfd424a6b2d8188bc8f4d9021440dc7cb6e7c9ee",
+  "iso_sha256": "0ffcf7f53b1e438e898d2ffe22ac7788edcd1e3bf6a6d22904b34ad5d05bd86c",
+  "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+  "disk_sha256": "7721981e21d5ba469c0e96271a41459a1077f398a536e888e3eff763eae84890",
+  "runner_sha256": "f8a1c431a0f5da562cecee3e54b282a3c8acd35484aaf56a9601ab5705057b64",
+  "installed": {
+    "packages": {
+      "xos.mobius": "74e7b65c3cba3bff35c2dceaea3963baf7658480fc2f536c621897f74e230124",
+      "xos.notes": "abb915e8c295cb84b10cddec1b1003e75ccaaf1213ac3981387ab5a40698457e",
+      "friends.qt_demo": "fcabb25f1b84c8f482677ec96a4b278838eea457b26fda633045a968c43adc98"
+    },
+    "elfs": {
+      "/usr/bin/mobius.elf": "49bfec6d474baacd8394e628129828dd3cc01ec51c47986155995d417e9df46e",
+      "/usr/bin/mobius-session.elf": "0a350a4c84b15a8684b70b827deb79039c86a211be75a8eb87962abba66cf6cf",
+      "/usr/bin/notes.elf": "dbdb83314c199e1534ff790d325002dea3e4dcf680fce043ff25ebf91c5b7240",
+      "/usr/bin/qt_demo.elf": "65911ce7bbd3baac6fbc250375673208b54f9b900a75d1734d022bdd98200d10"
+    },
+    "inventory": {
+      "files": 157
+    },
+    "controller_pins": {
+      "demo": "65911ce7bbd3baac6fbc250375673208b54f9b900a75d1734d022bdd98200d10",
+      "desktop": "49bfec6d474baacd8394e628129828dd3cc01ec51c47986155995d417e9df46e",
+      "notes": "dbdb83314c199e1534ff790d325002dea3e4dcf680fce043ff25ebf91c5b7240"
+    },
+    "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "qemu": "QEMU emulator version 11.1.2",
+  "samples": [
+    {
+      "status": "passed",
+      "initial_disk_sha256": "7721981e21d5ba469c0e96271a41459a1077f398a536e888e3eff763eae84890",
+      "baseline": {
+        "resources": [
+          129427,
+          2,
+          0
+        ],
+        "ipc": {
+          "at_ns": 1010000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        }
+      },
+      "with_graphics": {
+        "resources": [
+          122664,
+          4,
+          2
+        ],
+        "ipc": {
+          "at_ns": 1720000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 1840000000,
+          "grants": 0,
+          "attached": 0,
+          "sessions": 0,
+          "windows": 0,
+          "drawables": 0,
+          "pending_inputs": 0
+        }
+      },
+      "elapsed_wall_s": {
+        "desktop_started": 10.761,
+        "desktop_ready": 13.245,
+        "desktop_scanout": 13.324,
+        "demo_selected": 13.936,
+        "demo_opening": 15.515,
+        "demo_started": 29.452,
+        "demo_ready": 30.923,
+        "demo_scanout": 31.129,
+        "notes_selected": 31.765,
+        "notes_opening": 33.656,
+        "notes_started": 51.656,
+        "notes_ready": 54.089,
+        "notes_scanout": 54.13,
+        "notes_input": 54.243,
+        "survivor_scanout": 56.174,
+        "reopened_selected": 56.807,
+        "reopened_opening": 58.514,
+        "reopened_started": 76.944,
+        "reopened_ready": 79.379,
+        "reopened_scanout": 79.419,
+        "reopened_input": 79.548,
+        "logout": 82.262
+      },
+      "frames": {
+        "desktop": "c4fb9da9ff8da376b419c2dfe53512871fef0f676e2a6473278cf33b4e417bc6",
+        "demo": "9f9cb2550bf8d3d042c84e5d02fe01156609b95e0f89ba41c88c0fb819ce943b",
+        "notes": "7ae10f8f2401a59bf6fb51f6d9bf91e8957d91f3a992bc27fdb7bb9eed255d16",
+        "survivor": "a25a4899636e4447d8a75ab6501f44a3c163a4eaea4d7c6a65b4b550917aeff1",
+        "reopened": "3e08d177440cf26fae005f0cec808be8374faba185969692c209a8178aef9bed"
+      },
+      "launches": [
+        {
+          "id": "friends.qt_demo",
+          "pid": 14,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 15,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 16,
+          "generation": 1
+        }
+      ],
+      "reported_frame_ns": [
+        50000000,
+        50000000,
+        50000000,
+        70000000,
+        20000000,
+        10000000,
+        40000000,
+        20000000,
+        50000000,
+        20000000,
+        60000000,
+        40000000,
+        20000000,
+        50000000,
+        60000000,
+        30000000,
+        70000000,
+        20000000,
+        160000000,
+        140000000,
+        40000000,
+        10000000,
+        140000000,
+        60000000,
+        150000000,
+        50000000,
+        150000000,
+        50000000,
+        20000000,
+        20000000,
+        30000000,
+        10000000,
+        10000000,
+        60000000,
+        50000000,
+        30000000,
+        30000000,
+        40000000,
+        70000000,
+        50000000,
+        10000000,
+        40000000,
+        150000000,
+        140000000,
+        40000000,
+        20000000,
+        20000000
+      ],
+      "after_logout": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            122664,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 83760000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 83880000000,
+            "grants": 0,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ],
+      "after_services": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            129427,
+            2,
+            0
+          ],
+          "ipc": {
+            "at_ns": 84200000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          }
+        }
+      ],
+      "durations_wall_s": {
+        "desktop": 13.324,
+        "demo": 17.193,
+        "notes": 22.365,
+        "reopened": 22.612
+      }
+    },
+    {
+      "status": "passed",
+      "initial_disk_sha256": "7721981e21d5ba469c0e96271a41459a1077f398a536e888e3eff763eae84890",
+      "baseline": {
+        "resources": [
+          129427,
+          2,
+          0
+        ],
+        "ipc": {
+          "at_ns": 1010000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        }
+      },
+      "with_graphics": {
+        "resources": [
+          122664,
+          4,
+          2
+        ],
+        "ipc": {
+          "at_ns": 1750000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 1870000000,
+          "grants": 0,
+          "attached": 0,
+          "sessions": 0,
+          "windows": 0,
+          "drawables": 0,
+          "pending_inputs": 0
+        }
+      },
+      "elapsed_wall_s": {
+        "desktop_started": 10.59,
+        "desktop_ready": 13.061,
+        "desktop_scanout": 13.139,
+        "demo_selected": 13.764,
+        "demo_opening": 15.354,
+        "demo_started": 28.679,
+        "demo_ready": 30.155,
+        "demo_scanout": 30.367,
+        "notes_selected": 31.005,
+        "notes_opening": 32.875,
+        "notes_started": 50.036,
+        "notes_ready": 52.354,
+        "notes_scanout": 52.394,
+        "notes_input": 52.529,
+        "survivor_scanout": 54.333,
+        "reopened_selected": 54.96,
+        "reopened_opening": 56.796,
+        "reopened_started": 74.497,
+        "reopened_ready": 76.769,
+        "reopened_scanout": 76.807,
+        "reopened_input": 76.938,
+        "logout": 79.668
+      },
+      "frames": {
+        "desktop": "d7b88e0a5ae47e0e4a061710857bf607671c53c1293ffbb8246fd96bcf2ea198",
+        "demo": "4fc38543fa3e78a1892a8732e554e924e3c115f8fd82ca164a66d51c94484c0c",
+        "notes": "e322c8d9e7851460c610f2e7fe973b65441da0a4a889df2972b3e6c1e93098d3",
+        "survivor": "735fc51c923642bb1de8235a7d33eec1f17606cd2d947a0010884f2a6fc6ad86",
+        "reopened": "ea1042f9c471ab6ba8b02283a2f077ead8fa9126d48ce65b8fec8919d7978819"
+      },
+      "launches": [
+        {
+          "id": "friends.qt_demo",
+          "pid": 14,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 15,
+          "generation": 1
+        },
+        {
+          "id": "xos.notes",
+          "pid": 16,
+          "generation": 1
+        }
+      ],
+      "reported_frame_ns": [
+        40000000,
+        50000000,
+        50000000,
+        70000000,
+        10000000,
+        20000000,
+        60000000,
+        20000000,
+        60000000,
+        50000000,
+        30000000,
+        50000000,
+        20000000,
+        40000000,
+        70000000,
+        60000000,
+        10000000,
+        40000000,
+        140000000,
+        130000000,
+        50000000,
+        30000000,
+        20000000,
+        130000000,
+        50000000,
+        160000000,
+        60000000,
+        180000000,
+        40000000,
+        20000000,
+        10000000,
+        20000000,
+        30000000,
+        10000000,
+        10000000,
+        60000000,
+        40000000,
+        30000000,
+        10000000,
+        50000000,
+        60000000,
+        60000000,
+        10000000,
+        40000000,
+        140000000,
+        130000000,
+        30000000,
+        10000000,
+        20000000
+      ],
+      "after_logout": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            122664,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 81270000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 81410000000,
+            "grants": 0,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ],
+      "after_services": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            129427,
+            2,
+            0
+          ],
+          "ipc": {
+            "at_ns": 81770000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          }
+        }
+      ],
+      "durations_wall_s": {
+        "desktop": 13.139,
+        "demo": 16.603,
+        "notes": 21.389,
+        "reopened": 21.847
+      }
+    }
+  ]
+}

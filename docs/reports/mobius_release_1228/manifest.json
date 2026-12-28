@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "c886afee2cea97026ca4590b385cf2da02aeb2171a9f9f0f11a4acb46a79d4f4",
+    "after.json": "553cade6ca53a932570e26095cac2374c32d0faac30c4fbc82382bb2d23ebb7c",
+    "after1.serial.log.gz": "f283f8038c49bafe118be65db425836c12b5f74096c485531fbf83b7b2978faf",
+    "after2.serial.log.gz": "423ef79621a90a85041e648b1661cba78f57f2f9fa8b0ac358cc31fc6b84e866",
+    "before.json": "49cf3c4d47eb596613fc372538583c8376f22c1b0004d5e93810c6ebb9bf6a52",
+    "before1.serial.log.gz": "044e5e2fa72f583d2332e8965a0753491079b5ddb0f4cf7a455992fc5467582c",
+    "before2.serial.log.gz": "a10cdf173d9f9781516b671f8307ff3dc75e0336281b155c20a8c9cb492eb01c",
+    "inputs.json": "fbf82e2bbb633a52c871a0a3c518a66f3c4330789163222febbaaa8ae71eeec0",
+    "virtio_interrupted.serial.log.gz": "b74d6b23440fb70e00361809328ccb85548dce5126a393bcb3e13cef589d62ef"
+  }
+}

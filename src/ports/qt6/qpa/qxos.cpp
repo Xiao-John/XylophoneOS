@@ -287,10 +287,11 @@ public:
             (requested & ~capability_shared_tiles)) return process_error_denied;
 #endif
         if (transport_.capabilities() & capability_shared_tiles) {
-            // Keep the single connection-scoped mapping at the high end of the
-            // arena, away from low first-fit allocations and net2. grant_map
-            // refuses collisions. Never retry a lost or malformed session.
-            const auto rc = transport_.acquire_shared_buffer(vm_arena_end - shared_buffer_bytes, deadline());
+            // Libraries can reserve the top of the arena before Qt starts.
+            // Offer up to 1 MiB of placements for this one 64 KiB mapping.
+            constexpr u32 placement_count = (1024 * 1024) / shared_buffer_bytes;
+            const auto rc = transport_.acquire_shared_buffer(vm_arena_end - shared_buffer_bytes,
+                                                             deadline(), placement_count);
             if (rc && (!transport_.session() || (rc != -4 && rc != process_error_resources)))
                 return rc;
         }

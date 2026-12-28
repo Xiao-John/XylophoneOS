@@ -50,7 +50,14 @@ The Qt Widgets QPA uses zero flags and reserved fields. It requests shared
 uploads at hello and retains copied tiles when the service advertises no
 shared support. Its ordinary named connection binds to the kernel-reported
 peer on both endpoints before hello. The client rechecks that peer around
-each exchange. Launcher admission remains mandatory. Drawing and window calls
+each exchange. The native SDK maps one exact address by default. A client
+may offer up to 64 consecutive placements in descending order, each one
+64 KiB lower. QPA offers the top 16 placements to coexist with libraries
+that reserve the end of the VM arena before Qt starts. Only a local address
+refusal during grant mapping advances to another placement. The grant,
+authorization, session and original deadline are shared across attempts.
+No occupied range is replaced. A failed mapping closes the connection once
+the placements are exhausted. Launcher admission remains mandatory. Drawing and window calls
 share a five-second deadline across send and receive. An opted-in clipboard
 operation shares a single twelve-second client deadline across all fragments
 and expires at the service fifteen seconds after the shortcut is routed. A lost connection

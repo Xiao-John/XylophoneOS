@@ -180,6 +180,14 @@ def main():
             reclaim(baseline)
             mark('named_peer_and_shared_upload_lifecycle', cycles=24, revoked=1)
 
+            for role in ('shared-placement', 'shared-exact', 'shared-exhausted'):
+                result = command(guest, f'interactium-run /bin/mobwin.elf {role} {service}',
+                                 b'kind=exited code=0', timeout=30)
+                assert f'MOBIUS_PLACEMENT_PASS role={role}'.encode() in result
+                reclaim(baseline)
+                observe_resources({'grants': 0, 'attached': 0, 'sessions': 0, 'windows': 0, 'drawables': 0})
+                mark(role)
+
             occupied = command(guest, f'interactium-run --background /bin/mobwin.elf saturate {service}',
                                b'MOBIUS_SATURATED role=saturate', timeout=30)
             worker = int(re.search(rb'\[loader\] started pid=(\d+)', occupied)[1])

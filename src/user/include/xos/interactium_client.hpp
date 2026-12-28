@@ -181,11 +181,16 @@ public:
         return status(message_type::manage_window, object, &request, sizeof(request), deadline);
     }
 
-    i64 acquire_shared_buffer(u64 address, u64 deadline) {
+    // Existing callers request one exact address. A client that owns its
+    // placement policy may also offer adjacent lower, non-overlapping slots.
+    i64 acquire_shared_buffer(u64 address, u64 deadline, u32 candidate_count = 1) {
         if (!(capabilities_ & capability_shared_tiles)) return -4;
         if (shared_token_ || shared_grant_ || shared_receive_.pending()) return -3;
-        if (address < vm_arena_begin || address % vm_page_size ||
-            address > vm_arena_end - shared_buffer_bytes || !peer_matches()) return process_error_invalid;
+        if (!candidate_count || candidate_count > ipc_v1_max_grant_mappings_system ||
+            address < vm_arena_begin || address % vm_page_size ||
+            address > vm_arena_end - shared_buffer_bytes ||
+            (candidate_count - 1) > (address - vm_arena_begin) / shared_buffer_bytes ||
+            !peer_matches()) return process_error_invalid;
         ipc_v1_feature_query features{};
         const u64 needed = static_cast<u64>(ipc_v1_feature::bulk_grant) |
             static_cast<u64>(ipc_v1_feature::grant_release) | static_cast<u64>(ipc_v1_feature::delegation_consent);
@@ -208,7 +213,15 @@ public:
             binding.bytes != shared_buffer_bytes || binding.reserved || !binding.grant_handle ||
             shared_receive_.received_handle() != binding.grant_handle) return fail(process_error_invalid);
         u64 map = 0, length = 0;
-        result = ipc_v1::grant_map(binding.grant_handle, address, ipc_v1_grant_access::read_write, map, length);
+        // Only an address refusal leaves this grant available for another
+        // placement. Never repeat authorization, acquisition or an IPC exchange.
+        for (;;) {
+            result = ipc_v1::grant_map(binding.grant_handle, address, ipc_v1_grant_access::read_write, map, length);
+            if (result != static_cast<i64>(ipc_v1_error::address) || --candidate_count == 0) break;
+            if (static_cast<u64>(sdk::syscall(sys_clock_monotonic)) >= deadline)
+                return fail(thread_error_timeout);
+            address -= shared_buffer_bytes;
+        }
         if (result || length != shared_buffer_bytes) return fail(result ? result : process_error_state);
         shared_grant_ = shared_receive_.take_handle();
         shared_token_ = binding.grant_handle;

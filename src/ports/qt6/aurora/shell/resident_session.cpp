@@ -2,6 +2,7 @@
 #include "../../../aurora_desktop/session_client.hpp"
 #include <xos/interactium_abi.hpp>
 #include "resident_session.h"
+#include "session_notifications.h"
 #include "background.h"
 #include "docker.h"
 #include <QApplication>
@@ -36,6 +37,8 @@ class resident_session final : public QObject {
     session::client& runtime;
     std::list<application> apps{{"Aurora Notes", "xos.notes"}, {"Qt Demo", "friends.qt_demo"}};
     QLabel notice;
+    session_notifications notifications;
+    session::record inspecting{};
     QTimer expiry, poll;
     QPointer<QMenu> menu;
     bool refresh = false;
@@ -45,9 +48,11 @@ class resident_session final : public QObject {
     application* launching = nullptr;
 
     void inform(const QString& text) {
-        notice.setText(text);
+        const bool compact = desktop.width() < 620;
+        const int room = compact ? desktop.width() - 52 : notifications.x() - 54;
+        notice.setText(notice.fontMetrics().elidedText(text, Qt::ElideRight, qMax(1, room)));
         notice.adjustSize();
-        notice.move((desktop.width() - notice.width()) / 2, desktop.height() - 91);
+        notice.move(10, qMax(0, desktop.height() - (compact ? 138 : 91)));
         notice.raise();
         notice.show();
         expiry.start(3600);
@@ -61,32 +66,60 @@ class resident_session final : public QObject {
         button->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(button, &QWidget::customContextMenuRequested, this, [this, &app] { actions(app); });
     }
+    void inspect(session::record source) {
+        if (!runtime.request(session::operation::query_request, nullptr, source.request_id)) {
+            inform("The session is busy. Try again.");
+            return;
+        }
+        inspecting = source;
+        std::printf("MU5_QUERY id=%s request=%llu\n", source.app_id, (unsigned long long)source.request_id);
+    }
+    void reveal(const session::response& reply) {
+        const auto source = inspecting;
+        inspecting = {};
+        for (auto& app : apps) {
+            if (!notifications.permits(source, reply, app.identity)) continue;
+            std::printf("MU5_VERIFIED id=%s request=%llu pid=%llu generation=%llu\n", source.app_id,
+                        (unsigned long long)source.request_id, (unsigned long long)source.pid,
+                        (unsigned long long)source.generation);
+            if (present(app)) notifications.dismiss(source);
+            return;
+        }
+        // Dismissal, expiry, exit or replacement cancels an in-flight action.
+        // A fresh snapshot reconciles the Dock without starting another app.
+        refresh = true;
+        std::printf("MU5_STALE id=%s request=%llu\n", source.app_id, (unsigned long long)source.request_id);
+    }
     void accept(application& app, const session::record& record) {
         if (record.request_id < app.identity.request_id) return;
+        if (record.request_id == app.identity.request_id &&
+            (app.identity.phase != session::state::running || record.phase != session::state::exited ||
+             !notification_queue::same_instance(app.identity, record))) return;
         if (record.phase == session::state::running) {
-            if (app.identity.request_id != record.request_id) {
-                app.selected = 0;
-                if (app.packaged)
-                    bind_button(app, dock.add_package(QString::fromLatin1(app.id), app.name, app.icon));
-                marker(app, Docker::ApplicationState::Running);
-                std::printf("MU2_RUNNING id=%s pid=%llu generation=%llu\n", app.id.constData(),
-                            (unsigned long long)record.pid, (unsigned long long)record.generation);
-            }
+            app.selected = 0;
+            if (app.packaged)
+                bind_button(app, dock.add_package(QString::fromLatin1(app.id), app.name, app.icon));
+            marker(app, Docker::ApplicationState::Running);
+            std::printf("MU2_RUNNING id=%s pid=%llu generation=%llu\n", app.id.constData(),
+                        (unsigned long long)record.pid, (unsigned long long)record.generation);
             app.identity = record;
+            notifications.post(record);
         } else if (record.phase == session::state::exited || record.phase == session::state::failed) {
+            // A missing snapshot entry is not a process exit receipt.
+            if (record.phase == session::state::exited && !record.outcome)
+                notifications.dismiss(app.identity);
+            else
+                notifications.post(record);
             app.identity = record;
             app.selected = 0;
             marker(app, Docker::ApplicationState::Closed);
             if (app.packaged) dock.remove_package(QString::fromLatin1(app.id));
             if (menu && menu->property("application").toString() == QString::fromLatin1(app.id)) menu->close();
             std::printf("MU2_EXIT id=%s outcome=%u\n", app.id.constData(), record.outcome);
-            if (record.phase == session::state::failed)
-                inform(app.name + " could not start");
-            else if (record.outcome == session::u32(xos::process_outcome::faulted))
-                inform(app.name + " stopped unexpectedly");
         }
     }
     void tick() {
+        notifications.advance();
         if (!runtime.busy()) {
             if (refresh) {
                 listing = runtime.request(session::operation::list_running);
@@ -102,6 +135,7 @@ class resident_session final : public QObject {
         const auto rc = runtime.poll(reply, reconcile);
         if (!rc) return;
         if (rc < 0) {
+            inspecting = {};
             listing = false;
             if (!runtime.connected()) {
                 poll.stop();
@@ -126,9 +160,18 @@ class resident_session final : public QObject {
         if (!event) {
             listing = reconciling = false;
             launching = nullptr;
+            if (inspecting.request_id) {
+                reveal(reply);
+                return;
+            }
         }
         if (reply.result != session::error::ok) {
             if (!snapshot) refresh = true;
+            if (reply.count == 1 && reply.records[0].phase == session::state::failed &&
+                reply.records[0].detail == session::i64(reply.result))
+                for (auto& app : apps)
+                    if (session::same_text(app.id.constData(), reply.records[0].app_id))
+                        accept(app, reply.records[0]);
             inform(reply.result == session::error::denied ? "Application permission denied" :
                    reply.result == session::error::resources ? "Session capacity reached" :
                    reply.result == session::error::not_found ? "Application or request not found" :
@@ -163,16 +206,15 @@ class resident_session final : public QObject {
         marker(app, any_visible ? Docker::ApplicationState::Running : Docker::ApplicationState::Minimized);
         return true;
     }
-    void manage(application& app, session::record owner, xos::u64 object, window_action action) {
-        if (app.identity.phase != session::state::running ||
-            app.identity.request_id != owner.request_id) return;
+    bool manage(application& app, session::record owner, xos::u64 object, window_action action) {
+        if (!notification_queue::same_running(app.identity, owner)) return false;
         const auto rc = manage_window(desktop.windowHandle(), object, owner.pid, owner.generation, action);
         std::printf("MU2_ACTION id=%s object=%llu action=%u result=%lld\n", app.id.constData(),
                     (unsigned long long)object, unsigned(action), (long long)rc);
         if (rc) {
             inform("The window is no longer available");
             refresh = true;
-            return;
+            return false;
         }
         app.selected = object;
         if (action == window_action::minimize) {
@@ -181,6 +223,7 @@ class resident_session final : public QObject {
         } else if (action != window_action::request_close) {
             marker(app, Docker::ApplicationState::Running);
         }
+        return true;
     }
     void open(application& app) {
         if (app.identity.phase != session::state::running) {
@@ -196,19 +239,22 @@ class resident_session final : public QObject {
             inform("Opening " + app.name);
             return;
         }
+        present(app);
+    }
+    bool present(application& app) {
         application_windows_reply result{};
-        if (!windows(app, result)) return;
+        if (!windows(app, result)) return false;
         session::u32 start = 0;
         for (session::u32 i = 0; i < result.count; ++i)
             if (result.windows[i].object == app.selected) start = (i + 1) % result.count;
         for (session::u32 i = 0; i < result.count; ++i) {
             const auto& entry = result.windows[(start + i) % result.count];
             if (!(entry.flags & (window_visible | window_minimized))) continue;
-            manage(app, app.identity, entry.object, (entry.flags & window_minimized) ?
-                   window_action::restore : window_action::activate);
-            return;
+            return manage(app, app.identity, entry.object, (entry.flags & window_minimized) ?
+                          window_action::restore : window_action::activate);
         }
         inform("All windows are hidden by the application");
+        return false;
     }
     void actions(application& app) {
         if (app.identity.phase != session::state::running) {
@@ -261,7 +307,13 @@ class resident_session final : public QObject {
     }
 public:
     resident_session(Background& background, Docker& docker, session::client& client)
-        : QObject(&background), desktop(background), dock(docker), runtime(client), notice(&background) {
+        : QObject(&background), desktop(background), dock(docker), runtime(client), notice(&background),
+          notifications(background, session::clock_ns, [this](session::record source) { inspect(source); }) {
+        connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
+            poll.stop();
+            inspecting = {};
+            notifications.clear();
+        });
         notice.setTextFormat(Qt::PlainText);
         notice.setStyleSheet("QLabel{background:#17243c;color:white;padding:5px 14px;border-radius:12px;}");
         notice.setAttribute(Qt::WA_TransparentForMouseEvents);

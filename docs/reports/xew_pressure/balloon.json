@@ -1,0 +1,132 @@
+{
+  "system": {
+    "profile": "apple_vz_aarch64_v1",
+    "build_id": "70aaeadd26421c5e",
+    "binary": "97357e0d0f7a8f3a6c02eb02f80466623efcd4c325cbefb21a41774602d5f44a",
+    "host_manifest": "4f51b5eb8afcaf84988b6d67306c6bba08d98878ff230f28ce052c042f10c844",
+    "tools": {
+      "macos_sdk": "27.3",
+      "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+      "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+    },
+    "macos": "27.3",
+    "os_build": "26C62",
+    "runners": {
+      "xew_macos_smoke.py": "626936d2dca1a84aa663653c4c18e0f81da3096198693a4056a231986b68154c",
+      "xew_agent_checks.py": "7061c3d5f38f391cc5696663f61c22ead523378356346f573d378621f3b92d38",
+      "xew_resident_checks.py": "05efaf73ca7f3b8d0765b4acf275f003dec7b1d57a5f2f5712222d7726652e0b",
+      "xew_console_checks.py": "4e64e3ae8c2f0b355e10e0dc5b6eafe21338f2f7df266f186f6664911bdc8459",
+      "xew_stdin_checks.py": "8e602e4113a8ffc3f1eb23555b89b17e35f81c8687b798d9f7b87fd202d39515",
+      "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+      "f22_demand_zero_guest.py": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+      "aarch64_boot_smoke.py": "463103c51249c874964d327f1b8e75254a18a80561e2d8ffb21ed3fe76da13d7",
+      "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+      "shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+      "work_disk.py": "93dcccf4c46a6479f062df8572ee06a103d0c81b2894710d72e998ca5630879b"
+    },
+    "sdk": "f1d5f32557ebffe2057094b97249c184a1c890d9d457b733ca50e037ff7e0b80",
+    "manifest": "04cfff336634695108fa1c2c9440d8379f108c12db34ffc5f3bd679e9bfef1f8",
+    "esp": "d8282b8a986eca996d5977ba1f300fdfa7b73606427df6801611f923e13e7745",
+    "efi": "766fca09c3bae1b07640dc43bff20935070f28d7a8839cc227d1025176514eef",
+    "kernel": "7475debdb8c3ebe0fe8507839ff71a513656feb91e5511e42b631fdd0940ede3",
+    "disk_template": "a8ca3fbecd2c9d1e66630c26ecaaccc2710ea7ab8ad6406e4da84e3108f0a372",
+    "cat": "f0a3c8397998db992223d12a2ab5389d21b33a6367e58b8e3edfd316183fd23f",
+    "virtualization_entitlement": true
+  },
+  "archive": "a714802551bed9cb2224007a0afd455f8b388ecbd965abc98edf0f42208fe233",
+  "runner": "c939d9fdddbfdddcc16795bb8d838a113b689c245ec572cc7089342538af5e5d",
+  "source": "ea2fc52b91241c7c4c141a7ddc6dcd06a157b674b8d1b00a5d0c54741b6b8113",
+  "cycles": [
+    {
+      "memory_mib": 6143,
+      "maximum_mib": 6144,
+      "working_mib": 6143,
+      "loan_pages": 256,
+      "free_before": 1561238,
+      "free_after": 1560982,
+      "pressure": 1,
+      "host_ns": 36796333
+    },
+    {
+      "memory_mib": 6144,
+      "maximum_mib": 6144,
+      "working_mib": 6144,
+      "loan_pages": 0,
+      "free_before": 1560982,
+      "free_after": 1561238,
+      "pressure": 1,
+      "host_ns": 23451666
+    },
+    {
+      "memory_mib": 512,
+      "maximum_mib": 6144,
+      "working_mib": 512,
+      "loan_pages": 1441792,
+      "free_before": 1561238,
+      "free_after": 119446,
+      "pressure": 1,
+      "host_ns": 740463583
+    },
+    {
+      "memory_mib": 6144,
+      "maximum_mib": 6144,
+      "working_mib": 6144,
+      "loan_pages": 0,
+      "free_before": 119446,
+      "free_after": 1561238,
+      "pressure": 1,
+      "host_ns": 649723917
+    },
+    {
+      "memory_mib": 512,
+      "maximum_mib": 6144,
+      "working_mib": 512,
+      "loan_pages": 1441792,
+      "free_before": 1561238,
+      "free_after": 119446,
+      "pressure": 1,
+      "host_ns": 482828750
+    },
+    {
+      "memory_mib": 1025,
+      "maximum_mib": 6144,
+      "working_mib": 1025,
+      "loan_pages": 1310464,
+      "free_before": 119446,
+      "free_after": 250774,
+      "pressure": 1,
+      "host_ns": 162109458
+    },
+    {
+      "memory_mib": 6144,
+      "maximum_mib": 6144,
+      "working_mib": 6144,
+      "loan_pages": 0,
+      "free_before": 250774,
+      "free_after": 1561238,
+      "pressure": 1,
+      "host_ns": 992633875
+    }
+  ],
+  "elf": "237ada024e42d8e3955e60762929799a1b2d97a7d131719f626c15ba6cb6a1ce",
+  "asleep": {
+    "memory_mib": 640,
+    "maximum_mib": 6144,
+    "working_mib": 2048,
+    "loan_pages": 1409024,
+    "free_before": 512662,
+    "free_after": 152214,
+    "pressure": 1
+  },
+  "awake": {
+    "memory_mib": 2048,
+    "maximum_mib": 6144,
+    "working_mib": 2048,
+    "loan_pages": 1048576,
+    "free_before": 152214,
+    "free_after": 512662,
+    "pressure": 1
+  },
+  "status": "passed"
+}

@@ -54,8 +54,8 @@ enum resident_client {
     }
 
     static func call(_ instance: managed_instance, _ action: control_action,
-                     request: agent_request? = nil) throws -> Int32? {
-        let command = control_request(action, request: request)
+                     request: agent_request? = nil, mib: UInt32 = 0) throws -> Int32? {
+        let command = control_request(action, request: request, mib: mib)
         if let endpoint = try control_endpoint(instance),
            let reply = try endpoint.call(command) {
             return try reply.deliver(request)

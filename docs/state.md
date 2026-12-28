@@ -1,5 +1,43 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-28 · XEW macOS 内存压力
+
+Apple VZ 客体 `70aaeadd26421c5e` 优先借出用户进程曾经用过的空闲段。
+借出 512 MiB 后客体映射脏页减少 511.7 MiB，驻留量保持 684.7 MiB。
+常驻控制器已监听系统内存压力。注入事件实测警告缩容与同代次唤醒，
+严重压力下空闲实例同步停机、VZ 进程退出、冷启动文件读回。
+[实测](reports/xew_pressure/README.md) · [工作记录](work_log/d5f4c19b_xew_memory_pressure.md)
+
+## 2026-12-28 · XEW Virtio balloon
+
+Apple VZ 客体 `07e5da6b332cb38a` 已接入常驻在线调节和空闲借页。
+6144 → 512 → 6144 MiB 精确借还 1,441,792 页，12 轮跨队列索引回绕通过。
+单独借出 512 MiB 后宿主物理记账仅下降 16 KiB，宿主等量回收仍待验证。
+[实测](reports/xew_balloon/README.md) · [工作记录](work_log/8b40de17_xew_virtio_balloon.md)
+
+## 2026-12-28 · XEW 同进程多线程并行与空闲资源
+
+Apple VZ 客体 `86c87824e617f187` 支持 1 至 16 核、512 MiB 至 48 GiB，
+受 VZ 和宿主内存容量限制。本机默认 10 核、6 GiB，已实测 16 核、24 GiB 启动。
+固定 1 GiB 的同进程八线程计算，单核与十核平均耗时分别为 5.757 和 1.234 秒。
+空闲五秒自动暂停，工作请求唤醒。可选空闲同步停机释放内存。
+[用法](../tools/xew_macos/README.md) · [实测](reports/xew_adaptive/README.md) ·
+[工作记录](work_log/7c240f86_xew_adaptive_resources_and_parallel_threads.md)
+
+## 2026-12-28 · XEW Apple Silicon 多核
+
+Apple VZ 客体 `4dafe48136ee9d5c` 支持 1 至 4 核、512 到 2048 MiB，按进程并行。
+本机默认 4 核 1024 MiB。固定四进程计算交叉复测从单核平均 14.199 秒降到四核 6.042 秒。
+[配置](../tools/xew_macos/README.md) · [多核实测](reports/xew_smp/README.md) ·
+[工作记录](work_log/cadf8421_xew_apple_silicon_smp.md)
+
+## 2026-12-28 · XEW 命令延迟
+
+Apple VZ 客体 `63f12c39c0172ca3` 对活动管道、控制台、socket 和块设备使用有限重试。
+同一宿主、同一工作盘种子交叉测量，常驻 `exec hello` 中位数由 87.84 降至 55.59 ms，
+60 KiB `exec -i cat` 往返由 464.71 降至 55.05 ms。冷启动约 615 ms。
+[原始样本与测量边界](reports/xew_latency/README.md) · [工作记录](work_log/ccabcbf0_xew_command_latency.md)
+
 ## 2026-12-27 · AArch64 原生环境与双目标引导
 
 单核 QEMU `virt-10.0` 已从 AAVMF 进入高地址 EL1 和 EL0 Xsh。
@@ -30,7 +68,7 @@ PC 的启动安装使用内置维护 worker 写入受保护目录，启动恢复
 `./xew start`、`./xew attach`，断开后执行 `./xew exec hello`、`./xew stop`。
 新实例可用 `printf 'hello\n' | ./xew exec -i cat` 传入标准输入，按次和常驻均可用。
 输入先读到 EOF，最多 60 KiB。旧工作盘可用 `./xew import xew_guest/user_cat.elf cat` 补装。
-512 MiB 工作盘首次实占 2 MiB。[最新实机结果](reports/xew_stdin/README.md)包含 36 组 Apple
+512 MiB 工作盘首次实占 2 MiB。[标准输入实测](reports/xew_stdin/README.md)包含 36 组 Apple
 回归、8 组独立包检查，以及同一代 VM 的 72 次 60 KiB 往返和旧实例升级回退。
 
 [使用说明](../tools/xew_macos/README.md) · [控制台](reports/xew_apple_vz/README.md) ·

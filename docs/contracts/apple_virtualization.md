@@ -28,8 +28,8 @@ EFI 变量、磁盘、控制台和 guest agent。XOS 内核不依赖 Apple API�
 | isa | `aarch64` |
 | endian | little-endian |
 | boot | `VZEFIBootLoader` |
-| initial_cpu_count | 1 |
-| initial_memory | 512 MiB |
+| initial_cpu_count | 1–16，默认取宿主活动处理器数、VZ 上限和 16 的最小值 |
+| initial_memory | 512–49152 MiB，默认宿主物理内存的 1/4，按 64 MiB 向下取整，受物理容量和 VZ 上限约束 |
 | console | Virtio console，双向 |
 | storage | Virtio block，单个可写工作盘 |
 | network | v1 禁用 |
@@ -52,15 +52,18 @@ xew_instance_config_v1 {
     path efi_variable_store;    // per-instance, private, writable
     path machine_identifier;    // per-instance VZGenericMachineIdentifier bytes
     path work_disk;              // regular file, writable, distinct from ESP
-    u32 memory_mib;              // 512 in v1
-    u32 cpu_count;               // 1 in v1
+    u32 memory_mib;              // 512..49152, multiples of 64
+    u32 cpu_count;               // 1..16
     u32 flags;                   // 0 in v1
     u32 reserved;
 }
 ```
 
 以上是目标配置的逻辑字段。当前 CLI 以固定 profile 和四个路径传入，
-不解析任意二进制配置。默认实例先在同级私有目录中创建，整组齐备后独占改名。
+通过 `XEW_CPUS` 和 `XEW_MEMORY_MIB` 覆盖默认资源配置。非法值在启动前返回
+`invalid_config`。配置按 VM 代生效，常驻期间的客户端环境不改变正在运行的机器。
+使用初版单核 EFI 时，显式设置 `XEW_CPUS=1 XEW_MEMORY_MIB=512`。
+默认实例先在同级私有目录中创建，整组齐备后独占改名。
 相同机器标识文件通过非阻塞锁串行运行。VZ 自行管理镜像和 EFI 变量的锁。
 配置校验在创建 `VZVirtualMachine` 前完成。失败不创建运行中的实例，不格式化工作盘，
 也不替换已有 EFI variable store。
@@ -240,7 +243,7 @@ EFI 变量、机器标识与工作盘一同独占发布。已有实例直接沿�
 - Hyper-V Gen2
 - 透明宿主目录挂载
 - 任意断电安全
-- 多核 guest 资格
+- CPU 热插拔
 - 图形桌面
 - 宿主直接调用 XOS 内核对象
 
@@ -251,7 +254,18 @@ EFI 变量、机器标识与工作盘一同独占发布。已有实例直接沿�
 32 字节记录。字段依次为 u64 magic、u32 version=1、u32 size=32、u64 ESP PCI
 instance（根总线 BDF + 1）、u64 UTC 秒数（全 1 表示不可用）。载入器检查
 固件提供的 GICv3、CNTV 和 ECAM 布局，解析启动设备路径。内核只消费规范化结果。
+偏移 1632 处跟随 136 字节私有拓扑，包含 u32 CPU 数量、u32 保留零和十六个 u64 MPIDR
+亲和标识。EFI 检查 MADT 启用的 GICC 唯一且包含亲和标识 0，把它排在首位，
+并核对 GICR 跨度每核 128 KiB。多核还要求 FADT 声明 PSCI HVC。EL1 以 64 位读取
+GICR_TYPER，按亲和标识匹配各核，核验最后一帧及 SGI 目标范围。
 该私有交接要求成套 EFI 和内核，原生 virt 仍用原交接页及入口。
+
+次级 CPU 经 PSCI CPU_ON 启动，建立各自的 EL1 栈和向量入口，启用 SIMD、GICv3
+接口和 CNTV。各核 PPI 27 触发抢占，只有 CPU 0 推进全局时钟。跨核唤醒使用 SGI 1。
+所有核心就绪后启动核在持有内核锁时释放次级核心。空闲核可接管未执行的就绪线程。
+同进程线程可同时执行 EL0 代码，内核入口串行。次级核空闲时将计时器间隔放宽至 100 ms。
+每核在切换 TTBR0 时刷新本地 TLB，页表更新沿用内部共享域失效和完成屏障。
+常驻 XEW1 保持单请求顺序，Xsh 的 `spawn-file` 支持并发提交。
 
 sys112 v1 op12 沿用空输入和原 device_output。Apple profile 由构建时显式选择可信
 DMA。初始 console 和 Files 按内核认证身份分别取得唯一 modern Virtio console
@@ -392,3 +406,57 @@ query 在 `capabilities` 中追加 `stdin`，并报告 `max_stdin=61440`。
 宿主按当前 VM 缓存一次可选能力查询。缺少能力时返回 `unsupported_profile`，
 常驻实例继续接受已有操作，按次实例完成同步停机。旧宿主仍可使用请求 3。
 新实例预装由独立 SDK 构建的 `/xew/cat`。旧工作盘可显式导入该 ELF。
+
+
+## 17. 常驻空闲与唤醒
+
+`XEW_IDLE_SECONDS` 以秒计，默认 5，允许 0 至 86400，0 禁用。
+无活动请求、终端会话和待发送输入时，常驻实例由 running 经 sleeping 进入 asleep。
+status 仅读取状态。下一条工作请求经 waking 恢复同一代次，stop 先恢复再同步停机。
+转换中可暂存一条请求，其余返回 busy。手动 pause 保持 paused 直至 resume 或停机。
+启动时确定 CPU 数与内存上限。手动暂停保留现有容量，自动暂停前可归还空闲页。
+
+`XEW_IDLE_ACTION` 默认为 `pause`。显式选择 `stop` 时，达到相同空闲条件后
+执行 XEW1 同步停机，释放这代实例的内存。若客体拒绝停机，重新计算空闲时间。
+下一次无代次约束的命令沿用原工作盘冷启动。绑定旧代次的客户端收到代次失效。
+
+## 18. Virtio balloon
+
+常驻模式校验 ESP 同目录的 `balloon_v1`（32 字节原始 ESP SHA-256），匹配时添加
+一个 VZVirtioTraditionalMemoryBalloonDeviceConfiguration。缺少或不匹配则沿用原拓扑。
+Apple VZ 只接收唯一 1af4:1045。初始 EL0 agent 在连接前通过 sys112 op13 领取
+QUERY、MMIO、DMA，完成 reset、VERSION_1、MUST_TELL_HOST、两条 split queue 和
+DRIVER_OK。配置页允许写 actual 字段。队列内存仍受 DMA32 约束，队列中传输的是
+4 KiB 物理页号，覆盖管理范围内的高地址 RAM。
+
+`memory` 为本地控制动作，operation=0 仅读取最近回执，非零值指定 512 MiB 至启动
+上限的工作容量。负载必须为空。宿主串行调整 VZ 目标，并发出 XEW1 私有 op9，
+请求为小端 u32 目标借出页数。普通 perform 禁止转发 op9。agent 读取 num_pages
+确认目标，按 256 个小端 u32 PFN 一批提交。inflate 前通过 op14 预留，deflate 的
+used 项确认后通过 op15 归还。每批完成写回 actual。成功输出依次为借出页数、
+调整前后空闲页数，均为小端 u32。缺少连续空闲区时允许部分收缩，VZ 目标回调到
+实际容量，手动命令返回 1。设备或传输状态不确定时终止会话，保留未确认页。
+
+`XEW_IDLE_MEMORY_MIB` 默认为 512，允许 0 或 512 至 49152。0 禁用自动借出。
+进入 asleep 前缩至工作容量与空闲设置中的较小值，唤醒后先恢复工作容量再分派。
+自动停机直接执行同步关机。命令进行中及 Xsh 会话尚未交还时不进行调节。
+
+## 19. macOS 内存压力
+
+宿主常驻控制器用主队列上的 DispatchSourceMemoryPressure 监听 normal、warning、
+critical。`memory` 追加 pressure 字段，1、2、4 分别对应这三个级别，初值 1。
+多标志合并时取严重者。事件只作用于本机控制器，复用 XEW1 op9 和已有同步停机。
+
+* `XEW_MEMORY_PRESSURE=auto` 为默认值。warning 使空闲一秒的实例尝试缩到
+  512 MiB 后暂停。已配置定时停机时沿用定时停机。critical 在空闲一秒后请求
+  Files 同步和正常停机，释放该代 VZ 进程，后续无代次约束的命令可冷启动。
+* `balloon` 将 critical 按 warning 处理，`off` 关闭监听。独立的空闲计时由
+  XEW_IDLE_SECONDS 控制。手动暂停、活动请求、已接入或仍保留的 Xsh 和待交付
+  输入阻止自动回收。恢复正常时撤销待执行的压力计时。已休眠的实例按需唤醒。
+* 已休眠且需要进一步收缩或停机时先恢复 VZ 执行。恢复期间有排队请求就先恢复
+  工作容量并处理请求。严重压力下客体若拒绝停机，保留该代实例。
+
+物理分配器按 1 MiB 记录用户页最后一次释放的候选区域。借出时优先检查这些区域，
+再次确认物理连续性和整段空闲，再从高地址补足。提示可过期，不参与分配授权。
+`loan_pages` 仅计已确认借出量。宿主分别观察 VZ 客体映射的脏页、驻留页和
+进程物理记账。脏页减少表示宿主可丢弃的页增加，驻留量由 macOS 调度。

@@ -70,6 +70,8 @@ def flags(source, platform="virt"):
     # grant its geometry query reports no device and cannot access another disk.
     return [*CXX_FLAGS, *INCLUDES, "-DXOS_BLOCK_VIRTIO_BACKEND=1",
             *(["-DXOS_HOST_AGENT=1"] if platform == "apple_vz" and source in PROGRAMS["supervisor"] else []),
+            *(["-DXOS_VZ_BLOCK_RECHECKS=8"] if platform == "apple_vz" and
+              source == "src/user/drivers/virtio_block.cpp" else []),
             *(["-x", "c++", "-w"] if source.endswith(".c") else [])]
 
 

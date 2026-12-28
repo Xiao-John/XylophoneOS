@@ -73,6 +73,10 @@ def inventory():
     if sdk["build_id"] != guest["build_id"]:
         raise ValueError("unpaired AArch64 SDK")
     files = {name: verified_file(root / name) for name in notices}
+    marker = verified_file(system / "balloon_v1")
+    if marker != bytes.fromhex(guest["artifacts"][ESP_NAME]["sha256"]):
+        raise ValueError("unpaired balloon profile")
+    files["xew_guest/balloon_v1"] = marker
     files["xew"] = verified_file(host, receipt["binary"])
     files["README.md"] = verified_file(package / "package_readme.md")
     files["examples/cat.cpp"] = verified_file(cat_source, receipt["sources"][cat_source.relative_to(root).as_posix()])

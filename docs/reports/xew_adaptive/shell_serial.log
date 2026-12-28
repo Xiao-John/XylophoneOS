@@ -1,0 +1,7 @@
+xew: Ctrl-] detaches this terminal. The VM keeps running.
+[files] ready hello.elf bytes=13304
+
+Welcome to Xshell | XylophoneOS
+AArch64 native   help: commands   trace on: diagnostics
+
+xsh> 

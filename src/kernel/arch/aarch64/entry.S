@@ -4,6 +4,7 @@
 .global kernel_entry
 .type kernel_entry, %function
 kernel_entry:
+    msr tpidr_el1, xzr
     msr daifset, #15
     mrs x2, CurrentEL
     cmp x2, #4
@@ -43,6 +44,8 @@ kernel_entry:
 .global enter_virtual
 .type enter_virtual, %function
 enter_virtual:
+    mov x8, xzr
+.Lenable:
     mov x6, #0xff
     dsb sy
     msr mair_el1, x6
@@ -62,6 +65,8 @@ enter_virtual:
     br x7
 .Lhigh:
     adrp x7, kernel_stack_top
+    mov x9, #20480
+    msub x7, x8, x9, x7
     mov sp, x7
     mov x29, xzr
     mov x30, xzr
@@ -74,5 +79,27 @@ enter_virtual:
     tlbi vmalle1is
     dsb ish
     isb
+    cbnz x8, .Lsecondary
     b kernel_main
+.Lsecondary:
+    mov x0, #0x300000
+    msr cpacr_el1, x0
+    isb
+    b arm_secondary_main
 .size enter_virtual, . - enter_virtual
+
+// PSCI passes the physical address of the per-CPU translation arguments.
+.global arm_secondary_entry
+.type arm_secondary_entry, %function
+arm_secondary_entry:
+    msr daifset, #15
+    msr spsel, #1
+    adr x1, .Lvectors
+    msr vbar_el1, x1
+    isb
+    ldp x2, x3, [x0]
+    ldp x4, x5, [x0, #16]
+    ldr x8, [x0, #32]
+    msr tpidr_el1, x8
+    b .Lenable
+.size arm_secondary_entry, . - arm_secondary_entry

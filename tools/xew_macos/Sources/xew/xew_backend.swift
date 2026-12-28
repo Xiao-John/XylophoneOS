@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 
+import CryptoKit
 import Darwin
 import Foundation
 import Virtualization
@@ -103,8 +104,21 @@ final class instance_files {
         let loader = VZEFIBootLoader()
         loader.variableStore = VZEFIVariableStore(url: paths[1])
         configuration.bootLoader = loader
-        configuration.cpuCount = 1
-        configuration.memorySize = 512 * 1024 * 1024
+        let environment = ProcessInfo.processInfo.environment
+        let cpuLimit = min(16, VZVirtualMachineConfiguration.maximumAllowedCPUCount)
+        let available = min(cpuLimit, ProcessInfo.processInfo.activeProcessorCount)
+        // Leave room for the platform RAM base and PCI windows inside the 36-bit IPA.
+        let hostMiB = Int(ProcessInfo.processInfo.physicalMemory >> 20)
+        let memoryLimit = min(48 * 1024, hostMiB, Int(VZVirtualMachineConfiguration.maximumAllowedMemorySize >> 20)) / 64 * 64
+        let automaticMiB = min(memoryLimit, max(512, hostMiB / 4 / 64 * 64))
+        guard let cpus = Int(environment["XEW_CPUS"] ?? String(available)),
+              cpus >= 1 && cpus <= cpuLimit,
+              let mib = Int(environment["XEW_MEMORY_MIB"] ?? String(automaticMiB)),
+              mib >= 512 && mib <= memoryLimit && mib % 64 == 0 else {
+            throw xew_error("invalid_config XEW_CPUS=1...\(cpuLimit) XEW_MEMORY_MIB=512...\(memoryLimit) step=64")
+        }
+        configuration.cpuCount = cpus
+        configuration.memorySize = UInt64(mib) << 20
         configuration.storageDevices = try [0, 3].map { index in
             let disk = try VZDiskImageStorageDeviceAttachment(url: paths[index], readOnly: index == 0)
             return VZVirtioBlockDeviceConfiguration(attachment: disk)
@@ -116,6 +130,14 @@ final class instance_files {
         if agent {
             configuration.socketDevices = [VZVirtioSocketDeviceConfiguration()]
             if let console {
+                let marker = paths[0].deletingLastPathComponent().appendingPathComponent("balloon_v1")
+                var info = stat()
+                if lstat(marker.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+                   info.st_size == 32, let expected = try? Data(contentsOf: marker),
+                   let esp = try? Data(contentsOf: paths[0], options: .mappedIfSafe),
+                   expected.elementsEqual(SHA256.hash(data: esp)) {
+                    configuration.memoryBalloonDevices = [VZVirtioTraditionalMemoryBalloonDeviceConfiguration()]
+                }
                 port.attachment = console.attachment
             } else {
                 let log = trace_agent ? FileHandle.standardError : FileHandle(forWritingAtPath: "/dev/null")

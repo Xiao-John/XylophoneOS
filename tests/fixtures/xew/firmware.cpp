@@ -56,6 +56,33 @@ void setup(tables& data) {
     put(data.pci + 44, apple_vz::ecam);
     seal(data.pci, "MCFG");
 }
+void multiprocessor_topology() {
+    tables data{};
+    setup(data);
+    u8 madt[160 + 16 * 76]{};
+    std::memcpy(madt, data.gic, 160);
+    apple_vz::cpu_topology cpus{};
+    for (u32 count = 1; count <= 17; ++count) {
+        const u32 end = 160 + (count - 1) * 76;
+        auto* cpu = count == 1 ? madt + 44 : madt + end - 76;
+        std::memcpy(cpu, data.gic + 44, 76);
+        put(cpu + 68, count - 1);
+        put(madt + 156, count * 0x20000, 4);
+        assert(madt_matches(madt, end, &cpus) == (count <= 16));
+        if (count <= 16) assert(cpus.count == count && cpus.affinity[count - 1] == count - 1);
+        put(cpu + 68, 0);
+        if (count > 1) assert(!madt_matches(madt, end, &cpus));
+        put(cpu + 68, count - 1);
+        put(madt + 156, (count + 1) * 0x20000, 4);
+        assert(!madt_matches(madt, end, &cpus));
+    }
+    put(madt + 156, 2 * 0x20000, 4);
+    put(madt + 44 + 68, 1);
+    put(madt + 160 + 68, 0);
+    assert(madt_matches(madt, 236, &cpus) && cpus.affinity[0] == 0 && cpus.affinity[1] == 1);
+    put(madt + 160 + 68, 2);
+    assert(!madt_matches(madt, 236, &cpus));
+}
 void topology() {
     tables data{};
     setup(data);
@@ -139,6 +166,7 @@ void clock_samples() {
 
 int main() {
     topology();
+    multiprocessor_topology();
     paths();
     clock_samples();
     std::puts("[xew] ACPI, PCI boot identity, handoff and EFI UTC PASS");

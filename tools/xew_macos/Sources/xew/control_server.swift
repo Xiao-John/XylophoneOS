@@ -14,7 +14,7 @@ final class control_peer {
     private var packet = control_packet()
     private var output = Data()
     private var dispatched = false
-    private var closed = false
+    private(set) var closed = false
     private weak var server: control_server?
     private var terminal_input: ((Data) -> Void)?
     var attached: Bool { !closed && terminal_input != nil }

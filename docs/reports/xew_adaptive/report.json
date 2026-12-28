@@ -1,0 +1,126 @@
+{
+  "system": {
+    "profile": "apple_vz_aarch64_v1",
+    "build_id": "86c87824e617f187",
+    "binary": "a0db36a9b6fff4f9142ad347abeaf5604fc1f85e68b0d49709cbc0feec1c37cc",
+    "host_manifest": "1e1ea2b64b5bef4b23e54598d0c924bcfba57e10a93a7d3094b1c01a2c252acf",
+    "tools": {
+      "macos_sdk": "27.3",
+      "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+      "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+    },
+    "macos": "27.3",
+    "os_build": "26C62",
+    "runners": {
+      "xew_macos_smoke.py": "626936d2dca1a84aa663653c4c18e0f81da3096198693a4056a231986b68154c",
+      "xew_agent_checks.py": "7061c3d5f38f391cc5696663f61c22ead523378356346f573d378621f3b92d38",
+      "xew_resident_checks.py": "05efaf73ca7f3b8d0765b4acf275f003dec7b1d57a5f2f5712222d7726652e0b",
+      "xew_console_checks.py": "4e64e3ae8c2f0b355e10e0dc5b6eafe21338f2f7df266f186f6664911bdc8459",
+      "xew_stdin_checks.py": "8e602e4113a8ffc3f1eb23555b89b17e35f81c8687b798d9f7b87fd202d39515",
+      "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+      "f22_demand_zero_guest.py": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+      "aarch64_boot_smoke.py": "463103c51249c874964d327f1b8e75254a18a80561e2d8ffb21ed3fe76da13d7",
+      "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+      "shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+      "work_disk.py": "93dcccf4c46a6479f062df8572ee06a103d0c81b2894710d72e998ca5630879b"
+    },
+    "sdk": "96105f009d88bc6d17858570a8b66191188a669a645dcbf5331747b7a2a5e412",
+    "manifest": "3ffcd01835548f29eaf48fd06a557116d098312bbef33a24e1526d369d8f056d",
+    "esp": "79498a7b515a7e19bc33e7a0f35d519832aa1f01f09b66216b954a17f3def48b",
+    "efi": "766fca09c3bae1b07640dc43bff20935070f28d7a8839cc227d1025176514eef",
+    "kernel": "c87f8c698bc64ec4a355029c200d62da2bb3068490d6c63ec75a5518bb2929cd",
+    "disk_template": "a8ca3fbecd2c9d1e66630c26ecaaccc2710ea7ab8ad6406e4da84e3108f0a372",
+    "cat": "f0a3c8397998db992223d12a2ab5389d21b33a6367e58b8e3edfd316183fd23f",
+    "virtualization_entitlement": true
+  },
+  "source": "17ddea78b7714cb29c4ee15b5018130253929a2e7a8a6b0e164e19c519266141",
+  "runner": "5ac2f7c10f486d860d8831b93140e64a7d2ab15864814c3fbfc3c99f3233488c",
+  "sessions": [
+    {
+      "name": "shell",
+      "status": "passed",
+      "serial": "shell_serial.log",
+      "bare": false,
+      "end": "detach",
+      "exit": 0,
+      "serial_sha256": "84d864dd38f975ee1d6520e932b86cf92a623c5a2b34d3b54227eeb0ea2d6a6e"
+    }
+  ],
+  "runs": [
+    {
+      "cpus": 1,
+      "automatic": false,
+      "pid": 5,
+      "host_ns": 6979686875,
+      "guest_ns": 6930000000,
+      "user_ns": 6884692875,
+      "overlap": 0.9863899338607507
+    },
+    {
+      "cpus": 8,
+      "automatic": false,
+      "pid": 5,
+      "host_ns": 4545197541,
+      "guest_ns": 4310000000,
+      "user_ns": 22312810500,
+      "overlap": 4.909095875091691
+    },
+    {
+      "cpus": 16,
+      "automatic": false,
+      "pid": 5,
+      "host_ns": 3749395000,
+      "guest_ns": 3680000000,
+      "user_ns": 26523665625,
+      "overlap": 7.074118791164975
+    },
+    {
+      "cpus": 10,
+      "automatic": true,
+      "pid": 5,
+      "host_ns": 2780510333,
+      "guest_ns": 2620000000,
+      "user_ns": 19150740917,
+      "overlap": 6.887491367938031
+    },
+    {
+      "cpus": 1,
+      "automatic": false,
+      "pid": 5,
+      "host_ns": 10861677417,
+      "guest_ns": 10770000000,
+      "user_ns": 10649825458,
+      "overlap": 0.9804954657677071
+    }
+  ],
+  "boots": [
+    {
+      "cpus": 10,
+      "mib": 6144,
+      "pages": 1564351
+    },
+    {
+      "cpus": 1,
+      "mib": 512,
+      "pages": 122559
+    },
+    {
+      "cpus": 16,
+      "mib": 24576,
+      "pages": 6282942
+    }
+  ],
+  "elf": "3c0e5a89cc0be9747dcdf6e55529425417d839d0f21c82817842795ddd7deec2",
+  "vm_changes": {
+    "pid": 6,
+    "host_ns": 3803753667,
+    "guest_ns": 3720000000,
+    "user_ns": 15525665250,
+    "overlap": 4.081669479465796
+  },
+  "exit_fault_pairs": 10,
+  "wake_exec_ns": 130958666,
+  "idle": "status wake manual_pause resume attached detached sync_stop",
+  "released": "generation=E5B70F48-B9B1-4A7D-A313-5CEBB2C7CD9C mode=resident reason=agent_stop sync=confirmed vm_status=0 time_ns=26926794867500"
+}

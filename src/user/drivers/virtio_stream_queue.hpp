@@ -27,8 +27,9 @@ struct split_queue {
     u16 head;
     u16 index;
     bool pending;
+    bool outbound = false;
 
-    bool receiving() const { return index != 1; }
+    bool receiving() const { return !outbound && index != 1; }
 
     bool submit(u32 length) {
         if (pending || !length || length > buffer_size || (receiving() && length != buffer_size) ||

@@ -33,8 +33,8 @@ bool observe_supported_reset(u64 instance, pci::function function,
     const u16 product = static_cast<u16>(identity >> 16);
     const bool sound = product == 0x1059 && (resources.configuration[2] >> 16) == 0x0401;
     const bool nvme = (resources.configuration[2] >> 8) == 0x010802;
-    const bool stream = reserved && (identity == 0x10431af4 || identity == 0x10531af4) &&
-                        (resources.configuration[2] >> 16) == 0x0780;
+    const bool stream = reserved && (identity == 0x10451af4 ||
+        ((identity == 0x10431af4 || identity == 0x10531af4) && (resources.configuration[2] >> 16) == 0x0780));
     if (!nvme && (static_cast<u16>(identity) != 0x1af4 ||
         (product != 0x1000 && product != 0x1041 && product != 0x1001 && product != 0x1042 && !stream && !sound))) return false;
     // A prior lifetime must have been disabled and unmapped. A BDF is not a
@@ -90,8 +90,8 @@ i64 inspect_device(u64 instance, u64 rights, device_grants::description& out, bo
     const bool block = class_code == 0x010802 || (device_class == 1 && static_cast<u16>(identity) == 0x1af4 &&
         (product == 0x1001 || product == 0x1042));
     const bool sound = (class_code >> 8) == 0x0401 && identity == 0x10591af4;
-    const bool stream = sealed_stream && bootstrap && (identity == 0x10431af4 || identity == 0x10531af4) &&
-                        (class_code >> 8) == 0x0780;
+    const bool stream = sealed_stream && bootstrap && (identity == 0x10451af4 ||
+        ((identity == 0x10431af4 || identity == 0x10531af4) && (class_code >> 8) == 0x0780));
     // The first isolated profile admits native NVMe on the root bus. Virtio
     // transports that can bypass a platform IOMMU are not admitted as DMA
     // owners until their ACCESS_PLATFORM contract is implemented end to end.

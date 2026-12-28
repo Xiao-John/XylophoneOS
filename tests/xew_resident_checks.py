@@ -47,7 +47,7 @@ def idle_instance(env, scratch, report):
     # A second machine can use the same read-only ESP while the cold suite
     # runs on its own disk. The idle interval spans the old 30 s header timeout.
     directory = scratch / ("resident instance " + "a" * 90)
-    resident = dict(env, XEW_INSTANCE=str(directory))
+    resident = dict(env, XEW_INSTANCE=str(directory), XEW_IDLE_SECONDS="0")
     invoke(resident, "status", stdout=b"state=absent\n")
     invoke(resident, "last-exit", rc=1, stdout=b"", error=b"no managed run")
     require(not directory.exists(), "status provisioned an absent VM")

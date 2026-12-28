@@ -75,6 +75,9 @@ i64 sys_device(u64 request_address);   // request_address: 调用者64字节请�
 | 10 | REVOKE | 设备授权者 | grant token；停止新操作、唤醒 WAIT、进入 §5 终止序 |
 | 11 | CLOSE | owner | 关闭自身 grant；语义同 REVOKE |
 | 12 | BOOTSTRAP_CLAIM | 启动 Files 或平台控制台身份 | 无输入、object_token=0 → 各自封存设备的 `token,generation,rights`；见 §10 |
+| 13 | MEMORY_CLAIM | Apple VZ 初始 XEW agent | 无输入、零 token，输出封存的内存设备授权 |
+| 14 | LEND_EXTENT | 同一身份及有效内存设备授权 | 无输入，输出 offset 物理地址与 length 字节数 |
+| 15 | RETURN_EXTENT | 同上 | 无输入输出，释放栈顶一段 |
 
 ### 2.4 权利位（冻结）
 
@@ -324,3 +327,12 @@ quarantine，不把清 CPU 映射或停止客户端当作设备已经停止。
 生产 PCI 后端的定向宿主回归、目标编译和 QEMU 设备身份观测见
 [F29 sound grant](../work_log/3fd3f98d_f29_virtio_sound_device_grant_admission.md)。
 这项平台准入不单独取得 PCM 播放或客体资源回收资格。
+
+## Apple VZ 内存设备授权
+
+仅初始 agent 的原始映像可领取。操作 14 选择空闲、1 MiB 对齐且完全位于同一可用
+RAM 区的 256 页，保留至少 128 MiB 空闲页，最多持有 49152 段。没有合适的段时
+返回 device_resources。内核记录段基址，用户态不能传入任意地址或映射这些页。
+操作 15 要求同一存活授权，按后进先出释放，空栈拒绝。只有设备已确认的 deflate
+才能由可信驱动发起释放。异常终止时未归还段继续隔离到 VM 销毁。普通分配路径
+重新分配前清零。协议和使用边界见 [Apple VZ](apple_virtualization.md#18-virtio-balloon)。

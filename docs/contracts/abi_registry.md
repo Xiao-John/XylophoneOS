@@ -22,7 +22,7 @@
 | 90 | 90 | allocated | `sys_observe` v1：自身/直接子进程、持有 IPC 端点的有界只读观测；[契约](native_observation.md)，资格见专项记录 |
 | 91 | 95 | reserved | 系统底座线：通用等待/信号/进程控制；其余接口尚未登记 |
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
-| 112 | 112 | allocated | 设备授权线 v1 `sys_device`。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，初始 Files 认领封存存储设备，virt 初始控制台认领 PL011，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
+| 112 | 112 | allocated | 设备授权线 v1 `sys_device`。Apple VZ 增加 13–15 空闲页借用。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，初始 Files 认领封存存储设备，virt 初始控制台认领 PL011，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
 | 128 | 128 | allocated | F11 通用执行域 v1；F12 受控页/TLS operations 7–10；F13-A 显式上下文查询/生命周期 operations 11–15，见专项契约。 |
 | 129 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
@@ -773,6 +773,12 @@ device_request 与 device_output，无用户可选的地址或权利字段。详
 反向标准流。EFI 在 v1 交接页偏移 1600 放置 32 字节私有设备与时钟记录。字段、
 兼容和回退见 [Apple 平台交接](apple_virtualization.md#12-apple-机器交接与授权分配)。
 
+#### Apple VZ 私有启动拓扑
+
+已分配 Apple 交接页偏移 1632 起的 136 字节，按顺序为 u32 数量、u32 保留零、
+十六项 u64 MPIDR 亲和标识，首项为启动 CPU 0。仅限配套 Apple EFI 和内核。
+公共 boot_info、syscall 与 XEW1 版本沿用现有定义。
+
 #### XEW 顺序请求通道
 
 Apple 构建包含一个可选的初始用户态 XEW 服务。仅存在唯一 modern Virtio socket
@@ -797,3 +803,12 @@ Files 会话与一级创建额度。控制台字节走已有 Virtio console，�
 输入至多 61440 字节，整个请求体至多 65536 字节。原请求 3 保留直接 EOF 语义。
 两者同用现有管道、普通子进程身份和 wait 回复，保留超时与同步处理。
 回退时继续使用请求 3。验收覆盖真实管道背压、EOF、提前关闭、字节边界和旧客体。
+
+### Apple VZ 空闲页借用
+
+已分配 sys112 v1 op13 memory_claim、14 lend_extent、15 return_extent，沿用
+64 字节请求和 56 字节输出，均无输入。13 为初始 XEW agent 的独占设备授权，
+14 和 15 需要对应的有效授权 token。14 仅借出未映射到用户的空闲 1 MiB
+对齐物理段，offset 为物理地址，length 为字节数。15 只归还最后借出的段。
+已分配 XEW1 op9 memory，常驻控制器内部请求为小端 u32 目标借出页数，
+回执三个小端 u32 依次为实际借出、操作前和操作后空闲页数。

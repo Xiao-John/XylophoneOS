@@ -55,13 +55,17 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
     private var status: Int32?
     let history: exit_history?
     let session_id: String
+    private let resources: String
+    let maximum_mib: UInt32
 
     init(_ configuration: VZVirtualMachineConfiguration, request: agent_request?,
          resident: resident_session?, history: exit_history?) {
+        maximum_mib = UInt32(configuration.memorySize >> 20)
         self.history = history
         self.session_id = (history?.generation ?? UUID()).uuidString
         self.resident = resident
         self.request = request
+        resources = "cpus=\(configuration.cpuCount) memory_mib=\(configuration.memorySize >> 20)"
         machine = VZVirtualMachine(configuration: configuration)
         super.init()
         machine.delegate = self
@@ -230,7 +234,7 @@ final class vm_session: NSObject, @preconcurrency VZVirtualMachineDelegate {
             switch result {
             case .success:
                 guard status == nil else { return }
-                event("state=running isa=aarch64")
+                event("state=running isa=aarch64 \(resources)")
                 stop_if_ready()
             case .failure(let error):
                 finish(1, .start_failed, "state=failed operation=start guest_start_failed \(error_summary(error))")

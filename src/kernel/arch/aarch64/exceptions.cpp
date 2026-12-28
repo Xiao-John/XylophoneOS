@@ -68,6 +68,9 @@ extern "C" void* arm_exception(interrupt_frame* frame) {
                 reload_timer();
                 platform::complete_interrupt(token);
                 result = timer_entry(frame);
+            } else if (id == reschedule_vector && online_cpu_count() > 1) {
+                platform::complete_interrupt(token);
+                result = reschedule_entry(frame);
             } else if (id < 1020) {
                 if (id < 256) platform::irq_mask(static_cast<u8>(id));
                 platform::complete_interrupt(token);
@@ -75,6 +78,11 @@ extern "C" void* arm_exception(interrupt_frame* frame) {
                 format::decimal(id);
                 halt();
             }
+        } else if (defer_user_dispatch()) {
+            // Another CPU owns a multi-step VM update. Retry the original
+            // instruction after publication. SVC alone advances ELR on entry.
+            if ((frame->syndrome >> 26) == 0x15) frame->instruction -= 4;
+            result = reschedule_entry(frame);
         } else if (!cpu_dispatch_allowed()) {
             result = reschedule_entry(frame);
         } else if ((frame->syndrome >> 26) == 0x15 && !(frame->syndrome & 0xffff)) {

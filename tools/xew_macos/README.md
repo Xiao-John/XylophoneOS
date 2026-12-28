@@ -3,7 +3,64 @@
 # XEW · XOS Everywhere
 
 在 Apple Silicon Mac 的终端里运行 AArch64 XOS。后端为 Apple Virtualization.framework，
-使用 1 个虚拟 CPU、512 MiB 内存、UEFI、Virtio 控制台和独立工作盘。
+使用 UEFI、Virtio 控制台和独立工作盘。
+
+## CPU 和内存
+
+默认按宿主活动逻辑处理器数和物理内存的四分之一启动，内存向下取整到 64 MiB。
+可用 `XEW_CPUS` 选择 1 至 16 核，`XEW_MEMORY_MIB` 选择 512 至 49152 MiB
+之间的 64 MiB 整数倍。实际配置受 VZ 上限约束，内存还受宿主物理容量限制。
+设置在启动时生效。无需为每条命令重设。
+
+常驻实例空闲 5 秒后自动暂停，`status` 显示 `asleep`，下一条命令自动唤醒。
+暂停前通过 Virtio balloon 借出空闲页，默认保留 512 MiB，唤醒时恢复工作容量和原代次。手动 `pause` 后用 `resume` 恢复。
+接入或断开后仍有 Xsh 会话时保持运行。可用 `XEW_IDLE_SECONDS` 设置
+1 至 86400 秒，设为 0 关闭自动暂停。如需自动释放整个实例，用
+`XEW_IDLE_ACTION=stop XEW_IDLE_SECONDS=60 ./xew start`，空闲一分钟后同步停机。
+下次 `exec` 从同一工作盘冷启动。需要继续常驻时，重新运行 `start`。
+
+```sh
+XEW_CPUS=8 XEW_MEMORY_MIB=4096 ./xew start
+./xew exec hello
+./xew stop
+XEW_CPUS=1 XEW_MEMORY_MIB=512 ./xew run
+```
+
+### 在线调节内存
+
+```sh
+XEW_MEMORY_MIB=4096 XEW_IDLE_MEMORY_MIB=768 ./xew start
+./xew memory
+./xew memory 2048
+./xew exec hello
+./xew memory 4096
+./xew stop
+```
+
+`memory` 查询最近确认的容量和借出页数，保持休眠状态。指定 MiB 时调整工作容量，
+以 1 MiB 为单位，范围从 512 到启动上限。常驻实例空闲时以当前工作容量和
+`XEW_IDLE_MEMORY_MIB` 中的较小值为目标。设为 0 可以仅暂停 CPU。
+当空闲内存碎片较多时，实际容量可能高于目标，手动调节会返回 1 并显示实际值。
+有活动命令或 Xsh 会话时不能调整。旧系统镜像缺少配套设备标记时显示 `balloon=off`。
+`loan_pages` 以 4 KiB 页为单位。XOS 优先借出用户进程用过且现已全空的段。
+macOS 可以先将这些页标为干净，继续保留驻留映射，按需回收。
+
+### macOS 内存压力
+
+默认 `XEW_MEMORY_PRESSURE=auto`。收到警告时，常驻实例连续空闲一秒后
+尝试缩至 512 MiB 并暂停。严重压力下，空闲实例同步工作盘后停机，
+释放该代虚拟机。下一条普通命令可以从原工作盘冷启动，重新常驻用 `./xew start`。
+命令执行中、Xsh 会话仍在或手动暂停时暂缓处理。压力恢复正常会取消待执行的
+压力动作，已休眠的实例在下一次工作请求时恢复工作容量。
+`./xew memory` 的 `pressure` 为最近收到的级别，1 正常、2 警告、4 严重。
+
+若希望严重压力下也保留代次，使用 `XEW_MEMORY_PRESSURE=balloon ./xew start`。
+`off` 关闭压力监听。定时空闲策略独立设置，`XEW_IDLE_SECONDS=0` 仅关闭计时，
+显式配置定时停机时仍按原定时处理普通警告。
+
+XOS 可以并行调度多个进程，也可以把同一进程的多个就绪线程分配到不同核心。
+常驻 `exec` 仍按请求顺序执行，在 Xsh 中可用 `spawn-file` 并发启动多个程序。
+使用早期单核客体时请显式选择 1 核和 512 MiB。
 
 ## 使用独立包
 
@@ -62,6 +119,10 @@ Ctrl-C、Escape 和普通输入交给客体。宿主退出时恢复终端设置�
 `make smoke_xew` 使用临时实例执行固件、队列、交互、独立 SDK、命令与持久化验收，
 并在源码树外解压、验签、编译新程序和重启读回。两批回执分别写入
 `build/xew_guest/checks_*/` 和 `build/xew_guest/package_checks_*/`。
+
+用 `python3 tests/xew_adaptive.py --output build/xew_adaptive_checks` 在独立临时实例中
+验证同进程并行、内存映射、退出、空闲和自动停机。目标机可用 `--max-cpus` 和
+`--memory` 指定额外测试的核数和内存 MiB，默认 16 核、4096 MiB。
 
 ## 在 macOS 终端直接运行 XOS 程序
 
@@ -229,4 +290,5 @@ xew run <efi_esp> <efi_variables> <machine_id> <work_disk>
 [常驻会话与用时](../../docs/reports/xew_resident/README.md) ·
 [独立包与稀疏盘](../../docs/reports/xew_package/README.md) ·
 [常驻终端接入](../../docs/reports/xew_console/README.md) ·
-[标准输入与三路管道](../../docs/reports/xew_stdin/README.md)
+[标准输入与三路管道](../../docs/reports/xew_stdin/README.md) ·
+[命令与终端延迟](../../docs/reports/xew_latency/README.md)

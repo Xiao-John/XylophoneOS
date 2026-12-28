@@ -177,7 +177,41 @@ device_grants::backend device_backend{nullptr, device_grant_authorized, device_i
     device_page_reserve_backend, device_page_release_backend};
 void device_revoke_process(u64 pid) { device_store.revoke_process(device_backend, pid); }
 
-i64 device_bootstrap_claim(device_output& out) {
+#if XOS_HOST_AGENT
+// A sealed service may only return its own last loan. A failed transport
+// leaves outstanding frames quarantined until this VM is destroyed.
+u32 loan_count, loans[49152];
+u64 memory_grant;
+i64 device_extent(u64 token, bool lend, device_output& out) {
+    if (!host_agent_pid || active_process()->pid != host_agent_pid || !token ||
+        token != memory_grant || !device_bootstrap_authorized(nullptr, host_agent_pid, host_agent_pid))
+        return device_denied;
+    device_output config{};
+    if (device_store.query(host_agent_pid, token, device_configuration_index, config)) return device_stale;
+    if (lend) {
+        if (loan_count == 49152) return device_resources;
+        u64 base;
+        if (lend_free_extent(&base) != memory_result::none) return device_resources;
+        loans[loan_count++] = static_cast<u32>(base >> 20);
+        out.offset = base;
+        out.length = 1ull << 20;
+    } else {
+        if (!loan_count) return device_invalid;
+        if (release_kernel_pages(u64{loans[loan_count - 1]} << 20, 256) != memory_result::none) return device_io;
+        --loan_count;
+    }
+    return 0;
+}
+#endif
+
+i64 device_bootstrap_claim(device_output& out, bool memory = false) {
+    if (memory) {
+#if XOS_HOST_AGENT
+        if (!host_agent_pid || !active_process() || active_process()->pid != host_agent_pid) return device_denied;
+#else
+        return device_denied;
+#endif
+    }
     if (!active_process() || !device_bootstrap_authorized(nullptr, active_process()->pid, active_process()->pid)) return device_denied;
 #if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE || XOS_USER_CONSOLE
     // This configuration comes from the system build, never from the request,
@@ -196,11 +230,13 @@ i64 device_bootstrap_claim(device_output& out) {
     }
 #if XOS_HOST_AGENT
     if (active_process()->pid == host_agent_pid) {
-        const u64 channel = platform::host_channel_instance();
+        const u64 channel = memory ? platform::memory_device_instance() : platform::host_channel_instance();
         if (!channel) return device_no_device;
         const device_grant_input grant{host_agent_pid, channel,
             device_right_query | device_right_mmio | device_right_dma, 0};
-        return device_store.grant(bootstrap_backend, host_agent_pid, grant, out);
+        const auto result = device_store.grant(bootstrap_backend, host_agent_pid, grant, out);
+        if (!result && memory) memory_grant = out.token;
+        return result;
     }
 #endif
     const u64 instance = platform::work_device_instance();
@@ -232,12 +268,13 @@ i64 read_device_request(interrupt_frame* frame, device_request& request, device_
     copy_from_user(&request, frame->first, sizeof(request));
     const auto operation = static_cast<u32>(request.operation);
     if (request.version != 1 || request.size != sizeof(request) || request.flags || request.reserved ||
-        operation < 1 || operation > 12 || (request.deadline_ns && request.operation != device_operation::irq_wait))
+        operation < 1 || operation > 15 || (request.deadline_ns && request.operation != device_operation::irq_wait))
         return device_invalid;
     u32 input_length = 0;
     bool output = false;
     switch (request.operation) {
     case device_operation::grant: input_length = sizeof(device_grant_input); output = true; break;
+    case device_operation::memory_claim: case device_operation::lend_extent:
     case device_operation::bootstrap_claim: output = true; break;
     case device_operation::query: case device_operation::irq_bind:
         input_length = sizeof(device_resource_input); output = true; break;
@@ -250,7 +287,8 @@ i64 read_device_request(interrupt_frame* frame, device_request& request, device_
     if (request.input_length != input_length || request.output_length != (output ? sizeof(device_output) : 0) ||
         (!input_length && request.input_address) || (!output && request.output_address) ||
         (request.input_address & 7) || (request.output_address & 7) ||
-        (((request.operation == device_operation::grant || request.operation == device_operation::bootstrap_claim)) !=
+        (((request.operation == device_operation::grant || request.operation == device_operation::bootstrap_claim ||
+           request.operation == device_operation::memory_claim)) !=
          (request.object_token == 0))) return device_invalid;
     if (input_length) {
         if (!user_range_ok(request.input_address, input_length, false)) return device_fault;
@@ -274,6 +312,14 @@ void* device_authorize_syscall(interrupt_frame* frame) {
     const u64 pid = active_process()->pid, token = request.object_token;
     switch (request.operation) {
     case device_operation::grant: result = device_store.grant(device_backend, pid, input.grant, out); break;
+    case device_operation::memory_claim: result = device_bootstrap_claim(out, true); break;
+    case device_operation::lend_extent: case device_operation::return_extent:
+#if XOS_HOST_AGENT
+        result = device_extent(token, request.operation == device_operation::lend_extent, out);
+#else
+        result = device_denied;
+#endif
+        break;
     case device_operation::bootstrap_claim: result = device_bootstrap_claim(out); break;
     case device_operation::query: result = device_store.query(pid, token, input.resource.index, out); break;
     case device_operation::map: result = device_store.map(device_backend, pid, token, input.map, out); break;

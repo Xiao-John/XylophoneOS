@@ -1,0 +1,102 @@
+{
+  "system": {
+    "profile": "apple_vz_aarch64_v1",
+    "build_id": "70aaeadd26421c5e",
+    "binary": "97357e0d0f7a8f3a6c02eb02f80466623efcd4c325cbefb21a41774602d5f44a",
+    "host_manifest": "4f51b5eb8afcaf84988b6d67306c6bba08d98878ff230f28ce052c042f10c844",
+    "tools": {
+      "macos_sdk": "27.3",
+      "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+      "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+    },
+    "macos": "27.3",
+    "os_build": "26C62",
+    "runners": {
+      "xew_macos_smoke.py": "626936d2dca1a84aa663653c4c18e0f81da3096198693a4056a231986b68154c",
+      "xew_agent_checks.py": "7061c3d5f38f391cc5696663f61c22ead523378356346f573d378621f3b92d38",
+      "xew_resident_checks.py": "05efaf73ca7f3b8d0765b4acf275f003dec7b1d57a5f2f5712222d7726652e0b",
+      "xew_console_checks.py": "4e64e3ae8c2f0b355e10e0dc5b6eafe21338f2f7df266f186f6664911bdc8459",
+      "xew_stdin_checks.py": "8e602e4113a8ffc3f1eb23555b89b17e35f81c8687b798d9f7b87fd202d39515",
+      "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+      "f22_demand_zero_guest.py": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+      "aarch64_boot_smoke.py": "463103c51249c874964d327f1b8e75254a18a80561e2d8ffb21ed3fe76da13d7",
+      "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+      "shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+      "work_disk.py": "93dcccf4c46a6479f062df8572ee06a103d0c81b2894710d72e998ca5630879b"
+    },
+    "sdk": "f1d5f32557ebffe2057094b97249c184a1c890d9d457b733ca50e037ff7e0b80",
+    "manifest": "04cfff336634695108fa1c2c9440d8379f108c12db34ffc5f3bd679e9bfef1f8",
+    "esp": "d8282b8a986eca996d5977ba1f300fdfa7b73606427df6801611f923e13e7745",
+    "efi": "766fca09c3bae1b07640dc43bff20935070f28d7a8839cc227d1025176514eef",
+    "kernel": "7475debdb8c3ebe0fe8507839ff71a513656feb91e5511e42b631fdd0940ede3",
+    "disk_template": "a8ca3fbecd2c9d1e66630c26ecaaccc2710ea7ab8ad6406e4da84e3108f0a372",
+    "cat": "f0a3c8397998db992223d12a2ab5389d21b33a6367e58b8e3edfd316183fd23f",
+    "virtualization_entitlement": true
+  },
+  "runner": "e11315c6e99638ba5680cf3a5b27398bd009454660aa2e6e8de6099e19adabab",
+  "instrumented_host": "7f31404cb2823f987a7dff76472cf60965fcb3f5dcf084702016ecb2c75d82ee",
+  "auto": {
+    "terminal": [
+      {
+        "name": "pressure",
+        "status": "passed",
+        "serial": "pressure_serial.log",
+        "bare": false,
+        "end": "detach",
+        "exit": 0,
+        "serial_sha256": "e15d9b4626dfb16748226bb53e699cb05f94490c60835893461b591476599ee6"
+      }
+    ],
+    "warning": {
+      "balloon": "on",
+      "memory_mib": "512",
+      "maximum_mib": "1024",
+      "working_mib": "1024",
+      "loan_pages": "131072",
+      "free_before": "251878",
+      "free_after": "120806",
+      "pressure": "2"
+    },
+    "worker": {
+      "source": "851655864d62941ed0fa37e28d6db9533c556efba5d465abcbaa266a9eb713d9",
+      "elf": "20d8a23af2c64be7d529cb3017a5dd4fcccd6681f370c2d228e994a635219a33",
+      "exit": 0
+    },
+    "before_stop": {
+      "elapsed_ns": 162834,
+      "resident_bytes": 326696960,
+      "physical_bytes": 321275056,
+      "started": 844220632360
+    },
+    "vz_process_exited": true,
+    "exit": "generation=3C2AE924-E9B6-4E52-8AE5-7AF157BBDCE1 mode=resident reason=agent_stop sync=confirmed vm_status=0 time_ns=35204629414541",
+    "restored": "fa389afee2cda39f4d635783b0aecf7d994c4aff99dd54056bfe63a96de4aede"
+  },
+  "balloon": {
+    "terminal": [],
+    "critical": {
+      "balloon": "on",
+      "memory_mib": "512",
+      "maximum_mib": "1024",
+      "working_mib": "1024",
+      "loan_pages": "131072",
+      "free_before": "251878",
+      "free_after": "120806",
+      "pressure": "4"
+    }
+  },
+  "off": {
+    "terminal": [],
+    "critical": {
+      "balloon": "on",
+      "memory_mib": "1024",
+      "maximum_mib": "1024",
+      "working_mib": "1024",
+      "loan_pages": "0",
+      "free_before": "0",
+      "free_after": "0",
+      "pressure": "1"
+    }
+  }
+}

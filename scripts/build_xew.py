@@ -64,6 +64,9 @@ def main():
                   "guest_manifest": sha256(system / "manifest.json"), "template": sha256(image), "cat": sha256(cat)}
         receipt = stage / "host.json"
         receipt.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+        marker = stage / "balloon_v1"
+        marker.write_bytes(bytes.fromhex(sha256(system / "xos-uefi-esp.img")))
+        marker.replace(system / marker.name)
         image.replace(system / image.name)
         cat.replace(system / cat.name)
         executable.replace(host)

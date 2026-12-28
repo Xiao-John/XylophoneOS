@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
+#include "x11_keyboard.hpp"
+#include "x11_properties.hpp"
 #include <xos/interactium_abi.hpp>
 
 namespace xos::mwh::x11 {
@@ -72,7 +74,7 @@ struct window {
     u32 id;
     i32 x, y;
     u32 width, height, background, events;
-    bool mapped;
+    bool mapped, north_west;
 
     rect clip(i32 left, i32 top, u32 w, u32 h) const {
         // Origins and dimensions came from signed/unsigned 16-bit fields.
@@ -86,6 +88,22 @@ struct window {
     }
 };
 
+// Interactium preserves the north-west intersection when a window is resized.
+// Keep the packed local copy consistent for subsequent partial tile uploads.
+inline void align_pixels(u32* pixels, u32 width, u32 height, const window& next) {
+    if (!next.north_west || width == next.width || !height || !next.height) return;
+    const u32 rows = height < next.height ? height : next.height;
+    if (next.width < width) {
+        for (u32 y = 1; y < rows; ++y)
+            for (u32 x = 0; x < next.width; ++x)
+                pixels[y * next.width + x] = pixels[y * width + x];
+    } else {
+        for (u32 y = rows - 1; y; --y)
+            for (u32 x = width; x; --x)
+                pixels[y * next.width + x - 1] = pixels[y * width + x - 1];
+    }
+}
+
 template<class Backend>
 class connection {
     static constexpr u32 root = 0x100, colormap = 0x101, visual = 0x102;
@@ -95,18 +113,26 @@ class connection {
     static constexpr u32 supported_events = 15u | pointer_motion | button_motion |
                                             (7u << 8) | expose | structure;
     enum error : u8 {
-        bad_request = 1, bad_value = 2, bad_window = 3, bad_match = 8, bad_drawable = 9,
-        bad_alloc = 11, bad_gc = 13, bad_id = 14, bad_length = 16
+        bad_request = 1, bad_value = 2, bad_window = 3, bad_atom = 5, bad_match = 8,
+        bad_drawable = 9, bad_alloc = 11, bad_color = 12, bad_gc = 13, bad_id = 14, bad_length = 16
     };
-    struct graphics { u32 id, foreground; };
+    struct graphics { u32 id, foreground, background; };
     window win_{};
     graphics contexts_[16]{};
+    atom_table atoms_{};
+    property_table properties_{};
     u8 request_[16384]{}, replies_[2048]{};
     u32 used_ = 0, wanted_ = 12, queued_ = 0, sequence_ = 0, buttons_ = 0, modifiers_ = 0;
     bool ready_ = false, closed_ = false;
 
-    // A setup reply uses 132 bytes. A request or one input sample can emit at
-    // most four 32-byte records. Callers reserve that space before dispatch.
+    // A setup reply uses 132 bytes. Input can emit four 32-byte events. For
+    // longer replies reserve space by opcode before consuming the next frame.
+    static constexpr u32 reply_budget(u8 op) {
+        if (op == 101) return 32 + (256 - 8) * 8;
+        if (op == 20) return 32 + property::capacity;
+        return 132;
+    }
+    static_assert(reply_budget(101) <= sizeof(replies_) && reply_budget(20) <= sizeof(replies_));
     u8* record(u8 type, u32 bytes = 32) {
         u8* p = replies_ + queued_;
         for (u32 i = 0; i < bytes; ++i) p[i] = 0;
@@ -172,19 +198,20 @@ class connection {
         put32(p + 8, win_.id);
         return p;
     }
-    void exposed(rect r) {
+    void exposed(rect r, u32 remaining = 0) {
         if (!(win_.events & expose) || !r.width) return;
         auto* p = record(12);
         put32(p + 4, win_.id);
         put16(p + 8, r.x); put16(p + 10, r.y);
         put16(p + 12, r.width); put16(p + 14, r.height);
+        put16(p + 16, remaining);
     }
     bool attributes(bool create) {
         const u32 fixed = create ? 32 : 12;
         if (used_ < fixed) return reject(bad_length);
         const u32 id = get32(request_ + 4), mask = get32(request_ + fixed - 4);
         if (used_ != fixed + values_size(mask)) return reject(bad_length);
-        if (mask & ~0x80au) return reject(bad_value, mask);
+        if (mask & ~0x281au) return reject(bad_value, mask);
         window next = win_;
         if (create) {
             if (!available(id)) return reject(bad_id, id);
@@ -194,16 +221,26 @@ class connection {
             if ((request_[1] && request_[1] != 24) || (view && view != visual) ||
                 get16(request_ + 22) > 1 || get16(request_ + 20)) return reject(bad_match);
             next = {id, coordinate(request_ + 12), coordinate(request_ + 14),
-                    get16(request_ + 16), get16(request_ + 18), 0, 0, false};
+                    get16(request_ + 16), get16(request_ + 18), 0, 0, false, false};
             if (!next.width || !next.height) return reject(bad_value);
             if (next.width > 800 || next.height > 600) return reject(bad_alloc);
         } else if (!ours(id)) return reject(bad_window, id);
         const auto* value = request_ + fixed;
         if (mask & 2) { next.background = get32(value); value += 4; }
         if (mask & 8) value += 4; // No border on this visual.
+        if (mask & 16) {
+            if (*value > 1) return reject(bad_value, *value);
+            next.north_west = *value == 1;
+            value += 4;
+        }
         if (mask & 0x800) {
             next.events = get32(value);
             if (next.events & ~supported_events) return reject(bad_value, next.events);
+            value += 4;
+        }
+        if (mask & 0x2000) {
+            const u32 map = get32(value);
+            if (map && map != colormap) return reject(bad_color, map);
         }
         win_ = next;
         return true;
@@ -240,22 +277,28 @@ class connection {
         if ((mask & 64) && *value > 4) return reject(bad_value, *value);
         const bool resized = next.width != win_.width || next.height != win_.height;
         if (!resized && next.x == win_.x && next.y == win_.y) return true;
-        const rect all{0, 0, next.width, next.height};
+        rect damage[2]{};
+        u32 count = 0;
         if (next.mapped) {
             if (!out.configure(next)) return false;
-            // The default X11 bit-gravity is Forget. Interactium preserves
-            // intersections, so replace the entire surface on a size change.
-            if (resized) {
-                out.paint(all, next.background);
-                if (!out.present()) return false;
+            if (resized && !next.north_west) {
+                damage[count++] = {0, 0, next.width, next.height};
+            } else if (resized) {
+                const u32 kept = win_.height < next.height ? win_.height : next.height;
+                if (next.width > win_.width)
+                    damage[count++] = {win_.width, 0, next.width - win_.width, kept};
+                if (next.height > kept)
+                    damage[count++] = {0, kept, next.width, next.height - kept};
             }
+            for (u32 i = 0; i < count; ++i) out.paint(damage[i], next.background);
+            if (count && !out.present()) return false;
         }
         win_ = next;
         if (auto* event = notify(22)) {
             put16(event + 16, u32(next.x)); put16(event + 18, u32(next.y));
             put16(event + 20, next.width); put16(event + 22, next.height);
         }
-        if (next.mapped && resized) exposed(all);
+        for (u32 i = 0; i < count; ++i) exposed(damage[i], count - i - 1);
         return true;
     }
     bool set_gc(bool create) {
@@ -263,7 +306,7 @@ class connection {
         if (used_ < fixed) return reject(bad_length);
         const u32 id = get32(request_ + 4), mask = get32(request_ + fixed - 4);
         if (used_ != fixed + values_size(mask)) return reject(bad_length);
-        if (mask & ~4u) return reject(bad_value, mask);
+        if (mask & ~12u) return reject(bad_value, mask);
         if (create) {
             if (!available(id)) return reject(bad_id, id);
             const u32 drawable = get32(request_ + 8);
@@ -271,8 +314,9 @@ class connection {
         } else if (!id) return reject(bad_gc, id);
         auto* slot = context(create ? 0 : id);
         if (!slot) return create ? reject(bad_alloc) : reject(bad_gc, id);
-        if (create) *slot = {id, 0};
+        if (create) *slot = {id, 0, 1};
         if (mask & 4) slot->foreground = get32(request_ + fixed);
+        if (mask & 8) slot->background = get32(request_ + fixed + (mask & 4 ? 4 : 0));
         return true;
     }
     bool draw(Backend& out) {
@@ -325,6 +369,100 @@ class connection {
         out.image(clipped, p + header + first, width * 4);
         return out.present();
     }
+    bool atom_request() {
+        const auto* p = request_;
+        if (p[0] == 16) { // InternAtom
+            if (used_ < 8 || used_ != 8 + padded(get16(p + 4))) return reject(bad_length);
+            if (p[1] > 1) return reject(bad_value, p[1]);
+            const u32 atom = atoms_.intern(p + 8, get16(p + 4), p[1] != 0);
+            if (!atom && !p[1]) return reject(bad_alloc);
+            put32(record(1) + 8, atom);
+            return true;
+        }
+        if (used_ != 8) return reject(bad_length); // GetAtomName
+        const u32 atom = get32(p + 4);
+        if (!atoms_.valid(atom)) return reject(bad_atom, atom);
+        u32 length;
+        const auto* name = atoms_.name(atom, length);
+        auto* reply = record(1, 32 + padded(length));
+        put32(reply + 4, padded(length) / 4);
+        put16(reply + 8, length);
+        for (u32 i = 0; i < length; ++i) reply[32 + i] = name[i];
+        return true;
+    }
+    bool properties_request() {
+        const auto* p = request_;
+        const u32 fixed = p[0] == 21 ? 8 : p[0] == 19 ? 12 : 24;
+        if (used_ < fixed || (p[0] != 18 && used_ != fixed)) return reject(bad_length);
+        const u32 owner = get32(p + 4);
+        if (owner != root && !ours(owner)) return reject(bad_window, owner);
+        if (p[0] == 21) { // ListProperties
+            u32 count = 0;
+            for (const auto& entry : properties_.entries)
+                if (entry.owner == owner) ++count;
+            auto* reply = record(1, 32 + count * 4);
+            put32(reply + 4, count);
+            put16(reply + 8, count);
+            auto* cursor = reply + 32;
+            for (const auto& entry : properties_.entries) {
+                if (entry.owner != owner) continue;
+                put32(cursor, entry.atom);
+                cursor += 4;
+            }
+            return true;
+        }
+        const u32 atom = get32(p + 8);
+        if (!atoms_.valid(atom)) return reject(bad_atom, atom);
+        auto* slot = properties_.find(owner, atom);
+        if (p[0] == 19) { // DeleteProperty
+            if (slot) slot->owner = 0;
+            return true;
+        }
+        const u32 type = get32(p + 12);
+        if ((type || p[0] == 18) && !atoms_.valid(type)) return reject(bad_atom, type);
+        if (p[0] == 18) { // ChangeProperty
+            const u32 format = p[16];
+            if (p[1] > 2) return reject(bad_value, p[1]);
+            if (format != 8 && format != 16 && format != 32) return reject(bad_value, format);
+            const u64 bytes = u64(get32(p + 20)) * (format / 8);
+            if (bytes > used_ - 24 || padded(u32(bytes)) != used_ - 24) return reject(bad_length);
+            if (slot && p[1] && (type != slot->type || format != slot->format))
+                return reject(bad_match);
+            const u32 kept = slot && p[1] ? slot->size : 0;
+            if (bytes > property::capacity - kept) return reject(bad_alloc);
+            if (!slot) {
+                slot = properties_.vacant();
+                if (!slot) return reject(bad_alloc);
+                slot->owner = owner;
+                slot->atom = atom;
+                slot->size = 0;
+            }
+            slot->type = type;
+            slot->format = format;
+            slot->store(p[1], p + 24, u32(bytes));
+            return true;
+        }
+        // GetProperty offsets and lengths are measured in four-byte units.
+        // The returned count is in elements and bytes_after is always bytes.
+        if (p[1] > 1) return reject(bad_value, p[1]);
+        if (!slot) { record(1); return true; }
+        const bool match = !type || type == slot->type;
+        const u32 offset = get32(p + 16);
+        if (match && offset > slot->size / 4) return reject(bad_value, offset);
+        const u32 start = match ? offset * 4 : 0;
+        const u32 available = slot->size - start;
+        const u64 limit = match ? u64(get32(p + 20)) * 4 : 0;
+        const u32 count = limit < available ? u32(limit) : available;
+        auto* reply = record(1, 32 + padded(count));
+        reply[1] = u8(slot->format);
+        put32(reply + 4, padded(count) / 4);
+        put32(reply + 8, slot->type);
+        put32(reply + 12, available - count);
+        put32(reply + 16, count / (slot->format / 8));
+        for (u32 i = 0; i < count; ++i) reply[32 + i] = slot->data[start + i];
+        if (p[1] && match && count == available) slot->owner = 0;
+        return true;
+    }
     bool dispatch(Backend& out) {
         const auto* p = request_;
         const u32 id = used_ >= 8 ? get32(p + 4) : 0;
@@ -349,7 +487,7 @@ class connection {
                     buttons_ = modifiers_ = 0;
                     notify(18);
                 }
-                if (p[0] == 4) { notify(17); win_ = {}; }
+                if (p[0] == 4) { notify(17); properties_.clear(id); win_ = {}; }
             }
             return true;
         }
@@ -366,6 +504,8 @@ class connection {
             put16(reply + 18, id == root ? 600 : win_.height);
             return true;
         }
+        case 16: case 17: return atom_request();
+        case 18: case 19: case 20: case 21: return properties_request();
         case 43: { // GetInputFocus is also XCB's checked-request fence.
             if (used_ != 4) return reject(bad_length);
             auto* reply = record(1);
@@ -400,6 +540,30 @@ class connection {
             if (used_ < 8 || used_ != 8 + padded(get16(p + 4))) return reject(bad_length);
             record(1);
             return true;
+        case 101: { // GetKeyboardMapping
+            if (used_ != 8) return reject(bad_length);
+            const u32 first = p[4], count = p[5];
+            if (first < 8) return reject(bad_value, first);
+            if (first + count > 256) return reject(bad_value, count);
+            auto* reply = record(1, 32 + count * 8);
+            reply[1] = 2;
+            put32(reply + 4, count * 2);
+            for (u32 i = 0; i < count; ++i) {
+                const auto pair = keysyms(first + i);
+                put32(reply + 32 + i * 8, pair.plain);
+                put32(reply + 36 + i * 8, pair.shifted);
+            }
+            return true;
+        }
+        case 119: { // GetModifierMapping
+            if (used_ != 4) return reject(bad_length);
+            auto* reply = record(1, 48);
+            reply[1] = 2;
+            put32(reply + 4, 4);
+            constexpr u8 keys[] = {50, 62, 66, 0, 37, 105, 64, 108};
+            for (u32 i = 0; i < sizeof(keys); ++i) reply[32 + i] = keys[i];
+            return true;
+        }
         case 127: return true;
         default: return reject(bad_request);
         }
@@ -447,6 +611,8 @@ public:
     void reset() {
         win_ = {};
         for (auto& gc : contexts_) gc = {};
+        atoms_.reset();
+        properties_.clear();
         used_ = queued_ = sequence_ = buttons_ = modifiers_ = 0;
         wanted_ = 12;
         ready_ = closed_ = false;
@@ -454,7 +620,9 @@ public:
     i64 send(Backend& out, const u8* data, u32 bytes) {
         if (closed_) return 0;
         u32 done = 0;
-        while (done < bytes && sizeof(replies_) - queued_ >= 132) {
+        while (done < bytes) {
+            const u32 budget = ready_ ? reply_budget(used_ ? request_[0] : data[done]) : 132;
+            if (sizeof(replies_) - queued_ < budget) break;
             const u32 n = wanted_ - used_ < bytes - done ? wanted_ - used_ : bytes - done;
             for (u32 i = 0; i < n; ++i) request_[used_++] = data[done++];
             if (used_ != wanted_) break;

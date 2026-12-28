@@ -104,12 +104,16 @@ def expected_frame(state):
 
 
 def expected_scene(state):
+    return window_scene(geometry[state], expected_frame(state))
+
+
+def window_scene(bounds, window):
     # Compare the entire band containing the old and new window rectangles.
     # At each capture the hardware cursor is below row 287.
     scene = bytearray(bytes.fromhex('273342') * (800 * 288))
-    x, y, w, h = geometry[state]
+    x, y, w, h = bounds
     require(0 <= x < x + w <= 800 and 0 <= y < y + h <= 288, 'window outside checked scene')
-    window = expected_frame(state)
+    require(len(window) == w * h * 3, 'unexpected RGB length')
     for line in range(h):
         offset = ((y + line) * 800 + x) * 3
         scene[offset:offset + w * 3] = window[line * w * 3:(line + 1) * w * 3]
@@ -117,10 +121,13 @@ def expected_scene(state):
 
 
 def snapshot(guest, out, name, state):
+    return capture(guest, out, name, geometry[state], expected_scene(state))
+
+
+def capture(guest, out, name, bounds, reference, *, start=None, timeout=15):
     ppm, png = out / 'scanout.ppm', out / (name + '.png')
     header = b'P6\n800 600\n255\n'
-    reference = expected_scene(state)
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + timeout
     while True:
         guest.qmp('screendump', {'filename': str(ppm)})
         data = ppm.read_bytes()
@@ -130,14 +137,17 @@ def snapshot(guest, out, name, state):
         rgb = data[len(header):]
         if rgb[:len(reference)] == reference:
             break
+        if start is not None and b'xsh> ' in guest.output[start:]:
+            write_png(png, rgb, 800, 600)
+            raise AssertionError(f'early client exit before {name}: {guest.output[start:][-1500:]!r}')
         if time.monotonic() >= deadline:
             write_png(png, rgb, 800, 600)
             raise AssertionError('missing frame: ' + name)
-        pump(guest, 0.1)
+        pump(guest, 0.1 if start is None else 0.5)
     write_png(png, rgb, 800, 600)
-    left, top, w, h = geometry[state]
+    left, top, w, h = bounds
     window = b''.join(rgb[(y * 800 + left) * 3:(y * 800 + left + w) * 3] for y in range(top, top + h))
-    return {'frame': name, 'file': png.name, 'sha256': sha(png), 'geometry': geometry[state],
+    return {'frame': name, 'file': png.name, 'sha256': sha(png), 'geometry': bounds,
             'window_rgb_sha256': hashlib.sha256(window).hexdigest()}
 
 
@@ -232,7 +242,7 @@ def run_window(guest, out, mode, baseline, counters, record):
     print('PASS', line, flush=True)
 
 
-def run(guest, out, report):
+def start_desktop(guest, report):
     guest.expect(b'xos64> ', timeout=60)
     send_bytes(guest, b'run\r')
     guest.expect_supervisor(trace=True, timeout=60)
@@ -250,8 +260,21 @@ def run(guest, out, report):
     started = command(guest, 'interactium-start', b'[interactium-service] ready', timeout=60)
     service = int(re.search(rb'\[interactium-start\] pid=(\d+)', started)[1])
     display = int(re.search(rb'\[display-start\] pid=(\d+)', started)[1])
-    baseline = report['baseline'] = resources(guest)
-    counters = report['desktop_baseline'] = vacant(guest)
+    report['baseline'] = resources(guest)
+    report['desktop_baseline'] = vacant(guest)
+    return service, display
+
+
+def stop_desktop(guest, report, processes):
+    for pid in processes:
+        command(guest, f'kill {pid}', b'kill: accepted')
+        command(guest, f'wait {pid}', b'kind=killed')
+    report['final'] = reclaim(guest, report['initial'])
+
+
+def run(guest, out, report):
+    processes = start_desktop(guest, report)
+    baseline, counters = report['baseline'], report['desktop_baseline']
     cases = [('exec-driver /bin/mwh --x11 /bin/x11_probe', b'MWH_X11_LAUNCHER_DENIED ', 125),
              ('exec-driver /bin/mwh /bin/x11_probe --disabled', b'MWH_X11_DISABLED', 0)]
     for line, marker, code in cases:
@@ -265,10 +288,7 @@ def run(guest, out, report):
         record = {}
         report['checks'].append(record)
         run_window(guest, out, mode, baseline, counters, record)
-    for pid in (service, display):
-        command(guest, f'kill {pid}', b'kill: accepted')
-        command(guest, f'wait {pid}', b'kind=killed')
-    report['final'] = reclaim(guest, initial)
+    stop_desktop(guest, report, processes)
 
 
 def main():

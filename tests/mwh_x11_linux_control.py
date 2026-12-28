@@ -39,7 +39,7 @@ def client_markers(peer):
             'MWH_X11_PROBE_PASS']
 
 
-def compile_driver(temp, files, headers, xcb, runtime):
+def compile_driver(temp, files, headers, xcb, runtime, source=driver):
     """Compile only the Linux reference driver. The client comes from XOS."""
     env, _ = clean_build_environment(os.environ)
     cc = 'x86_64-elf-gcc'
@@ -61,7 +61,7 @@ def compile_driver(temp, files, headers, xcb, runtime):
     subprocess.run([cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-fPIE', '-fno-stack-protector',
                     '-nostdinc', '-isystem', api, '-isystem', api / 'xcb', '-isystem', includes,
                     '-isystem', system / 'include', '-isystem', system / 'include/x86_64-linux-gnu',
-                    '-isystem', query('-print-file-name=include'), '-c', driver, '-o', obj], env=env, check=True)
+                    '-isystem', query('-print-file-name=include'), '-c', source, '-o', obj], env=env, check=True)
     subprocess.run([cc, '-nostdlib', '-pie', '-Wl,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096',
                     '-Wl,--dynamic-linker,/lib64/ld-linux-x86-64.so.2', '-Wl,-rpath-link,' + search,
                     crt / 'Scrt1.o', crt / 'crti.o', obj, xtest, libxcb / 'libxcb.so.1', libc / 'libc.so.6',
@@ -71,13 +71,13 @@ def compile_driver(temp, files, headers, xcb, runtime):
     return query('--version').splitlines()[0]
 
 
-init = b'''#!/bin/sh
+bootstrap = b'''#!/bin/sh
 export PATH=/bin:/usr/bin DISPLAY=:0 HOME=/root
 busybox mount -t proc proc /proc
 busybox uname -a
 echo LINUX_CPUS "$(busybox grep -c '^processor' /proc/cpuinfo)"
-busybox sha256sum /bin/x11_probe /lib64/ld-linux-x86-64.so.2 /lib/x86_64-linux-gnu/libc.so.6 /lib/x86_64-linux-gnu/libxcb.so.1
-ulimit -c 0
+'''
+start_xvfb = b'''ulimit -c 0
 Xvfb :0 -ac -noreset -nolisten tcp -fp built-ins -screen 0 800x600x24 -extension GLX +extension XTEST -displayfd 3 3>/tmp/display-id &
 server=$!
 for i in $(busybox seq 30); do
@@ -86,7 +86,15 @@ for i in $(busybox seq 30); do
     busybox sleep 1
 done
 if [ "$(busybox cat /tmp/display-id)" = "0" ]; then
-    for mode in path display; do
+'''
+stop_xvfb = b'''fi
+kill "$server"
+wait "$server"
+echo LINUX_TEST_DONE
+busybox poweroff -f
+'''
+init = bootstrap + b'''busybox sha256sum /bin/x11_probe /lib64/ld-linux-x86-64.so.2 /lib/x86_64-linux-gnu/libc.so.6 /lib/x86_64-linux-gnu/libxcb.so.1
+''' + start_xvfb + b'''    for mode in path display; do
         cd /tmp/$mode || break
         echo LINUX_TEST "$mode"
         set --
@@ -95,15 +103,10 @@ if [ "$(busybox cat /tmp/display-id)" = "0" ]; then
         echo LINUX_RESULT "$mode" "$?"
         busybox sha256sum red.rgb green.rgb image.rgb moved.rgb cleared.rgb wide.rgb compact.rgb
     done
-fi
-kill "$server"
-wait "$server"
-echo LINUX_TEST_DONE
-busybox poweroff -f
-'''
+''' + stop_xvfb
 
 
-def initramfs(files):
+def initramfs(files, startup=init):
     archive = newc()
     directories = {'dev', 'proc', 'sys', 'tmp', 'run', 'root', 'var/lib/xkb', 'var/run', 'var/log',
                    'tmp/.X11-unix', 'tmp/.XIM-unix', 'tmp/path', 'tmp/display', 'usr/share/fonts'}
@@ -117,7 +120,7 @@ def initramfs(files):
     archive.add('bin/sh', stat.S_IFLNK | 0o777, b'busybox')
     for name, data in sorted(files.items()):
         archive.add(name, stat.S_IFREG | 0o755, data)
-    archive.add('init', stat.S_IFREG | 0o755, init)
+    archive.add('init', stat.S_IFREG | 0o755, startup)
     return archive.bytes()
 
 

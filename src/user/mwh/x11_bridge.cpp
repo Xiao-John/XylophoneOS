@@ -37,6 +37,7 @@ struct surface {
     bool configure(const x11::window& win) {
         const configure_payload change{++serial, win.x, win.y, win.width, win.height, flag_visible, 0};
         if (session->configure(object, change, deadline())) return false;
+        x11::align_pixels(pixels, width, height, win);
         width = win.width;
         height = win.height;
         dirty = {};

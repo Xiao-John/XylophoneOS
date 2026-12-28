@@ -37,6 +37,7 @@ struct software_surface {
         assert(mapped && win.id == window_id && win.width <= 320 && win.height <= 200);
         ++configurations;
         if (!allow) return false;
+        align_pixels(canvas, geometry.width, geometry.height, win);
         geometry = win;
         return true;
     }
@@ -368,6 +369,144 @@ void modifier_transitions() {
     std::puts("MWH_X11_HOST pre-event modifiers, extended keys and button motion masks PASS");
 }
 
+void atom_and_property_requests() {
+    scenario s; s.start();
+    u8 name[76] = {16, 1, 4, 0, 7, 0, 0, 0, 'W', 'M', '_', 'N', 'A', 'M', 'E'};
+    s.send(name, 16); s.read(32); assert(get32(s.buffer + 8) == 39);
+    name[10] = 0; // Embedded zeros do not truncate a counted string.
+    s.send(name, 16); s.read(32); assert(!get32(s.buffer + 8));
+    name[1] = 0;
+    s.send(name, 16); s.read(32);
+    const auto atom = get32(s.buffer + 8);
+    assert(atom == 69);
+    s.send(name, 16); s.read(32); assert(get32(s.buffer + 8) == atom);
+    s.op(17, atom); s.read(40);
+    assert(get32(s.buffer + 4) == 2 && get16(s.buffer + 8) == 7);
+    for (u32 i = 0; i < 8; ++i) assert(s.buffer[32 + i] == name[8 + i]);
+    s.op(17, 0); s.error(17, 5);
+    s.op(17, atom + 1); s.error(17, 5);
+    name[1] = 2; s.send(name, 16); s.error(16, 2);
+    name[1] = 0; name[4] = 65; name[2] = 19; s.send(name, 76); s.error(16, 11);
+    name[4] = 64; name[2] = 18;
+    for (u8 i = 1; i < 32; ++i) {
+        name[71] = i;
+        s.send(name, 72); s.read(32); assert(get32(s.buffer + 8) == atom + i);
+    }
+    name[71] = 32; s.send(name, 72); s.error(16, 11);
+    s.op(17, atom + 31); s.read(96); assert(s.buffer[95] == 31);
+
+    u8 put[24 + 1028] = {18};
+    u8 get[24] = {20, 0, 6};
+    put32(put + 4, window_id); put32(put + 8, atom); put32(put + 12, 31);
+    put32(get + 4, window_id); put32(get + 8, atom); put32(get + 20, 0xffffffffu);
+    const auto store = [&](u8 mode, u8 format, u32 size, u8 start) {
+        put[1] = mode;
+        put[16] = format;
+        const u32 bytes = size * (format / 8);
+        put16(put + 2, (24 + padded(bytes)) / 4);
+        put32(put + 20, size);
+        assert(bytes <= sizeof(put) - 24);
+        for (u32 i = 0; i < bytes; ++i) put[24 + i] = start + i;
+        s.send(put, 24 + padded(bytes));
+    };
+    store(0, 8, 1, 0); s.error(18, 3);
+    s.create();
+    put32(put + 12, 0); store(0, 8, 1, 0); s.error(18, 5); put32(put + 12, 31);
+    store(3, 8, 1, 0); s.error(18, 2);
+    store(0, 24, 1, 0); s.error(18, 2);
+    put[16] = 32; put32(put + 20, 0x40000001); s.send(put, 28); s.error(18, 16);
+    store(2, 8, 3, 3); store(1, 8, 2, 1); store(2, 8, 2, 6);
+    store(2, 16, 1, 0); s.error(18, 8);
+    put32(put + 12, 4); store(1, 8, 3, 8); s.error(18, 8); put32(put + 12, 31);
+    store(1, 8, 1018, 8); s.error(18, 11);
+    get[1] = 1; put32(get + 12, 4);
+    s.send(get, 24); s.read(32);
+    assert(s.buffer[1] == 8 && !get32(s.buffer + 4) && get32(s.buffer + 8) == 31 &&
+           get32(s.buffer + 12) == 7 && !get32(s.buffer + 16));
+    put32(get + 12, 31); put32(get + 16, 0x40000000);
+    s.send(get, 24); s.error(20, 2);
+    put32(get + 16, 0); put32(get + 20, 1);
+    s.send(get, 24); s.read(36);
+    assert(get32(s.buffer + 12) == 3 && get32(s.buffer + 16) == 4 && get32(s.buffer + 32) == 0x04030201);
+    put32(get + 16, 1); s.send(get, 24); s.read(36);
+    assert(!get32(s.buffer + 12) && get32(s.buffer + 16) == 3 && get32(s.buffer + 32) == 0x00070605);
+    s.send(get, 24); s.read(32); assert(!get32(s.buffer + 8));
+    get[1] = 0; put32(get + 12, 0); put32(get + 16, 0); put32(get + 20, 0xffffffffu);
+    store(0, 16, 3, 21); s.send(get, 24); s.read(40);
+    assert(s.buffer[1] == 16 && get32(s.buffer + 16) == 3 && get32(s.buffer + 36) == 0x1a19);
+    store(0, 32, 256, 1); s.send(get, 24);
+    assert(s.wire.send(s.output, get, 24) == -11);
+    s.read(1056); assert(s.buffer[1] == 32 && get32(s.buffer + 16) == 256 && s.buffer[1054] == 255);
+    s.op(21, 0x100); s.read(32); assert(!get16(s.buffer + 8));
+    for (u8 i = 1; i <= 15; ++i) { put32(put + 8, i); store(0, 8, 1, i); }
+    put32(put + 8, 16); store(0, 8, 1, 16); s.error(18, 11);
+    s.op(21, window_id); s.read(96); assert(get16(s.buffer + 8) == 16 && get32(s.buffer + 92) == 15);
+    u8 drop[12] = {19, 0, 3}; put32(drop + 4, window_id); put32(drop + 8, 15);
+    s.send(drop, 12); s.send(drop, 12);
+    put32(put + 4, 0x100); put32(put + 8, atom); store(2, 8, 1, 9);
+    s.map(); s.op(10, window_id); s.read(32);
+    s.send(get, 24); s.read(1056); assert(s.buffer[1] == 32);
+    s.op(4, window_id); s.read(32); s.create();
+    s.send(get, 24); s.read(32); assert(!get32(s.buffer + 8));
+    put32(get + 4, 0x100); s.send(get, 24); s.read(36); assert(get32(s.buffer + 32) == 9);
+    s.wire.reset(); s.start(); s.send(get, 24); s.error(20, 5);
+    s.op(21, 0x100); s.read(32); assert(!get16(s.buffer + 8));
+    std::puts("MWH_X11_HOST atom names, property types, bounds, deletion and lifetime PASS");
+}
+
+void keyboard_mapping() {
+    scenario s; s.start();
+    u8 keys[8] = {101, 0, 2, 0, 8, 248};
+    const u8 mods[4] = {119, 0, 1};
+    s.send(mods, 4);
+    assert(s.wire.send(s.output, keys, 8) == -11);
+    s.read(48);
+    assert(s.buffer[1] == 2 && get32(s.buffer + 4) == 4);
+    assert(get32(s.buffer + 32) == 0x00423e32 && get32(s.buffer + 36) == 0x6c406925);
+    s.send(keys, 8);
+    assert(s.wire.send(s.output, mods, 4) == -11);
+    s.read(2016);
+    assert(s.buffer[1] == 2 && get32(s.buffer + 4) == 496);
+    const auto symbol = [&](u8 code, u32 column = 0) {
+        return get32(s.buffer + 32 + (code - 8) * 8 + 4 * column);
+    };
+    assert(!symbol(8) && symbol(24) == 'q' && symbol(24, 1) == 'Q' && symbol(50) == 0xffe1 &&
+           symbol(113) == 0xff51 && !symbol(255, 1));
+    keys[4] = 7; s.send(keys, 8); s.error(101, 2);
+    keys[4] = 9; s.send(keys, 8); s.error(101, 2);
+    keys[4] = 255; keys[5] = 1; s.send(keys, 8); s.read(40); s.empty();
+    std::puts("MWH_X11_HOST keyboard mapping, modifiers and long-reply backpressure PASS");
+}
+
+void north_west_gravity() {
+    scenario s; s.start(); s.create(); s.map();
+    auto& out = s.output;
+    for (u32 i = 0; i < 320 * 200; ++i) out.canvas[i] = i;
+    u8 change[20] = {2, 0, 5};
+    put32(change + 4, window_id); put32(change + 8, 0x2010);
+    put32(change + 12, 1); put32(change + 16, 0x101);
+    s.send(change, 20); s.empty();
+    put32(change + 12, 2); s.send(change, 20); s.error(2, 2);
+    put32(change + 12, 0); put32(change + 16, 0x102); s.send(change, 20); s.error(2, 12);
+    s.configure(12, {73, 52}); s.configured(-3, 8, 73, 52, false);
+    assert(out.paints == 1 && out.commits == 1);
+    for (u32 y = 0; y < 52; ++y)
+        for (u32 x = 0; x < 73; ++x) assert(out.canvas[y * 73 + x] == y * 320 + x);
+    s.configure(12, {205, 60}); s.read(96); s.empty();
+    assert(s.buffer[0] == 22 && s.buffer[32] == 12 && s.buffer[64] == 12);
+    assert(get16(s.buffer + 40) == 73 && !get16(s.buffer + 42) && get16(s.buffer + 44) == 132 &&
+           get16(s.buffer + 46) == 52 && get16(s.buffer + 48) == 1);
+    assert(!get16(s.buffer + 72) && get16(s.buffer + 74) == 52 && get16(s.buffer + 76) == 205 &&
+           get16(s.buffer + 78) == 8 && !get16(s.buffer + 80));
+    for (u32 y = 0; y < 60; ++y)
+        for (u32 x = 0; x < 205; ++x)
+            assert(out.canvas[y * 205 + x] == (y < 52 && x < 73 ? y * 320 + x : 0xff123456u));
+    put32(change + 16, 0); s.send(change, 20);
+    s.configure(12, {11, 19}); s.configured(-3, 8, 11, 19, true);
+    assert(out.canvas[0] == 0xff123456u);
+    std::puts("MWH_X11_HOST default colormap, NorthWest intersection and split exposure PASS");
+}
+
 void lengths_and_backpressure() {
     scenario s;
     for (unsigned i = 0; i < 4; ++i) {
@@ -381,7 +520,7 @@ void lengths_and_backpressure() {
         s.send(request, 4); assert(!s.wire.receive(s.output, s.buffer, 1)); s.wire.reset();
     }
     s.start();
-    for (u8 opcode : {1, 2, 4, 8, 10, 12, 14, 55, 56, 60, 61, 70, 72, 98}) {
+    for (u8 opcode : {1, 2, 4, 8, 10, 12, 14, 16, 17, 18, 19, 20, 21, 55, 56, 60, 61, 70, 72, 98, 101}) {
         u8 short_request[4] = {opcode, 0, 1};
         s.send(short_request, 4); s.error(opcode, 16);
     }
@@ -395,7 +534,7 @@ void lengths_and_backpressure() {
     assert(s.wire.receive(s.output, s.buffer, sizeof(s.buffer)) == i64(bytes * 8));
     assert(s.wire.send(s.output, burst + bytes, sizeof(burst) - bytes) == i64(sizeof(burst) - bytes));
     s.read(u32(sizeof(burst) - bytes) * 8);
-    assert(get16(s.buffer + (sizeof(burst) - bytes) * 8 - 30) == 111);
+    assert(get16(s.buffer + (sizeof(burst) - bytes) * 8 - 30) == 118);
     s.empty();
     std::puts("MWH_X11_HOST handshake, fragments, malformed frames and bounded replies PASS");
 }
@@ -407,5 +546,8 @@ int main() {
     configure_window();
     events_and_disconnect();
     modifier_transitions();
+    atom_and_property_requests();
+    keyboard_mapping();
+    north_west_gravity();
     lengths_and_backpressure();
 }

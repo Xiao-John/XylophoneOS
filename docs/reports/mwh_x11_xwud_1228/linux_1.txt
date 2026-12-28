@@ -1,0 +1,30 @@
+Linux (none) 5.15.0-25-generic #25-Ubuntu SMP Wed Mar 30 15:54:22 UTC 2022 x86_64 GNU/Linux
+LINUX_CPUS 1
+ee59cd25a1cf2ab24d8106a16ea220d3d7543f4a05e04f7ec35ec03bcbc1b12b  /bin/xwud
+f299078552f5507bcb49f7e03296c5bd385262ae09f6dfaf98e22a2c6308be5d  /view.xwd
+c8b3c636d65b3093c3138c22f9152703ce020b70d6c99ec62dc16395512046b0  /bad.xwd
+a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a  /lib64/ld-linux-x86-64.so.2
+4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e  /lib/x86_64-linux-gnu/libc.so.6
+accc7d288d57529f11372de222fb2f24794bfc51b1af44e0aaf3f0d4a4e2ee52  /lib/x86_64-linux-gnu/libX11.so.6
+98343a8324ea62ed75a13c923ed5dea96b7a8ad41aeba9f18126c4cbf7178064  /lib/x86_64-linux-gnu/libXau.so.6
+1dc3ff1269a5ede69ef9a8ec2436d73fccbcd10531055b359292e0bde4e29b46  /lib/x86_64-linux-gnu/libXdmcp.so.6
+aabc489094abd96c876d1c989a2da8a8aa6d28f5a676c4a84dd6d0a0c34aec5d  /lib/x86_64-linux-gnu/libxcb.so.1
+e4ad21c203d8e8b9b7f49071311339af6b438026e1ad236403e3b379b022f23d  /lib/x86_64-linux-gnu/libbsd.so.0
+bb376813876bb214535bbbdac70f2c0c4b00baecb81557dab78a79518248df06  /lib/x86_64-linux-gnu/libmd.so.0
+xwud 1.0.5
+xwud: XWD file format version mismatch.xwud: Error => exiting.
+xwud: Resource temporarily unavailable
+
+LINUX_REJECT 1
+LINUX_TEST normal
+LINUX_XWUD_FRAME 40 42 320 200 xwud: XOS desktop
+LINUX_XWUD_PASS click
+LINUX_RESULT normal 0
+24885706c5151d5bc439c09499af944d79f13ca8e8b21d0c2dcedaa677331137  window.rgb
+LINUX_TEST scaled
+LINUX_XWUD_FRAME 352 24 400 250 xwud: XOS desktop
+LINUX_XWUD_PASS key
+LINUX_RESULT scaled 0
+50192cf8e205f26fb6ae8cf1943c2f584d5305ce671dbe95ecd9449db35cc407  window.rgb
+LINUX_TEST_DONE
+[   10.713674] reboot: Power down

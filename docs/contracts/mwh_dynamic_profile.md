@@ -81,25 +81,34 @@ FD 上限256，read 每次最多4096字节，console write/writev按原生256字
 `--x11` 仅在有桌面委托时启用。Linux 客户使用本地显示 0，协议桥独占
 Interactium 客户会话，Linux 端只见 XID。每个 broker 同时容纳一条活动连接、
 一个根屏、一个无边框子窗口（至多 800 × 600，24 位 TrueColor）和 16 个 GC。
-连接重开会清空 XID、输入和回复队列。窗口映射时按背景色首次提交并投递所选事件，
+连接重开会清空 XID、动态原子、属性、输入和回复队列。窗口映射时按背景色首次提交并投递所选事件，
 取消映射时销毁原生窗口，重新映射时重画背景。
 
 - 接受小端 X11.0，认证名称和数据长度都为零。身份由私有桌面委托提供。
   请求允许分片、合并和短写，单个请求最多 16 KiB，回复队列 2 KiB。
   无法确定下一帧边界的长度、错误握手或原生传输中断会关闭连接。
-- 支持创建和修改窗口的背景色、无边框颜色及有限事件掩码，映射、取消映射、
-  销毁、几何、逻辑输入焦点、GC 前景色、ClearArea、PolyFillRectangle、
+- 支持创建和修改窗口的背景色、无边框颜色、默认色图或从父窗口继承色图、
+  位重力及有限事件掩码，映射、取消映射、销毁、几何、逻辑输入焦点、
+  GC 前景色和背景色、ClearArea、PolyFillRectangle、
   QueryExtension 和 NoOperation。扩展查询均答不存在。未知操作返回核心错误。
   填充先裁剪并核完整工作量，单请求最多绘制四个整屏的像素。
 - [ConfigureWindow](https://xorg.freedesktop.org/archive/X11R7.7/doc/xproto/x11protocol.html#requests:ConfigureWindow)
   （核心请求 12）可修改相对根屏的有符号位置、宽和高。未指定字段保留。
   宽高为零返回 Value，超出 800 × 600 返回 Alloc，非零边框返回 Match。
   根屏几何固定，唯一子窗口没有兄弟，单独的合法堆叠模式不改变原生层级。
-  整个请求先校验再提交。仅移动时保留原有像素，大小变化时采用默认 Forget
-  规则，先用当前背景重置整个已映射窗口。订阅 StructureNotify 的窗口在
-  几何实际变化后收到 ConfigureNotify，已映射且订阅 Exposure 的窗口在尺寸
-  变化时再收到整窗 Expose。未映射时只修改逻辑几何。已映射时沿用同一
-  Interactium 对象和原生 configure 消息，传输或重绘失败即断开。
+  整个请求先校验再提交。仅移动时保留原有像素。默认 Forget 在尺寸改变时
+  用当前背景重置整窗。NorthWest 保留左上交集，仅填充新露出的右侧或下侧。
+  订阅 StructureNotify 的窗口在几何实际变化后收到 ConfigureNotify。映射且
+  订阅 Exposure 时，每个重置的矩形再对应一条 Expose，count 表示后续矩形数。
+  未映射时只修改逻辑几何。已映射时沿用同一 Interactium 对象和原生
+  configure 消息，传输或重绘失败即断开。
+- 核心请求 16–21 支持 InternAtom、GetAtomName、ChangeProperty、
+  DeleteProperty、GetProperty 和 ListProperties。68 个预定义原子使用固定编号，
+  另有 32 个连接私有原子，名称逐字节区分，至多 64 字节。根与子窗口合用
+  16 个属性，每项至多 1,024 字节。属性支持 8、16、32 位元素、替换、
+  追加和前插。读取的偏移与请求长度以 4 字节为单位，返回剩余字节数及元素数。
+  类型相符且读到末尾时才按请求删除。取消映射保留属性，销毁释放子窗口属性。
+  仅在私有连接内保存窗口管理提示。
 - PutImage（核心请求 72）接收该连接窗口上的 ZPixmap。沿用握手公布的
   24 位 TrueColor、每像素 32 位、32 位行对齐和 LSBFirst，left-pad 为零。
   GC 仅有默认复制语义。24 字节头之后必须恰有宽 × 高个四字节像素，
@@ -109,15 +118,20 @@ Interactium 客户会话，Linux 端只见 XID。每个 broker 同时容纳一�
 - 输入覆盖 PS/2 普通键码 1–88。支持的 E0 键包括小键盘 Enter、除号、右 Ctrl、
   右 Alt、Home、End、Page Up、Page Down、Insert、Delete 和四个方向。
   按 Ubuntu 参考系统的 XKB evdev 键码传递按下与释放事件。按键的 state
-  记录切换前的 Shift、Lock、Control、Mod1 及按钮状态。按键映射与文本输入
-  是两步，此处传递键码。支持三键、PointerMotion、ButtonMotion 及前三个
+  记录切换前的 Shift、Lock、Control、Mod1 及按钮状态。GetKeyboardMapping
+  返回键码 8–255 的请求子区间，提供美式基础布局的普通与 Shift 两列键符，
+  未映射项为 NoSymbol。GetModifierMapping 在八组中填入前四组，其余为空。完整键盘表回复
+  2,016 字节。属性读取和键盘查询在接收请求前按操作保留回复队列容量。
+  支持三键、PointerMotion、ButtonMotion 及前三个
   按钮各自的移动掩码。原生窗口保持按下时取得的指针捕获，越界拖动和释放
   使用相对该窗口的有符号坐标。
   GetInputFocus 返回已映射的逻辑子窗口或根，不赋予原生抢焦点权限。
   客体证据覆盖原版 XCB 映射、Expose、按键、矩形绘制、图像上传、窗口移动、
-  缩放、指针捕获、组合键、销毁和资源回收。
+  缩放、指针捕获、组合键、销毁和资源回收。发行版自带的 xwud 1.0.5
+  经 Xlib 打开 XWD 原图和放大图，分别由点击与 Q 键退出。
   多客户、任意 X 应用、扩展、输入法与微信仍需各自的运行证据。
 
 [矩形与输入实测](../work_log/7fea72db_mwh_x11_interactium.md) ·
 [PutImage 与 Ubuntu Xvfb 像素对照](../work_log/ccfd15b4_mwh_x11_zpixmap_putimage.md) ·
-[窗口调整与输入](../work_log/fe80654d_mwh_x11_configurewindow_and_pointer_capture.md)
+[窗口调整与输入](../work_log/fe80654d_mwh_x11_configurewindow_and_pointer_capture.md) ·
+[Ubuntu xwud 与 Xlib](../work_log/c6cdc080_mwh_x11_ubuntu_xwud_viewer_and_xlib.md)

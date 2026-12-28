@@ -34,6 +34,14 @@ struct surface {
         object = 0;
         return result == 0;
     }
+    bool configure(const x11::window& win) {
+        const configure_payload change{++serial, win.x, win.y, win.width, win.height, flag_visible, 0};
+        if (session->configure(object, change, deadline())) return false;
+        width = win.width;
+        height = win.height;
+        dirty = {};
+        return true;
+    }
     void paint(x11::rect r, u32 color) {
         for (u32 y = r.y; y < r.y + r.height; ++y)
             for (u32 x = r.x; x < r.x + r.width; ++x)

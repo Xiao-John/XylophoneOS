@@ -23,6 +23,39 @@ inline u32 values_size(u32 mask) {
     return n;
 }
 
+// X11 on the Ubuntu reference display uses XKB's evdev keycodes. Ordinary
+// set-1 keys keep their Linux number; E0 navigation keys have distinct IDs.
+inline u8 keycode(u32 code) {
+    if (code && code <= 88) return u8(code + 8);
+    switch (code) {
+    case 0x11c: return 104; // keypad Enter
+    case 0x11d: return 105; // right Control
+    case 0x135: return 106; // keypad Divide
+    case 0x138: return 108; // right Alt
+    case 0x147: return 110; // Home
+    case 0x148: return 111; // Up
+    case 0x149: return 112; // Page Up
+    case 0x14b: return 113; // Left
+    case 0x14d: return 114; // Right
+    case 0x14f: return 115; // End
+    case 0x150: return 116; // Down
+    case 0x151: return 117; // Page Down
+    case 0x152: return 118; // Insert
+    case 0x153: return 119; // Delete
+    default: return 0;
+    }
+}
+
+inline u32 modifier_bit(u32 code) {
+    switch (code) {
+    case 0x2a: case 0x36: return 1; // Shift
+    case 0x3a: return 2;            // Lock
+    case 0x1d: case 0x11d: return 4; // Control
+    case 0x38: case 0x138: return 8; // Mod1
+    default: return 0;
+    }
+}
+
 struct rect { u32 x, y, width, height; };
 // The setup advertises LSBFirst, 24-bit TrueColor carried in 32-bit pixels.
 // The high byte is padding. Use an opaque alpha for the Interactium surface.
@@ -58,7 +91,9 @@ class connection {
     static constexpr u32 root = 0x100, colormap = 0x101, visual = 0x102;
     static constexpr u32 id_base = 0x200000, id_mask = 0x1fffff;
     static constexpr u32 expose = 1u << 15, structure = 1u << 17;
-    static constexpr u32 supported_events = 0x4fu | expose | structure;
+    static constexpr u32 pointer_motion = 1u << 6, button_motion = 1u << 13;
+    static constexpr u32 supported_events = 15u | pointer_motion | button_motion |
+                                            (7u << 8) | expose | structure;
     enum error : u8 {
         bad_request = 1, bad_value = 2, bad_window = 3, bad_match = 8, bad_drawable = 9,
         bad_alloc = 11, bad_gc = 13, bad_id = 14, bad_length = 16
@@ -67,7 +102,7 @@ class connection {
     window win_{};
     graphics contexts_[16]{};
     u8 request_[16384]{}, replies_[2048]{};
-    u32 used_ = 0, wanted_ = 12, queued_ = 0, sequence_ = 0, buttons_ = 0;
+    u32 used_ = 0, wanted_ = 12, queued_ = 0, sequence_ = 0, buttons_ = 0, modifiers_ = 0;
     bool ready_ = false, closed_ = false;
 
     // A setup reply uses 132 bytes. A request or one input sample can emit at
@@ -130,11 +165,12 @@ class connection {
         return (id & ~id_mask) == id_base && id != win_.id && !context(id);
     }
     bool ours(u32 id) const { return id && id == win_.id; }
-    void notify(u8 type) {
-        if (!(win_.events & structure)) return;
+    u8* notify(u8 type) {
+        if (!(win_.events & structure)) return nullptr;
         auto* p = record(type);
         put32(p + 4, win_.id);
         put32(p + 8, win_.id);
+        return p;
     }
     void exposed(rect r) {
         if (!(win_.events & expose) || !r.width) return;
@@ -170,6 +206,56 @@ class connection {
             if (next.events & ~supported_events) return reject(bad_value, next.events);
         }
         win_ = next;
+        return true;
+    }
+    bool configure(Backend& out) {
+        if (used_ < 12) return reject(bad_length);
+        const u32 id = get32(request_ + 4), mask = get16(request_ + 8);
+        if (used_ != 12 + values_size(mask)) return reject(bad_length);
+        if (mask & ~0x7fu) return reject(bad_value, mask);
+        if (id == root) return true;
+        if (!ours(id)) return reject(bad_window, id);
+
+        // Each value occupies four bytes even for INT16 and CARD16 fields.
+        // Reject the entire change before touching native or logical geometry.
+        window next = win_;
+        const auto* value = request_ + 12;
+        if (mask & 1) { next.x = coordinate(value); value += 4; }
+        if (mask & 2) { next.y = coordinate(value); value += 4; }
+        if (mask & 4) { next.width = get16(value); value += 4; }
+        if (mask & 8) { next.height = get16(value); value += 4; }
+        if (!next.width || !next.height) return reject(bad_value);
+        if (next.width > 800 || next.height > 600) return reject(bad_alloc);
+        if (mask & 16) {
+            if (get16(value)) return reject(bad_match); // Borderless profile.
+            value += 4;
+        }
+        // Our private root has a single child. No other XID can be a
+        // sibling and restacking alone cannot affect the native desktop.
+        if (mask & 32) {
+            const u32 sibling = get32(value);
+            if (!(mask & 64) || sibling == id || sibling == root) return reject(bad_match);
+            return reject(bad_window, sibling);
+        }
+        if ((mask & 64) && *value > 4) return reject(bad_value, *value);
+        const bool resized = next.width != win_.width || next.height != win_.height;
+        if (!resized && next.x == win_.x && next.y == win_.y) return true;
+        const rect all{0, 0, next.width, next.height};
+        if (next.mapped) {
+            if (!out.configure(next)) return false;
+            // The default X11 bit-gravity is Forget. Interactium preserves
+            // intersections, so replace the entire surface on a size change.
+            if (resized) {
+                out.paint(all, next.background);
+                if (!out.present()) return false;
+            }
+        }
+        win_ = next;
+        if (auto* event = notify(22)) {
+            put16(event + 16, u32(next.x)); put16(event + 18, u32(next.y));
+            put16(event + 20, next.width); put16(event + 22, next.height);
+        }
+        if (next.mapped && resized) exposed(all);
         return true;
     }
     bool set_gc(bool create) {
@@ -260,13 +346,14 @@ class connection {
                 if (win_.mapped) {
                     if (!out.destroy()) return false;
                     win_.mapped = false;
-                    buttons_ = 0;
+                    buttons_ = modifiers_ = 0;
                     notify(18);
                 }
                 if (p[0] == 4) { notify(17); win_ = {}; }
             }
             return true;
         }
+        case 12: return configure(out);
         case 14: { // GetGeometry
             if (used_ != 8) return reject(bad_length);
             if (!ours(id) && id != root) return reject(bad_drawable, id);
@@ -320,9 +407,12 @@ class connection {
 
     void input(const interactium::input_payload& e, u32 time) {
         using interactium::input_kind;
-        u32 state = (e.modifiers & 1) | ((e.modifiers & 6) << 1);
+        const auto previous = modifiers_;
+        modifiers_ = (e.modifiers & 1) | ((e.modifiers & 8) >> 2) | ((e.modifiers & 6) << 1);
+        u32 state = modifiers_;
         const auto event = [&](u8 type, u8 detail) {
-            const u32 mask = type == 6 ? 64u : 1u << (type - 2);
+            const u32 motion = pointer_motion | (buttons_ ? button_motion : 0) | (buttons_ << 8);
+            const u32 mask = type == 6 ? motion : 1u << (type - 2);
             if (!(win_.events & mask)) return;
             auto* p = record(type);
             p[1] = detail;
@@ -333,8 +423,12 @@ class connection {
             p[30] = 1;
         };
         if (e.kind == input_kind::key_press || e.kind == input_kind::key_release) {
-            if (e.code && e.code <= 88)
-                event(e.kind == input_kind::key_press ? 2 : 3, u8(e.code + 8));
+            // Interactium reports modifiers after a transition. X11 reports
+            // their previous state, including the first of two Shift releases.
+            const u32 changed = modifier_bit(e.code);
+            state = (modifiers_ & ~changed) | (previous & changed);
+            if (const u8 code = keycode(e.code))
+                event(e.kind == input_kind::key_press ? 2 : 3, code);
             return;
         }
         const u32 next = (e.buttons & 1) | ((e.buttons & 2) << 1) | ((e.buttons & 4) >> 1);
@@ -353,7 +447,7 @@ public:
     void reset() {
         win_ = {};
         for (auto& gc : contexts_) gc = {};
-        used_ = queued_ = sequence_ = buttons_ = 0;
+        used_ = queued_ = sequence_ = buttons_ = modifiers_ = 0;
         wanted_ = 12;
         ready_ = closed_ = false;
     }

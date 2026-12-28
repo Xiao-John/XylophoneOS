@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
 import stat
 import subprocess
 import sys
@@ -24,6 +25,18 @@ fixtures = root / 'tests/fixtures/mwh'
 driver = fixtures / 'x11_control.c'
 library = 'lib/x86_64-linux-gnu/'
 modes = {'path': 'PATH', 'display': 'ABSTRACT'}
+geometry = {'red': (96, 88, 320, 200), 'green': (96, 88, 320, 200),
+            'image': (96, 88, 320, 200), 'moved': (427, 46, 320, 200),
+            'cleared': (52, 32, 413, 245), 'wide': (52, 32, 413, 245),
+            'compact': (52, 32, 239, 151)}
+
+
+def client_markers(peer):
+    return ['MWH_X11_PEER_' + peer, 'MWH_X11_XCB_CONNECTED', 'MWH_X11_EXPOSE_RED',
+            'MWH_X11_KEY_A_GREEN', 'MWH_X11_PUT_IMAGE', 'MWH_X11_MOVE_PRESERVED',
+            'MWH_X11_BUTTON_PRESS', 'MWH_X11_DRAG_RELEASE', 'MWH_X11_RESIZE_CLEAR',
+            'MWH_X11_REDRAW_WIDE', 'MWH_X11_REDRAW_COMPACT', 'MWH_X11_CHORD_RELEASED', 'MWH_X11_DESTROYED',
+            'MWH_X11_PROBE_PASS']
 
 
 def compile_driver(temp, files, headers, xcb, runtime):
@@ -80,7 +93,7 @@ if [ "$(busybox cat /tmp/display-id)" = "0" ]; then
         if [ "$mode" = "path" ]; then set -- --path; fi
         busybox timeout 30 /bin/x11_control /bin/x11_probe "$@"
         echo LINUX_RESULT "$mode" "$?"
-        busybox sha256sum red.rgb green.rgb image.rgb
+        busybox sha256sum red.rgb green.rgb image.rgb moved.rgb cleared.rgb wide.rgb compact.rgb
     done
 fi
 kill "$server"
@@ -120,8 +133,13 @@ def reference(guest, expected):
             sha(guest / 'native/mwh.elf') == report['native_sha256'], 'XOS ELF changed')
     serial = guest / 'x11_serial.log'
     require(sha(serial) == report['serial_sha256'], 'XOS serial changed')
-    peers = [line for line in serial.read_text(errors='replace').splitlines() if line.startswith('MWH_X11_PEER_')]
-    require(peers == ['MWH_X11_PEER_' + peer for peer in modes.values()], 'wrong XOS XCB peer sequence')
+    # The launcher can reject a missing delegation before the supervisor
+    # finishes its multi-write loader line. Keep the original serial intact
+    # and accept only this precise prefix on that one diagnostic.
+    markers = [re.sub(r'^\[loader\] started pid=[0-9]+ file=(?=MWH_X11_LAUNCHER_DENIED -1$)', '', line)
+               for line in serial.read_text(errors='replace').splitlines() if 'MWH_X11_' in line]
+    require(markers == ['MWH_X11_LAUNCHER_DENIED -1', 'MWH_X11_DISABLED'] +
+            [line for peer in modes.values() for line in client_markers(peer)], 'wrong XOS XCB sequence')
     frames = {}
     for mode in modes:
         command = 'interactium-session /bin/mwh --x11 /bin/x11_probe' + (' --path' if mode == 'path' else '')
@@ -129,14 +147,15 @@ def reference(guest, expected):
         calls = case['transport_syscalls']
         require(case['status'] == 'passed' and calls['getsockname'] and calls['getpeername'] >= 2 and
                 not {51, 52}.intersection(case['unsupported_syscalls']), 'missing socket name support: ' + mode)
-        for state in ('red', 'green', 'image'):
+        for state, (x, y, w, h) in geometry.items():
             name = mode + '_' + state
             frame, = [f for f in case['frames'] if f['frame'] == name]
             path = guest / (name + '.png')
-            require(sha(path) == frame['sha256'], 'changed XOS scanout: ' + name)
+            require(sha(path) == frame['sha256'] and frame['geometry'] == [x, y, w, h],
+                    'changed XOS scanout or geometry: ' + name)
             with Image.open(path) as image:
                 require(image.mode == 'RGB' and image.size == (800, 600), 'wrong XOS scanout format')
-                frames[name] = digest(image.crop((96, 88, 416, 288)).tobytes())
+                frames[name] = digest(image.crop((x, y, x + w, y + h)).tobytes())
             require(frames[name] == frame['window_rgb_sha256'], 'wrong XOS window crop: ' + name)
     return report, frames
 
@@ -155,11 +174,12 @@ def check_log(text, cpus, files, frames):
         end = lines.index('LINUX_TEST display' if mode == 'path' else 'LINUX_TEST_DONE')
         section = lines[start:end]
         markers = [line for line in section if line.startswith(('MWH_X11_', 'LINUX_XCB_CONTROL_'))]
-        require(markers == ['MWH_X11_PEER_' + peer, 'MWH_X11_XCB_CONNECTED', 'MWH_X11_EXPOSE_RED',
-                            'MWH_X11_KEY_A_GREEN', 'MWH_X11_PUT_IMAGE', 'MWH_X11_DESTROYED',
-                            'MWH_X11_PROBE_PASS',
-                            'LINUX_XCB_CONTROL_PASS'], 'wrong Xvfb client sequence: ' + mode)
-        for state in ('red', 'green', 'image'):
+        require(markers == client_markers(peer) + ['LINUX_XCB_CONTROL_PASS'],
+                'wrong Xvfb client sequence: ' + mode)
+        sizes = [line.split()[:4] for line in section if line.startswith('LINUX_FRAME ')]
+        require(sizes == [['LINUX_FRAME', state + '.rgb', f'{x}x{y}', f'{w}x{h}']
+                          for state, (x, y, w, h) in geometry.items()], 'wrong Xvfb geometry: ' + mode)
+        for state in geometry:
             require(section.count(f'{frames[mode + "_" + state]}  {state}.rgb') == 1,
                     'different Xvfb and XOS pixels: ' + mode + '_' + state)
 
@@ -223,7 +243,7 @@ def main():
         raise
     finally:
         (out / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
-    print('PASS Xvfb and XOS path/display, red/green/ZPixmap', cpus, 'vCPU')
+    print('PASS Xvfb and XOS path/display, ZPixmap, move, drag and resize', cpus, 'vCPU')
 
 
 if __name__ == '__main__':

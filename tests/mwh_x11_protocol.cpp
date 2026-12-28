@@ -13,28 +13,40 @@ namespace {
 constexpr u32 window_id = 0x200000, gc_id = 0x200001;
 struct software_surface {
     bool mapped = false, allow = true, pending = false, live = true;
+    window geometry{};
+    u32 configurations = 0;
     u32 commits = 0, paints = 0, color = 0;
     rect last{};
     u32 canvas[320 * 200]{};
     u32 uploads = 0;
     void image(rect r, const u8* first, u32 pitch) {
-        assert(mapped && r.width && r.height && r.x + r.width <= 320 && r.y + r.height <= 200);
+        assert(mapped && r.width && r.height &&
+               r.x + r.width <= geometry.width && r.y + r.height <= geometry.height);
         assert(pitch >= 4 * r.width);
-        copy_z_pixmap(canvas, 320, r, first, pitch);
+        copy_z_pixmap(canvas, geometry.width, r, first, pitch);
         last = r;
         ++uploads;
     }
     interactium::input_payload next{};
     bool create(const window& win) {
-        assert(!mapped && win.x == -3 && win.y == 8 && win.width == 320 && win.height == 200);
+        assert(!mapped && win.id == window_id && win.width <= 320 && win.height <= 200);
+        geometry = win;
         return mapped = allow;
+    }
+    bool configure(const window& win) {
+        assert(mapped && win.id == window_id && win.width <= 320 && win.height <= 200);
+        ++configurations;
+        if (!allow) return false;
+        geometry = win;
+        return true;
     }
     bool destroy() { assert(mapped); mapped = false; return true; }
     void paint(rect r, u32 pixel) {
-        assert(mapped && r.width && r.height && r.x + r.width <= 320 && r.y + r.height <= 200);
+        assert(mapped && r.width && r.height &&
+               r.x + r.width <= geometry.width && r.y + r.height <= geometry.height);
         for (u32 y = r.y; y < r.y + r.height; ++y)
             for (u32 x = r.x; x < r.x + r.width; ++x)
-                canvas[320 * y + x] = pixel | 0xff000000u;
+                canvas[geometry.width * y + x] = pixel | 0xff000000u;
         last = r; color = pixel; ++paints;
     }
     bool present() { ++commits; return live; }
@@ -78,6 +90,34 @@ struct scenario {
         u8 request[8] = {code, 0, 2};
         put32(request + 4, id); send(request, sizeof(request));
     }
+    void configure(u32 mask, std::initializer_list<u32> values, u32 id = window_id) {
+        u8 request[40] = {12};
+        const u32 size = 12 + u32(values.size()) * 4;
+        assert(size <= sizeof(request));
+        put16(request + 2, size / 4);
+        put32(request + 4, id);
+        put16(request + 8, mask);
+        u32 offset = 12;
+        for (auto value : values) {
+            put32(request + offset, value);
+            offset += 4;
+        }
+        send(request, size);
+    }
+    void configured(i32 x, i32 y, u32 width, u32 height, bool expose) {
+        read(32);
+        assert(buffer[0] == 22 && get32(buffer + 4) == window_id && get32(buffer + 8) == window_id);
+        assert(!get32(buffer + 12) && coordinate(buffer + 16) == x && coordinate(buffer + 18) == y);
+        assert(get16(buffer + 20) == width && get16(buffer + 22) == height && !get32(buffer + 24));
+        if (expose) {
+            const auto sequence = get16(buffer + 2);
+            read(32);
+            assert(buffer[0] == 12 && get16(buffer + 2) == sequence &&
+                   get32(buffer + 4) == window_id && !get32(buffer + 8));
+            assert(get16(buffer + 12) == width && get16(buffer + 14) == height && !get16(buffer + 16));
+        }
+        empty();
+    }
     void create() {
         u8 request[40] = {1, 24, 10};
         put32(request + 4, window_id); put32(request + 8, 0x100);
@@ -92,6 +132,7 @@ struct scenario {
         assert(buffer[0] == 19 && get32(buffer + 8) == window_id && buffer[32] == 12);
         assert(get16(buffer + 44) == 320 && get16(buffer + 46) == 200 && output.color == 0x123456);
         assert(output.mapped && output.commits == 1);
+        assert(output.geometry.x == -3 && output.geometry.y == 8);
     }
 };
 
@@ -198,6 +239,64 @@ void put_image() {
     std::puts("MWH_X11_HOST ZPixmap bounds, fragmented writes, clipping, padding and transport failure PASS");
 }
 
+void configure_window() {
+    scenario s; s.start();
+    s.configure(4, {5}); s.error(12, 3);
+    s.create();
+    // Changes before MapWindow still report geometry, but don't touch the backend.
+    s.configure(15, {0xffff8000, 32767, 800, 600});
+    s.configured(-32768, 32767, 800, 600, false);
+    s.configure(15, {0xfffffffd, 8, 320, 200});
+    s.configured(-3, 8, 320, 200, false);
+    assert(!s.output.configurations && !s.output.commits);
+    s.map();
+    s.configure(0, {}); s.empty();
+    s.configure(31, {0xfffffffd, 8, 320, 200, 0}); s.empty();
+    s.configure(64, {4}); s.empty();
+    s.configure(4, {77}, 0x100); s.empty();
+    s.configure(4, {77}, gc_id); s.error(12, 3);
+    s.configure(3, {17}); s.error(12, 16);
+    s.configure(0, {10}); s.error(12, 16);
+    s.configure(128, {0}); s.error(12, 2);
+    s.configure(5, {19, 0}); s.error(12, 2);
+    s.configure(10, {18, 0}); s.error(12, 2);
+    s.configure(5, {17, 801}); s.error(12, 11);
+    s.configure(10, {28, 601}); s.error(12, 11);
+    s.configure(17, {18, 1}); s.error(12, 8);
+    s.configure(32, {window_id}); s.error(12, 8);
+    s.configure(96, {0x100, 0}); s.error(12, 8);
+    s.configure(96, {gc_id, 1}); s.error(12, 3);
+    s.configure(64, {5}); s.error(12, 2);
+    assert(!s.output.configurations && s.output.commits == 1);
+    s.op(14, window_id); s.read(32);
+    assert(s.buffer[0] == 1 && coordinate(s.buffer + 12) == -3 && coordinate(s.buffer + 14) == 8 &&
+           get16(s.buffer + 16) == 320 && get16(s.buffer + 18) == 200);
+    s.output.canvas[7] = 0xff987654;
+    s.configure(2, {0xffffffff}); s.configured(-3, -1, 320, 200, false);
+    assert(s.output.canvas[7] == 0xff987654 && s.output.commits == 1 && s.output.configurations == 1);
+    s.output.pending = true;
+    s.output.next.kind = interactium::input_kind::pointer_motion;
+    s.output.next.x = 7; s.output.next.y = 8;
+    s.read(32);
+    assert(s.buffer[0] == 6 && coordinate(s.buffer + 24) == 10 && coordinate(s.buffer + 26) == 9);
+    s.configure(13, {33, 159, 99}); s.configured(33, -1, 159, 99, true);
+    assert(s.output.canvas[7] == 0xff123456 && s.output.commits == 2 && s.output.configurations == 2);
+    u8 change[20] = {2, 0, 5};
+    put32(change + 4, window_id); put32(change + 8, 0x802); put32(change + 12, 0x456789);
+    put32(change + 16, 1u << 15); // Only Expose.
+    s.send(change, sizeof(change)); s.configure(4, {320}); s.read(32);
+    assert(s.buffer[0] == 12 && get16(s.buffer + 12) == 320 && get16(s.buffer + 14) == 99);
+    put32(change + 16, 0); s.send(change, sizeof(change)); s.configure(8, {200}); s.empty();
+    for (auto pixel : s.output.canvas) assert(pixel == 0xff456789u);
+    assert(s.output.commits == 4 && s.output.configurations == 4);
+    s.output.allow = false;
+    s.configure(1, {12}); assert(!s.wire.receive(s.output, s.buffer, 1));
+    s.wire.reset(); s.output = {}; s.start(); s.create(); s.map();
+    s.output.live = false;
+    s.configure(4, {1}); assert(!s.wire.receive(s.output, s.buffer, 1));
+    std::puts("MWH_X11_HOST ConfigureWindow geometry, delivery, gravity, atomic rejection and transport loss PASS");
+}
+
 void events_and_disconnect() {
     scenario s; s.start(); s.create(); s.map();
     auto& e = s.output.next;
@@ -219,6 +318,56 @@ void events_and_disconnect() {
     std::puts("MWH_X11_HOST native input, recovery, disconnect and fresh epoch PASS");
 }
 
+void modifier_transitions() {
+    using interactium::input_kind;
+    scenario s; s.start(); s.create(); s.map();
+    const auto sample = [&](input_kind kind, u32 code, u32 mods, u32 buttons) {
+        auto& e = s.output.next;
+        e = {};
+        e.kind = kind; e.code = code; e.modifiers = mods; e.buttons = buttons;
+        s.output.pending = true;
+    };
+    const auto key = [&](bool down, u32 raw, u32 native, u8 detail, u32 state) {
+        sample(down ? input_kind::key_press : input_kind::key_release, raw, native, 0);
+        s.read(32);
+        assert(s.buffer[0] == (down ? 2 : 3) && s.buffer[1] == detail && get16(s.buffer + 28) == state);
+    };
+    key(true, 0x11d, 2, 105, 0);
+    key(true, 0x2a, 3, 50, 4);
+    key(true, 0x36, 3, 62, 5);
+    key(false, 0x2a, 3, 50, 5);
+    key(true, 0x14b, 3, 113, 5);
+    key(false, 0x14b, 3, 113, 5);
+    key(false, 0x36, 2, 62, 5);
+    key(false, 0x11d, 0, 105, 4);
+    key(true, 0x3a, 8, 66, 0); key(false, 0x3a, 8, 66, 2);
+    key(true, 0x138, 12, 108, 2); key(false, 0x138, 8, 108, 10);
+    key(true, 0x3a, 0, 66, 2); key(false, 0x3a, 0, 66, 0);
+    sample(input_kind::resync, 0, 4, 0); s.empty();
+    key(false, 0x38, 0, 64, 8);
+    sample(input_kind::key_press, 0x1ff, 0, 0); s.empty();
+    const u32 extended[] = {0x11c, 0x11d, 0x135, 0x138, 0x147, 0x148, 0x149, 0x14b,
+                            0x14d, 0x14f, 0x150, 0x151, 0x152, 0x153};
+    const u8 expected[] = {104, 105, 106, 108, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119};
+    for (unsigned i = 0; i < sizeof(expected); ++i) assert(keycode(extended[i]) == expected[i]);
+    const auto select_motion = [&](u32 mask) {
+        u8 change[16] = {2, 0, 4};
+        put32(change + 4, window_id); put32(change + 8, 0x800); put32(change + 12, mask);
+        s.send(change, sizeof(change));
+    };
+    select_motion(1u << 8); // Button1Motion only, no ordinary motion or press events.
+    sample(input_kind::pointer_motion, 0, 0, 0); s.empty();
+    sample(input_kind::pointer_motion, 0, 0, 2); s.empty();
+    sample(input_kind::pointer_motion, 0, 0, 1); s.read(32);
+    assert(s.buffer[0] == 6 && get16(s.buffer + 28) == 256);
+    sample(input_kind::pointer_motion, 0, 0, 0); s.empty();
+    select_motion(1u << 13); // Any held button triggers ButtonMotion.
+    sample(input_kind::pointer_motion, 0, 0, 0); s.empty();
+    sample(input_kind::pointer_motion, 0, 8, 2); s.read(32);
+    assert(s.buffer[0] == 6 && get16(s.buffer + 28) == 1026);
+    std::puts("MWH_X11_HOST pre-event modifiers, extended keys and button motion masks PASS");
+}
+
 void lengths_and_backpressure() {
     scenario s;
     for (unsigned i = 0; i < 4; ++i) {
@@ -232,7 +381,7 @@ void lengths_and_backpressure() {
         s.send(request, 4); assert(!s.wire.receive(s.output, s.buffer, 1)); s.wire.reset();
     }
     s.start();
-    for (u8 opcode : {1, 2, 4, 8, 10, 14, 55, 56, 60, 61, 70, 72, 98}) {
+    for (u8 opcode : {1, 2, 4, 8, 10, 12, 14, 55, 56, 60, 61, 70, 72, 98}) {
         u8 short_request[4] = {opcode, 0, 1};
         s.send(short_request, 4); s.error(opcode, 16);
     }
@@ -246,7 +395,7 @@ void lengths_and_backpressure() {
     assert(s.wire.receive(s.output, s.buffer, sizeof(s.buffer)) == i64(bytes * 8));
     assert(s.wire.send(s.output, burst + bytes, sizeof(burst) - bytes) == i64(sizeof(burst) - bytes));
     s.read(u32(sizeof(burst) - bytes) * 8);
-    assert(get16(s.buffer + (sizeof(burst) - bytes) * 8 - 30) == 110);
+    assert(get16(s.buffer + (sizeof(burst) - bytes) * 8 - 30) == 111);
     s.empty();
     std::puts("MWH_X11_HOST handshake, fragments, malformed frames and bounded replies PASS");
 }
@@ -255,6 +404,8 @@ void lengths_and_backpressure() {
 int main() {
     resources_and_clipping();
     put_image();
+    configure_window();
     events_and_disconnect();
+    modifier_transitions();
     lengths_and_backpressure();
 }

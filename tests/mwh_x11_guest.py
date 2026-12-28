@@ -52,25 +52,33 @@ def vacant(guest):
     raise AssertionError('desktop objects still live: ' + str(counts))
 
 
-@lru_cache(maxsize=4)
+initial = (96, 88, 320, 200)
+wide = (52, 32, 413, 245)
+geometry = dict(red=initial, green=initial, image=initial, moved=(427, 46, 320, 200),
+                cleared=wide, wide=wide, compact=(52, 32, 239, 151), closed=initial)
+
+
+@lru_cache(maxsize=len(geometry))
 def expected_frame(state):
     # Construct an independent RGB reference for every pixel in the crop.
     # The initial hardware cursor at (400, 300) is below the window.
+    _, _, w, h = geometry[state]
     if state == 'closed':
-        return bytes.fromhex('273342') * (320 * 200)
-    require(state in ('red', 'green', 'image'), 'unknown X11 state')
-    data = bytearray(bytes.fromhex('142338') * (320 * 200))
+        return bytes.fromhex('273342') * (w * h)
+    data = bytearray(bytes.fromhex('142338') * (w * h))
+    if state == 'cleared':
+        return bytes(data)
 
-    def fill(x, y, w, h, color):
-        row = bytes.fromhex(color) * w
-        for line in range(y, y + h):
-            offset = (line * 320 + x) * 3
+    def fill(x, y, width, height, color):
+        row = bytes.fromhex(color) * width
+        for line in range(y, y + height):
+            offset = (line * w + x) * 3
             data[offset:offset + len(row)] = row
 
     active = state != 'red'
     card = '20c798' if active else 'f26052'
-    fill(16, 16, 288, 142, card)
-    fill(16, 174, 288 if active else 96, 10, card)
+    fill(16, 16, w - 32, h - 58, card)
+    fill(16, h - 26, w - 32 if active else 96, 10, card)
     for row in range(7):
         strokes = {max(0, 2 - abs(3 - row)), 4 - max(0, 2 - abs(3 - row)), 8, 14}
         if row == 1:
@@ -78,30 +86,40 @@ def expected_frame(state):
         if row == 6:
             strokes.update((6, 7, 9, 10, 12, 13, 15, 16))
         for col in strokes:
-            fill(58 + 12 * col, 45 + 12 * row, 12, 12, 'f2f6ff')
-    if state == 'image':
+            fill(w // 2 - 102 + 12 * col, h // 2 - 55 + 12 * row, 12, 12, 'f2f6ff')
+    if state in ('image', 'moved'):
         # Iterate over destination coordinates to check the source origin,
         # row pitch, overwrite order, opaque conversion and unchanged margins.
         regions = ((21, 27, 65, 61), (64, 58, 41, 35), (302, 186, 37, 28),
                    (-90, 230, 21, 9), (-7, -5, 35, 23))
         for i, (left, top, width, height) in enumerate(regions):
-            for y in range(max(0, top), min(200, top + height)):
-                for x in range(max(0, left), min(320, left + width)):
+            for y in range(max(0, top), min(h, top + height)):
+                for x in range(max(0, left), min(w, left + width)):
                     dx, dy = x - left, y - top
-                    at = 3 * (320 * y + x)
+                    at = 3 * (w * y + x)
                     data[at:at + 3] = bytes(((203 + 5 * dx + dy + 23 * i) & 255,
                                              (83 + 2 * dx + 7 * dy + 19 * i) & 255,
                                              (17 + 3 * dx + 5 * dy + 13 * i) & 255))
     return bytes(data)
 
 
-def frame_matches(window, state):
-    return window == expected_frame(state)
+def expected_scene(state):
+    # Compare the entire band containing the old and new window rectangles.
+    # At each capture the hardware cursor is below row 287.
+    scene = bytearray(bytes.fromhex('273342') * (800 * 288))
+    x, y, w, h = geometry[state]
+    require(0 <= x < x + w <= 800 and 0 <= y < y + h <= 288, 'window outside checked scene')
+    window = expected_frame(state)
+    for line in range(h):
+        offset = ((y + line) * 800 + x) * 3
+        scene[offset:offset + w * 3] = window[line * w * 3:(line + 1) * w * 3]
+    return bytes(scene)
 
 
 def snapshot(guest, out, name, state):
     ppm, png = out / 'scanout.ppm', out / (name + '.png')
     header = b'P6\n800 600\n255\n'
+    reference = expected_scene(state)
     deadline = time.monotonic() + 15
     while True:
         guest.qmp('screendump', {'filename': str(ppm)})
@@ -110,15 +128,16 @@ def snapshot(guest, out, name, state):
         require(data.startswith(header) and len(data) == len(header) + 800 * 600 * 3,
                 'unexpected QEMU scanout format')
         rgb = data[len(header):]
-        window = b''.join(rgb[(y * 800 + 96) * 3:(y * 800 + 416) * 3] for y in range(88, 288))
-        if frame_matches(window, state):
+        if rgb[:len(reference)] == reference:
             break
         if time.monotonic() >= deadline:
             write_png(png, rgb, 800, 600)
             raise AssertionError('missing frame: ' + name)
         pump(guest, 0.1)
     write_png(png, rgb, 800, 600)
-    return {'frame': name, 'file': png.name, 'sha256': sha(png),
+    left, top, w, h = geometry[state]
+    window = b''.join(rgb[(y * 800 + left) * 3:(y * 800 + left + w) * 3] for y in range(top, top + h))
+    return {'frame': name, 'file': png.name, 'sha256': sha(png), 'geometry': geometry[state],
             'window_rgb_sha256': hashlib.sha256(window).hexdigest()}
 
 
@@ -129,11 +148,36 @@ def wait_for(guest, start, marker, timeout=45):
     return guest.output.index(marker, start) + len(marker)
 
 
-def key(guest, code):
-    for down in (True, False):
-        data = {'down': down, 'key': {'type': 'qcode', 'data': code}}
-        guest.qmp('input-send-event', {'events': [{'type': 'key', 'data': data}]})
-        pump(guest, 0.05)
+def key(guest, *codes):
+    for down, order in ((True, codes), (False, reversed(codes))):
+        for code in order:
+            data = {'down': down, 'key': {'type': 'qcode', 'data': code}}
+            guest.qmp('input-send-event', {'events': [{'type': 'key', 'data': data}]})
+            pump(guest, 0.05)
+
+
+def drag_outside(guest, start):
+    def event(kind, **data):
+        guest.qmp('input-send-event', {'events': [{'type': kind, 'data': data}]})
+        pump(guest, 0.06)
+
+    def move(axis, distance):
+        while distance:
+            delta = min(80, max(-80, distance))
+            event('rel', axis=axis, value=delta)
+            distance -= delta
+
+    # Normalize from either starting position using the screen edges.
+    move('x', -800)
+    move('y', -600)
+    move('x', 558)
+    move('y', 134)
+    event('btn', button='left', down=True)
+    pressed = wait_for(guest, start, b'MWH_X11_BUTTON_PRESS')
+    move('x', 411 - 558)
+    move('y', 350 - 134)
+    event('btn', button='left', down=False)
+    return wait_for(guest, pressed, b'MWH_X11_DRAG_RELEASE')
 
 
 def run_window(guest, out, mode, baseline, counters, record):
@@ -145,16 +189,24 @@ def run_window(guest, out, mode, baseline, counters, record):
     first = wait_for(guest, connected, b'MWH_X11_EXPOSE_RED')
     parked = wait_for(guest, first, b'MWH_POLL_PARKED ')
     record['frames'].append(snapshot(guest, out, mode + '_red', 'red'))
-    key(guest, 'a')
+    for code, marker, state in [('a', b'MWH_X11_KEY_A_GREEN', 'green'),
+                                ('p', b'MWH_X11_PUT_IMAGE', 'image'),
+                                ('m', b'MWH_X11_MOVE_PRESERVED', 'moved'),
+                                (None, b'MWH_X11_RESIZE_CLEAR', 'cleared'),
+                                ('d', b'MWH_X11_REDRAW_WIDE', 'wide'),
+                                ('s', b'MWH_X11_REDRAW_COMPACT', 'compact')]:
+        if code:
+            key(guest, code)
+            resumed = wait_for(guest, parked, b'MWH_POLL_WAKE ')
+        else:
+            resumed = drag_outside(guest, parked)
+        changed = wait_for(guest, resumed, marker)
+        parked = wait_for(guest, changed, b'MWH_POLL_PARKED ')
+        record['frames'].append(snapshot(guest, out, mode + '_' + state, state))
+    key(guest, 'ctrl', 'shift', 'left')
     resumed = wait_for(guest, parked, b'MWH_POLL_WAKE ')
-    changed = wait_for(guest, resumed, b'MWH_X11_KEY_A_GREEN')
-    parked = wait_for(guest, changed, b'MWH_POLL_PARKED ')
-    record['frames'].append(snapshot(guest, out, mode + '_green', 'green'))
-    key(guest, 'p')
-    resumed = wait_for(guest, parked, b'MWH_POLL_WAKE ')
-    uploaded = wait_for(guest, resumed, b'MWH_X11_PUT_IMAGE')
-    parked = wait_for(guest, uploaded, b'MWH_POLL_PARKED ')
-    record['frames'].append(snapshot(guest, out, mode + '_image', 'image'))
+    released = wait_for(guest, resumed, b'MWH_X11_CHORD_RELEASED')
+    parked = wait_for(guest, released, b'MWH_POLL_PARKED ')
     key(guest, 'q')
     resumed = wait_for(guest, parked, b'MWH_POLL_WAKE ')
     destroyed = wait_for(guest, resumed, b'MWH_X11_DESTROYED')
@@ -231,7 +283,7 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     os.environ.setdefault('XOS_QMP_TRANSPORT', 'pipe')
     report = {'status': 'failed', 'cpus': args.cpus, 'checks': [], 'runner_sha256': sha(Path(__file__)),
-              'scope': 'Linux libxcb rectangles and depth-24 ZPixmap uploads via MWH and Interactium',
+              'scope': 'Linux libxcb rectangles, ZPixmap, window configuration and captured pointer via MWH',
               'not_run': ['full X11 protocol', 'Linux desktop application suite', 'long-duration stress']}
     try:
         identity = report['system'] = system_identity(system)

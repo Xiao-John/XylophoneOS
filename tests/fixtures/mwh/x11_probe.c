@@ -13,7 +13,9 @@
 
 #define mark(text) ((void)write(STDOUT_FILENO, text "\n", sizeof(text)))
 
-enum { left = 96, top = 88, width = 320, height = 200 };
+struct geometry { int16_t x, y; uint16_t w, h; };
+static const struct geometry initial = {96, 88, 320, 200}, moved = {427, 46, 320, 200},
+                             wide = {52, 32, 413, 245}, compact = {52, 32, 239, 151};
 enum { canvas = 0x142338, coral = 0xf26052, mint = 0x20c798, paper = 0xf2f6ff };
 
 static int checked(xcb_connection_t *connection, xcb_void_cookie_t request) {
@@ -25,9 +27,11 @@ static int checked(xcb_connection_t *connection, xcb_void_cookie_t request) {
     return !xcb_connection_has_error(connection);
 }
 
-static int draw(xcb_connection_t *connection, xcb_window_t window, xcb_gcontext_t gc, int active) {
+static int draw(xcb_connection_t *connection, xcb_window_t window, xcb_gcontext_t gc,
+                struct geometry frame, int active) {
     // The card and progress rail change together. The X11 glyphs stay bright.
-    const xcb_rectangle_t card[] = {{16, 16, 288, 142}, {16, 174, active ? 288 : 96, 10}};
+    const xcb_rectangle_t card[] = {{16, 16, frame.w - 32, frame.h - 58},
+                                    {16, frame.h - 26, active ? frame.w - 32 : 96, 10}};
     const uint32_t color = active ? mint : coral;
     xcb_void_cookie_t set = xcb_change_gc_checked(connection, gc, XCB_GC_FOREGROUND, &color);
     xcb_void_cookie_t fill = xcb_poly_fill_rectangle_checked(connection, window, gc, 2, card);
@@ -45,7 +49,8 @@ static int draw(xcb_connection_t *connection, xcb_window_t window, xcb_gcontext_
     for (int y = 0; y < 7; ++y)
         for (int x = 0; x < 17; ++x)
             if (rows[y][x] == '1')
-                glyphs[count++] = (xcb_rectangle_t){58 + x * 12, 45 + y * 12, 12, 12};
+                glyphs[count++] = (xcb_rectangle_t){(frame.w - 204) / 2 + x * 12,
+                                                     (frame.h - 110) / 2 + y * 12, 12, 12};
     const uint32_t white = paper;
     xcb_void_cookie_t ink = xcb_change_gc_checked(connection, gc, XCB_GC_FOREGROUND, &white);
     xcb_void_cookie_t text = xcb_poly_fill_rectangle_checked(connection, window, gc, count, glyphs);
@@ -86,51 +91,178 @@ static int upload(xcb_connection_t *connection, xcb_window_t window, xcb_gcontex
     return 1;
 }
 
+static int geometry_matches(xcb_connection_t *connection, xcb_window_t root,
+                            xcb_window_t window, struct geometry frame) {
+    xcb_get_geometry_reply_t *reply = xcb_get_geometry_reply(
+        connection, xcb_get_geometry(connection, window), NULL);
+    int ok = reply && reply->root == root && reply->depth == 24 && !reply->border_width &&
+             reply->x == frame.x && reply->y == frame.y && reply->width == frame.w && reply->height == frame.h;
+    free(reply);
+    return ok;
+}
+
+static int complete_exposure(xcb_generic_event_t *event, xcb_window_t window, struct geometry frame) {
+    const xcb_expose_event_t *e = (const xcb_expose_event_t *)event;
+    return e && e->response_type == XCB_EXPOSE && e->window == window && !e->x && !e->y &&
+           e->width == frame.w && e->height == frame.h && !e->count;
+}
+
+static int configure(xcb_connection_t *connection, xcb_window_t root, xcb_window_t window,
+                     struct geometry old, struct geometry next) {
+    uint32_t values[4];
+    unsigned count = 0;
+    uint16_t mask = 0;
+    if (old.x != next.x) { mask |= XCB_CONFIG_WINDOW_X; values[count++] = next.x; }
+    if (old.y != next.y) { mask |= XCB_CONFIG_WINDOW_Y; values[count++] = next.y; }
+    if (old.w != next.w) { mask |= XCB_CONFIG_WINDOW_WIDTH; values[count++] = next.w; }
+    if (old.h != next.h) { mask |= XCB_CONFIG_WINDOW_HEIGHT; values[count++] = next.h; }
+    xcb_void_cookie_t request = xcb_configure_window_checked(connection, window, mask, values);
+    // GetGeometry fences the change and its notifications before we inspect the event queue.
+    if (!geometry_matches(connection, root, window, next) || !checked(connection, request)) return 0;
+    xcb_configure_notify_event_t *e = (xcb_configure_notify_event_t *)xcb_poll_for_queued_event(connection);
+    int ok = e && e->response_type == XCB_CONFIGURE_NOTIFY && e->sequence == (uint16_t)request.sequence &&
+             e->event == window && e->window == window && !e->above_sibling && !e->border_width &&
+             !e->override_redirect && e->x == next.x && e->y == next.y &&
+             e->width == next.w && e->height == next.h;
+    free(e);
+    if (ok && (old.w != next.w || old.h != next.h)) {
+        xcb_generic_event_t *exposure = xcb_poll_for_queued_event(connection);
+        ok = complete_exposure(exposure, window, next) && exposure->sequence == (uint16_t)request.sequence;
+        free(exposure);
+    }
+    return ok;
+}
+
+static int invalid_resize(xcb_connection_t *connection, xcb_window_t root, xcb_window_t window) {
+    const uint32_t bad[] = {initial.x + 17, 0};
+    xcb_void_cookie_t request = xcb_configure_window_checked(
+        connection, window, XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_WIDTH, bad);
+    xcb_generic_error_t *error = xcb_request_check(connection, request);
+    int rejected = error && error->error_code == XCB_VALUE && error->major_code == XCB_CONFIGURE_WINDOW &&
+                   error->sequence == (uint16_t)request.sequence;
+    free(error);
+    return rejected && geometry_matches(connection, root, window, initial);
+}
+
 static int window_loop(xcb_connection_t *connection, xcb_screen_t *screen) {
     const xcb_window_t window = xcb_generate_id(connection);
     const xcb_gcontext_t gc = xcb_generate_id(connection);
-    const uint32_t values[] = {canvas, XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_KEY_PRESS};
+    const uint32_t values[] = {canvas, XCB_EVENT_MASK_EXPOSURE |
+        XCB_EVENT_MASK_KEY_PRESS | XCB_EVENT_MASK_KEY_RELEASE |
+        XCB_EVENT_MASK_STRUCTURE_NOTIFY | XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE |
+        XCB_EVENT_MASK_BUTTON_1_MOTION};
     const uint32_t foreground = coral;
     xcb_void_cookie_t create = xcb_create_window_checked(
-        connection, screen->root_depth, window, screen->root, left, top, width, height, 0,
+        connection, screen->root_depth, window, screen->root, initial.x, initial.y, initial.w, initial.h, 0,
         XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual, XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, values);
     xcb_void_cookie_t graphics = xcb_create_gc_checked(connection, gc, window, XCB_GC_FOREGROUND, &foreground);
     xcb_void_cookie_t map = xcb_map_window_checked(connection, window);
     if (!checked(connection, create) || !checked(connection, graphics) || !checked(connection, map)) return 20;
-    int exposed = 0, active = 0, uploaded = 0;
+    enum { created, mapped, red, green, uploaded, relocated, held, dragged, cleared, enlarged, shrunk, chord };
+    int stage = created;
+    unsigned pressed = 0, step = 0;
     for (;;) {
         xcb_generic_event_t *event = xcb_wait_for_event(connection);
         if (!event) return 21;
         const unsigned type = event->response_type;
-        if (type == XCB_EXPOSE) {
-            const xcb_expose_event_t *e = (const xcb_expose_event_t *)event;
-            int complete = e->window == window && !e->x && !e->y &&
-                e->width == width && e->height == height && !e->count;
+        if (type == XCB_MAPPING_NOTIFY) {
+            // This client consumes keycodes directly and caches no keymap.
             free(event);
-            if (!complete || !draw(connection, window, gc, active)) return 22;
-            if (uploaded && !upload(connection, window, gc)) return 27;
-            if (!exposed) mark("MWH_X11_EXPOSE_RED");
-            exposed = 1;
-        } else if (type == XCB_KEY_PRESS) {
+            mark("XCB_MAPPING_NOTIFY");
+        } else if (type == XCB_MAP_NOTIFY) {
+            const xcb_map_notify_event_t *e = (const xcb_map_notify_event_t *)event;
+            int ok = stage == created && e->event == window && e->window == window && !e->override_redirect;
+            free(event);
+            if (!ok) return 28;
+            stage = mapped;
+        } else if (type == XCB_EXPOSE) {
+            int ok = stage == mapped && complete_exposure(event, window, initial);
+            free(event);
+            if (!ok || !draw(connection, window, gc, initial, 0)) return 22;
+            stage = red;
+            mark("MWH_X11_EXPOSE_RED");
+        } else if (type == XCB_KEY_PRESS || type == XCB_KEY_RELEASE) {
             const xcb_key_press_event_t *key = (const xcb_key_press_event_t *)event;
             int routed = key->root == screen->root && key->event == window && key->same_screen;
-            unsigned detail = key->detail;
+            unsigned detail = key->detail, state = key->state;
             free(event);
-            if (!exposed || !routed) return 23;
-            if (detail == 38 && !active) {
-                if (!draw(connection, window, gc, 1)) return 24;
-                active = 1;
+            if (!routed) return 23;
+            if (stage == shrunk) {
+                // Ctrl + Shift + Left, ordered press then reverse release.
+                static const struct { uint8_t key; uint16_t before; } sequence[] = {
+                    {37, 0}, {50, 4}, {113, 5}, {113, 5}, {50, 5}, {37, 4}
+                };
+                if (type != (step < 3 ? XCB_KEY_PRESS : XCB_KEY_RELEASE) ||
+                    sequence[step].key != detail || sequence[step].before != state) return 37;
+                if (++step == sizeof(sequence) / sizeof(sequence[0])) {
+                    stage = chord;
+                    mark("MWH_X11_CHORD_RELEASED");
+                }
+                continue;
+            }
+            if (state) return 38;
+            if (type == XCB_KEY_PRESS) {
+                if (pressed) return 39;
+                pressed = detail;
+                continue;
+            }
+            if (!pressed || pressed != detail) return 40;
+            pressed = 0;
+            if (detail == 38 && stage == red) {
+                if (!draw(connection, window, gc, initial, 1)) return 24;
+                stage = green;
                 mark("MWH_X11_KEY_A_GREEN");
-            } else if (detail == 33 && active && !uploaded) {
+            } else if (detail == 33 && stage == green) {
                 if (!upload(connection, window, gc)) return 27;
-                uploaded = 1;
+                stage = uploaded;
                 mark("MWH_X11_PUT_IMAGE");
-            } else if (detail == 24 && uploaded) {
+            } else if (detail == 58 && stage == uploaded) {
+                if (!invalid_resize(connection, screen->root, window)) return 29;
+                if (!configure(connection, screen->root, window, initial, moved)) return 30;
+                stage = relocated;
+                mark("MWH_X11_MOVE_PRESERVED");
+            } else if (detail == 40 && stage == cleared) {
+                if (!draw(connection, window, gc, wide, 1)) return 31;
+                stage = enlarged;
+                mark("MWH_X11_REDRAW_WIDE");
+            } else if (detail == 39 && stage == enlarged) {
+                if (!configure(connection, screen->root, window, wide, compact)) return 32;
+                if (!draw(connection, window, gc, compact, 1)) return 33;
+                stage = shrunk;
+                mark("MWH_X11_REDRAW_COMPACT");
+            } else if (detail == 24 && stage == chord) {
                 break;
+            } else return 34;
+        } else if (type == XCB_MOTION_NOTIFY) {
+            const xcb_motion_notify_event_t *motion = (const xcb_motion_notify_event_t *)event;
+            int ok = (stage == held || stage == dragged) && motion->root == screen->root &&
+                     motion->event == window && motion->same_screen && motion->state == XCB_BUTTON_MASK_1 &&
+                     motion->event_x == motion->root_x - moved.x && motion->event_y == motion->root_y - moved.y;
+            if (motion->root_x == 411 && motion->root_y == 350) stage = dragged;
+            free(event);
+            if (!ok) return 41;
+        } else if (type == XCB_BUTTON_PRESS || type == XCB_BUTTON_RELEASE) {
+            const xcb_button_press_event_t *button = (const xcb_button_press_event_t *)event;
+            int press = type == XCB_BUTTON_PRESS;
+            int x = press ? 558 : 411, y = press ? 134 : 350;
+            int ok = button->root == screen->root && button->event == window && button->same_screen &&
+                     button->detail == 1 && button->state == (press ? 0 : XCB_BUTTON_MASK_1) &&
+                     button->root_x == x && button->root_y == y &&
+                     button->event_x == x - moved.x && button->event_y == y - moved.y;
+            free(event);
+            if (!ok || stage != (press ? relocated : dragged)) return 35;
+            if (press) {
+                stage = held;
+                mark("MWH_X11_BUTTON_PRESS");
+            } else {
+                mark("MWH_X11_DRAG_RELEASE");
+                if (!configure(connection, screen->root, window, moved, wide)) return 36;
+                stage = cleared;
+                mark("MWH_X11_RESIZE_CLEAR");
             }
         } else {
             free(event);
-            if (!type) return 25;
+            return 25;
         }
     }
     xcb_void_cookie_t release = xcb_free_gc_checked(connection, gc);

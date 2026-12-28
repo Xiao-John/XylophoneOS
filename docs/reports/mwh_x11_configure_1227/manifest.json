@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "15b9263cd8af7cfebf5d5f6897a8a2539b5e31c91736ebf84e412f2eb53c3d5b",
+    "display_cleared.png": "fec6c89fdfa68adf65dca890407aac94becddcb4b9ffef9e4cd5faf7fa8cc4ad",
+    "display_closed.png": "b0fedb6459272f230c79100e0affe739c74fe19698e1b9fd03514192268cb359",
+    "display_compact.png": "14077c9800f16a9536e3b76caa2918e5ade899443189b5d6e977f8b82e744b9f",
+    "display_image.png": "49ac3c316577602807af96af393fcaf6bf3921dd5e92b95209ee4c81fa01f80b",
+    "display_moved.png": "52127485b531c83178cf04b2e8e2234ad85824102bb5893a3ac25836b071c974",
+    "display_wide.png": "9881c2687a1e58d90ed6139930f965573b7948a3be2a0ae86570aabd33b1816d",
+    "linux_1.txt": "103bf2e4db4b187555abb11b2526ecbd7532b2d8659873e3c824f818a6742e50",
+    "linux_4.txt": "f20d031507241d1cbf1c6a24bf8c1a0ce2a0e976f1a7e06f4880b108208e1b74",
+    "xos_1.txt": "03fbe6477934b3f568cc5fdd8e2555258ac9ab3787d2d152c28601a6cdbe3276",
+    "xos_4.txt": "5804a126c2d58fc40f97f33e9641b43ed6e23b4edbc28f40ee2d0e75c80f6440"
+  }
+}

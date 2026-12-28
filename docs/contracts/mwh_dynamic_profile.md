@@ -91,16 +91,33 @@ Interactium 客户会话，Linux 端只见 XID。每个 broker 同时容纳一�
   销毁、几何、逻辑输入焦点、GC 前景色、ClearArea、PolyFillRectangle、
   QueryExtension 和 NoOperation。扩展查询均答不存在。未知操作返回核心错误。
   填充先裁剪并核完整工作量，单请求最多绘制四个整屏的像素。
+- [ConfigureWindow](https://xorg.freedesktop.org/archive/X11R7.7/doc/xproto/x11protocol.html#requests:ConfigureWindow)
+  （核心请求 12）可修改相对根屏的有符号位置、宽和高。未指定字段保留。
+  宽高为零返回 Value，超出 800 × 600 返回 Alloc，非零边框返回 Match。
+  根屏几何固定，唯一子窗口没有兄弟，单独的合法堆叠模式不改变原生层级。
+  整个请求先校验再提交。仅移动时保留原有像素，大小变化时采用默认 Forget
+  规则，先用当前背景重置整个已映射窗口。订阅 StructureNotify 的窗口在
+  几何实际变化后收到 ConfigureNotify，已映射且订阅 Exposure 的窗口在尺寸
+  变化时再收到整窗 Expose。未映射时只修改逻辑几何。已映射时沿用同一
+  Interactium 对象和原生 configure 消息，传输或重绘失败即断开。
 - PutImage（核心请求 72）接收该连接窗口上的 ZPixmap。沿用握手公布的
   24 位 TrueColor、每像素 32 位、32 位行对齐和 LSBFirst，left-pad 为零。
   GC 仅有默认复制语义。24 字节头之后必须恰有宽 × 高个四字节像素，
   每请求最多 4,090 像素。先核完整原图和资源，再按有符号目标位置裁到窗口，
   保持源行距，将 RGB 变为不透明像素。未映射或完全不可见的有效请求不提交帧。
   Bitmap、XYPixmap、其他深度和非零 left-pad 暂不支持。
-- 输入覆盖 PS/2 普通键码 1–88、三键和指针移动，按掩码分派。
+- 输入覆盖 PS/2 普通键码 1–88。支持的 E0 键包括小键盘 Enter、除号、右 Ctrl、
+  右 Alt、Home、End、Page Up、Page Down、Insert、Delete 和四个方向。
+  按 Ubuntu 参考系统的 XKB evdev 键码传递按下与释放事件。按键的 state
+  记录切换前的 Shift、Lock、Control、Mod1 及按钮状态。按键映射与文本输入
+  是两步，此处传递键码。支持三键、PointerMotion、ButtonMotion 及前三个
+  按钮各自的移动掩码。原生窗口保持按下时取得的指针捕获，越界拖动和释放
+  使用相对该窗口的有符号坐标。
   GetInputFocus 返回已映射的逻辑子窗口或根，不赋予原生抢焦点权限。
-  客体证据覆盖原版 XCB 映射、Expose、按键、矩形绘制、图像上传、销毁和资源回收。
+  客体证据覆盖原版 XCB 映射、Expose、按键、矩形绘制、图像上传、窗口移动、
+  缩放、指针捕获、组合键、销毁和资源回收。
   多客户、任意 X 应用、扩展、输入法与微信仍需各自的运行证据。
 
 [矩形与输入实测](../work_log/7fea72db_mwh_x11_interactium.md) ·
-[PutImage 与 Ubuntu Xvfb 像素对照](../work_log/ccfd15b4_mwh_x11_zpixmap_putimage.md)
+[PutImage 与 Ubuntu Xvfb 像素对照](../work_log/ccfd15b4_mwh_x11_zpixmap_putimage.md) ·
+[窗口调整与输入](../work_log/fe80654d_mwh_x11_configurewindow_and_pointer_capture.md)

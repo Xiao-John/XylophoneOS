@@ -15,10 +15,18 @@ void domain_notify_activity(u64 binding, i64 result) {
             ready_with(thread, result);
     }
 }
+void domain_finish(process_record* target, process_outcome outcome, i64 code);
 void domain_retire(execution_binding& item) {
     const u64 binding = item.id;
+    domains.detach_view(item);
     item = {};
     domain_notify_activity(binding, static_cast<i64>(domain::result::stale));
+    // A snapshot is still owned by the controller until publication. Retire
+    // it explicitly if the blocked source times out or loses its binding.
+    if (auto* staging = domains.copying_from(binding)) {
+        auto* child = task_by_pid(staging->target);
+        if (child) domain_finish(child, process_outcome::killed, -9);
+    }
 }
 void domain_finish_wait(thread_record& thread, i64 result) {
     if (thread.domain_request.wait.claim()) ready_with(thread, result);
@@ -89,13 +97,27 @@ bool domain_shape(domain::request request) {
         request.flags = 0;
         break;
     case domain::operation::bind:
-        if (request.flags > domain::bind_contexts || (!request.flags && request.length) ||
-            (request.flags && (!request.length || request.length > domain::context_limit))) return false;
+        if ((request.flags > domain::bind_process_child && request.flags != domain::bind_image) ||
+            (request.flags == domain::bind_contexts ? (!request.length || request.length > domain::context_limit)
+                                                    : request.length != 0)) return false;
         request.flags = 0; request.length = request.target_pid = request.broker_pid = request.timeout_ns = 0; break;
     case domain::operation::query_contexts: case domain::operation::query_waits:
     case domain::operation::query_frames: case domain::operation::query_interrupts:
     case domain::operation::query_deadlines: case domain::operation::query_updates:
-    case domain::operation::query_shared_pages: break;
+    case domain::operation::query_shared_pages: case domain::operation::query_processes:
+    case domain::operation::query_images: case domain::operation::query_process_views: break;
+    case domain::operation::process_view:
+        if (!request.value || !request.address) return false;
+        request.binding = request.token = request.value = request.address = 0; break;
+    case domain::operation::process_replace:
+        if (!request.value || request.length != sizeof(process_entry)) return false;
+        request.binding = request.token = request.value = request.buffer = request.length = 0; break;
+    case domain::operation::process_clone:
+        if (!request.value) return false;
+        request.binding = request.token = request.value = 0; break;
+    case domain::operation::process_wait:
+        if (!request.target_pid || request.length != sizeof(process_status)) return false;
+        request.binding = request.token = request.target_pid = request.buffer = request.length = 0; break;
     case domain::operation::context_delay:
         request.binding = request.token = request.timeout_ns = request.value = 0; break;
     case domain::operation::wait_activity:
@@ -376,6 +398,9 @@ domain::result domain_remove_page(process_record* owner, u64 address, const vma:
     return result::ok;
 }
 
+#include "execution_processes.inc"
+#include "execution_images.inc"
+
 i64 domain_call(interrupt_frame* frame) {
     using result = domain::result;
     domain::request request{};
@@ -390,7 +415,10 @@ i64 domain_call(interrupt_frame* frame) {
         request.action != domain::operation::query_contexts && request.action != domain::operation::query_waits &&
         request.action != domain::operation::query_frames && request.action != domain::operation::query_interrupts &&
         request.action != domain::operation::query_deadlines && request.action != domain::operation::query_updates &&
-        request.action != domain::operation::query_shared_pages && frame->second)
+        request.action != domain::operation::query_shared_pages &&
+        request.action != domain::operation::query_processes && request.action != domain::operation::query_images &&
+        request.action != domain::operation::query_process_views &&
+        frame->second)
         return static_cast<i64>(result::shape);
     if (request.action == domain::operation::query) {
         domain::information output{1,sizeof(output),0,1,
@@ -419,7 +447,10 @@ i64 domain_call(interrupt_frame* frame) {
         if ((frame->second & 7) || !user_range_ok(frame->second,sizeof(output),true)) return static_cast<i64>(result::address);
         copy_to_user(frame->second,&output,sizeof(output)); return 0;
     }
-    const bool shared_pages = request.action == domain::operation::query_shared_pages;
+    const bool process_views = request.action == domain::operation::query_process_views;
+    const bool images = process_views || request.action == domain::operation::query_images;
+    const bool processes = images || request.action == domain::operation::query_processes;
+    const bool shared_pages = processes || request.action == domain::operation::query_shared_pages;
     const bool updates = shared_pages || request.action == domain::operation::query_updates;
     const bool deadlines = updates || request.action == domain::operation::query_deadlines;
     if (request.action == domain::operation::query_frames ||
@@ -431,21 +462,32 @@ i64 domain_call(interrupt_frame* frame) {
             sizeof(domain::wait_seed),1,0}, sizeof(domain::frame_state),512,domain::frame_mxcsr_mask,0};
         if (request.action == domain::operation::query_interrupts || deadlines) {
             auto& base = output.base.base.base;
-            base.version = shared_pages ? 8 : updates ? 7 : deadlines ? 6 : 5;
-            base.size = shared_pages ? sizeof(domain::information_shared_pages) :
+            base.version = process_views ? 11 : images ? 10 : processes ? 9 : shared_pages ? 8 : updates ? 7 : deadlines ? 6 : 5;
+            base.size = process_views ? sizeof(domain::information_process_views) :
+                        images ? sizeof(domain::information_images) :
+                        processes ? sizeof(domain::information_processes) :
+                        shared_pages ? sizeof(domain::information_shared_pages) :
                         updates ? sizeof(domain::information_updates) :
                         deadlines ? sizeof(domain::information_deadlines) : sizeof(domain::information_interrupts);
             base.features |= domain::feature_interrupts;
             if (deadlines) base.features |= domain::feature_deadlines;
             if (updates) base.features |= domain::feature_updates;
             if (shared_pages) base.features |= domain::feature_shared_pages | domain::feature_initial_none;
+            if (processes) base.features |= domain::feature_processes;
+            if (images) base.features |= domain::feature_images;
+            if (process_views) base.features |= domain::feature_process_views;
             const domain::information_interrupts expanded{output, sizeof(domain::interrupt_event), 1, 0};
             if ((frame->second & 15) || !user_range_ok(frame->second, base.size, true))
                 return static_cast<i64>(result::address);
-            const domain::information_shared_pages profile{
+            const domain::information_shared_pages pages{
                 {{expanded, domain::deadline_infinite, domain::event_kind::deadline_wait, 0},
                  sizeof(domain::update_seed), 2, 0},
                 page_size, domain::share_writable, 0};
+            const domain::information_images image_profile{
+                {pages, domain::clone_batch_pages, sizeof(process_status), 0},
+                sizeof(process_entry), domain::bind_image, 0};
+            const domain::information_process_views profile{image_profile, domain::view_batch_pages,
+                                                            domain::view_stack_alignment, 0};
             copy_to_user(frame->second, &profile, base.size);
             return 0;
         }
@@ -465,6 +507,10 @@ i64 domain_call(interrupt_frame* frame) {
             target->block_access || target->supervisor || target->io_window_length || target->pc_speaker_io || target->pc_speaker_controller ||
             domains.target(target->pid) || domains.target(broker->pid) || domains.actor(target->pid))
             return static_cast<i64>(result::state);
+        const bool image = request.flags == domain::bind_image;
+        const bool staged = image || request.flags == domain::bind_process_child;
+        if (staged && !domain_staging_child(*target, image))
+            return static_cast<i64>(result::state);
         if (!request.timeout_ns || request.timeout_ns > domain::timeout_limit_ns) return static_cast<i64>(result::shape);
         auto* item = domains.reserve(broker->pid);
         if (!item) return static_cast<i64>(result::resources);
@@ -472,6 +518,8 @@ i64 domain_call(interrupt_frame* frame) {
         item->broker=broker->pid; item->broker_generation=broker->image_generation;
         item->target=target->pid; item->target_generation=target->image_generation;
         item->timeout_ns=request.timeout_ns;
+        item->process_child=staged;
+        item->image_stage=image;
         item->multiple_contexts=request.flags == domain::bind_contexts;
         item->contexts=item->multiple_contexts ? static_cast<u32>(request.length) : 1;
         if (item->multiple_contexts) {
@@ -505,6 +553,11 @@ i64 domain_call(interrupt_frame* frame) {
         if (item->confirmed || target->state != task_state::building) return static_cast<i64>(result::state);
         item->confirmed=true; return 0;
     }
+    // No broker operation may change the snapshot between copy batches.
+    // Revoking either binding remains possible even when the child is blocked.
+    if (domains.copying_from(item->id) && request.action != domain::operation::process_clone &&
+        request.action != domain::operation::process_view)
+        return static_cast<i64>(result::state);
     if (request.action == domain::operation::context_interrupt)
         return static_cast<i64>(domain_request_interrupt(*item, *target, request.value));
     if (request.action == domain::operation::wait_activity) {
@@ -565,6 +618,19 @@ i64 domain_call(interrupt_frame* frame) {
         pending.delivered = true;
         return 0;
     }
+    if (request.action == domain::operation::process_clone || request.action == domain::operation::process_view ||
+        request.action == domain::operation::process_wait ||
+        request.action == domain::operation::process_replace) {
+        if (pending.kind != domain::event_kind::syscall || thread.state != thread_state::blocked ||
+            thread.wait_kind != thread_wait_kind::execution_domain ||
+            thread.wake_generation == thread.scheduler_wait.generation || target->closing)
+            return static_cast<i64>(result::state);
+        if (request.action == domain::operation::process_wait)
+            return static_cast<i64>(domain_process_wait(*target, request));
+        if (request.action == domain::operation::process_replace)
+            return static_cast<i64>(domain_process_replace(*item, *target, thread, request));
+        return domain_process_clone(*item, *target, thread, *saved, request);
+    }
     if (request.action == domain::operation::context_snapshot || request.action == domain::operation::context_restore) {
         // kernel_gate and domain_trap -> schedule guarantee that the blocked
         // context's GPR/FPU save completed before another CPU can enter here.
@@ -616,14 +682,14 @@ i64 domain_call(interrupt_frame* frame) {
         return 0;
     }
     if (request.action == domain::operation::context_delay) {
-        if (!item->multiple_contexts) return static_cast<i64>(result::state);
+        if (!item->supports_waits()) return static_cast<i64>(result::state);
         if (!domain_return_valid(target, *saved)) return static_cast<i64>(result::address);
         const execution_wait wait{0, 0, request.timeout_ns, 0, 0, static_cast<i64>(request.value), 0,
                                   true, domain::event_kind::deadline_wait};
         return static_cast<i64>(domain_park(thread, *saved, wait));
     }
     if (request.action == domain::operation::word_update_wake) {
-        if (!item->multiple_contexts) return static_cast<i64>(result::state);
+        if (!item->supports_waits()) return static_cast<i64>(result::state);
         domain::update_seed seed{};
         if (request.length != sizeof(seed)) return static_cast<i64>(result::shape);
         if ((request.buffer & 7) || !user_range_ok(request.buffer, sizeof(seed), false))
@@ -647,7 +713,7 @@ i64 domain_call(interrupt_frame* frame) {
     if (request.action == domain::operation::word_atomic || request.action == domain::operation::context_wake ||
         request.action == domain::operation::context_park) {
         const bool park = request.action == domain::operation::context_park;
-        if ((park || request.action == domain::operation::context_wake) && !item->multiple_contexts)
+        if ((park || request.action == domain::operation::context_wake) && !item->supports_waits())
             return static_cast<i64>(result::state);
         domain::wait_seed seed{};
         if (park) {
@@ -835,6 +901,16 @@ i64 domain_call(interrupt_frame* frame) {
                 return static_cast<i64>(result::shape);
             if (view && (request.value == 5 || (request.value == 3 && area.type == vma::kind::domain_read)))
                 return static_cast<i64>(result::denied);
+            if (!view && item->view_peer) {
+                // A still-shared page cannot acquire a conflicting permission
+                // through its other PTE. Unmapping either side is independent.
+                u64 physical = 0;
+                vm_page_protection current{};
+                if (vm_lookup_page_in(target->cr3, request.address, &physical, &current) != memory_result::none)
+                    return static_cast<i64>(result::address);
+                if (user_page_references(physical) > 1)
+                    return static_cast<u64>(current) == request.value ? 0 : static_cast<i64>(result::state);
+            }
             if (areas.change(request.address, page_size, area.type, area.owner, static_cast<u8>(request.value), true))
                 return static_cast<i64>(result::resources);
             const auto protection = static_cast<vm_page_protection>(request.value);

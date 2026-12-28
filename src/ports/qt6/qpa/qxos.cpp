@@ -21,15 +21,25 @@
 #include <qpa/qplatformwindow.h>
 #include <qpa/qplatformbackingstore.h>
 #include <qpa/qwindowsysteminterface.h>
+#ifdef XOS_QPA_PINYIN
+#include <QtGui/QInputMethod>
+#include "pinyin_context.hpp"
+#endif
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+#include <qpa/qplatformclipboard.h>
+#include <QtCore/QMimeData>
+#include <xos/text.hpp>
+#endif
 #include <private/qfreetypefontdatabase_p.h>
 #include "qeventdispatcher_xos_p.h"
-#include <xos/interactium_abi.hpp>
+#include <xos/interactium_client.hpp>
 #include <xos/process_abi.hpp>
 #include <xos/sdk.hpp>
 #include <xos/thread_core.hpp>
 #include <atomic>
 #include <memory>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <pthread.h>
 
@@ -86,6 +96,11 @@ public:
         QFile f(QStringLiteral(":/xos/DejaVuSans.ttf"));
         if (!f.open(QIODevice::ReadOnly) || addTTFile(f.readAll(), {}).isEmpty())
             qFatal("XOS QPA: embedded DejaVu font unavailable");
+#ifdef XOS_QPA_PINYIN
+        QFile hans(QStringLiteral(":/xos/mobius_hans.ttf"));
+        if (!hans.open(QIODevice::ReadOnly) || addTTFile(hans.readAll(), {}).isEmpty())
+            qFatal("XOS QPA: embedded Mobius Han font unavailable");
+#endif
     }
 };
 Qt::KeyboardModifiers modifiers(xos::u32 m) {
@@ -134,126 +149,188 @@ Key mapKey(xos::u32 code, xos::u32 mods) {
 }
 std::atomic<xos::u64> pauseUntil{0};
 
-class interactium_connection {
-    xos::ipc_channel channel_{};
-    QMutex transaction_;
-    xos::u64 session_ = 0;
-    xos::u64 sequence_ = 0;
-    xos::u32 width_ = 0, height_ = 0;
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+// Qt calls the platform clipboard synchronously during shortcut processing.
+// Keep transfer authority and fetched data within that one GUI delivery.
+class text_clipboard final : public QPlatformClipboard {
+    xos::interactium::client& transport_;
+    QMutex& lock_;
+    xos::u64 window_ = 0, sequence_ = 0;
+    bool copying_ = false;
+    QMimeData incoming_;
 
-    template <unsigned N>
-    xos::i64 exchange(xos::interactium::message_type type, xos::u64 object,
-                      const void* payload, xos::u32 payload_length,
-                      const xos::u8* data, xos::u32 data_length,
-                      xos::interactium::wire_header& reply, xos::u8 (&reply_payload)[N],
-                      xos::u32& reply_length, bool hello = false) {
+    xos::i64 fetch() {
         using namespace xos;
         using namespace xos::interactium;
-        const u64 total = sizeof(wire_header) + u64(payload_length) + data_length;
-        if (total > process_pipe_bytes || (payload_length && !payload) || (data_length && !data))
-            return process_error_invalid;
-        QMutexLocker lock(&transaction_);
-        alignas(8) u8 request[process_pipe_bytes]{};
-        wire_header header{protocol_version, static_cast<u32>(total), type, 0, ++sequence_,
-                           hello ? 0 : session_, object, payload_length + data_length, 0};
-        auto* out = request;
-        const auto* header_bytes = reinterpret_cast<const u8*>(&header);
-        for (u32 i = 0; i < sizeof(header); ++i) out[i] = header_bytes[i];
-        const auto* payload_bytes = static_cast<const u8*>(payload);
-        for (u32 i = 0; i < payload_length; ++i) out[sizeof(header) + i] = payload_bytes[i];
-        for (u32 i = 0; i < data_length; ++i)
-            out[sizeof(header) + payload_length + i] = data[i];
-        if (sdk::ipc_wait(channel_.send, ipc_wait_mode::send) != 0 ||
-            sdk::ipc_send(channel_.send, request, total) != 0 ||
-            sdk::ipc_wait(channel_.receive, ipc_wait_mode::receive) != 0) return process_error_state;
-        alignas(8) u8 response[process_pipe_bytes]{};
-        const i64 received = sdk::ipc_recv(channel_.receive, response, sizeof(response));
-        if (received < static_cast<i64>(sizeof(wire_header))) return process_error_state;
-        for (u32 i = 0; i < sizeof(reply); ++i)
-            reinterpret_cast<u8*>(&reply)[i] = response[i];
-        if (reply.version != protocol_version || reply.size != static_cast<u32>(received) ||
-            reply.sequence != header.sequence || reply.payload_length !=
-                static_cast<u32>(received) - sizeof(wire_header) || reply.session !=
-                (hello ? reply.session : session_) || reply.payload_length > N) return process_error_invalid;
-        reply_length = reply.payload_length;
-        for (u32 i = 0; i < reply_length; ++i) reply_payload[i] = response[sizeof(wire_header) + i];
+        QMutexLocker guard(&lock_);
+        const auto deadline = thread::clock() + 12000000000ULL;
+        clipboard_packet packet;
+        QByteArray assembled;
+        u32 total = 0, offset = 0;
+        do {
+            const auto rc = transport_.read_clipboard(window_, sequence_, offset, packet, deadline);
+            if (rc) return rc;
+            if (!offset) {
+                total = packet.part.total;
+                assembled.reserve(total);
+            } else if (packet.part.total != total) return process_error_invalid;
+            const auto count = clipboard_amount(offset, total);
+            assembled.append(reinterpret_cast<const char*>(packet.bytes), count);
+            offset += count;
+        } while (offset < total);
+        if (assembled.contains('\0') || !text::valid(assembled.constData(), total)) return process_error_invalid;
+        if (total) incoming_.setText(QString::fromUtf8(assembled));
+        std::printf("[qpa-clipboard] pasted bytes=%u\n", total);
         return 0;
     }
+public:
+    text_clipboard(xos::interactium::client& transport, QMutex& lock) : transport_(transport), lock_(lock) {}
+    QMimeData* mimeData(QClipboard::Mode mode) override {
+        if (mode == QClipboard::Clipboard && window_ && !copying_) return &incoming_;
+        return QPlatformClipboard::mimeData(mode);
+    }
+    void setMimeData(QMimeData* data, QClipboard::Mode mode) override {
+        if (mode != QClipboard::Clipboard || !window_ || !copying_) {
+            QPlatformClipboard::setMimeData(data, mode);
+            return;
+        }
+        if (data == &incoming_) return;
+        std::unique_ptr<QMimeData> owner(data);
+        if (data && !data->hasText()) return;
+        const QString text = data ? data->text() : QString();
+        if (!text.isValidUtf16() || text.size() > xos::interactium::clipboard_limit ||
+            text.contains(QChar::Null)) {
+            qWarning("XOS QPA: clipboard text is invalid or too large");
+            return;
+        }
+        const auto bytes = text.toUtf8();
+        if (bytes.size() > xos::interactium::clipboard_limit) {
+            qWarning("XOS QPA: clipboard text is too large");
+            return;
+        }
+        xos::i64 rc;
+        {
+            QMutexLocker guard(&lock_);
+            rc = transport_.write_clipboard(window_, sequence_,
+                reinterpret_cast<const xos::u8*>(bytes.constData()), xos::u32(bytes.size()),
+                xos::thread::clock() + 12000000000ULL);
+        }
+        if (rc) {
+            qWarning("XOS QPA: clipboard copy failed (%lld)", (long long)rc);
+            return;
+        }
+        std::printf("[qpa-clipboard] copied bytes=%u\n", unsigned(bytes.size()));
+        // Qt owns the process-local copy. Other processes receive only UTF-8.
+        QPlatformClipboard::setMimeData(owner.release(), mode);
+    }
+    void shortcut(QWindow* window, xos::u64 object, xos::u64 sequence, ulong time, int key) {
+        if (window_) return;
+        window_ = object;
+        sequence_ = sequence;
+        copying_ = key == Qt::Key_C;
+        const auto rc = copying_ ? 0 : fetch();
+        if (!rc) {
+            WSI::handleKeyEvent<WSI::SynchronousDelivery>(window, time, QEvent::KeyPress, key, Qt::ControlModifier);
+        } else qWarning("XOS QPA: clipboard paste failed (%lld)", (long long)rc);
+        incoming_.clear();
+        window_ = sequence_ = 0;
+        copying_ = false;
+    }
+};
+#endif
 
+class interactium_connection {
+    xos::interactium::client transport_;
+    QMutex transaction_;
+    xos::u32 capacity_ = 0;
+#if defined(XOS_SESSION_APPEARANCE) && !defined(XOS_RESIDENT_SHELL)
+    xos::u64 appearance_revision_ = 0;
+#endif
+    std::unique_ptr<xos::u8[]> packed_;
+
+    static xos::u64 deadline() { return xos::thread::clock() + 5000000000ull; }
     xos::i64 status_call(xos::interactium::message_type type, xos::u64 object,
                          const void* payload, xos::u32 length) {
-        using namespace xos;
-        using namespace xos::interactium;
-        wire_header reply{};
-        u8 body[sizeof(input_payload)]{};
-        u32 body_length = 0;
-        const i64 rc = exchange(type, object, payload, length, nullptr, 0,
-                                reply, body, body_length);
-        if (rc != 0) return rc;
-        if (reply.type != message_type::ack || body_length != sizeof(status_payload))
-            return process_error_invalid;
-        status_payload status{};
-        for (u32 i = 0; i < sizeof(status); ++i) reinterpret_cast<u8*>(&status)[i] = body[i];
-        return status.result;
+        QMutexLocker lock(&transaction_);
+        return transport_.status(type, object, payload, length, deadline());
     }
 
 public:
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+    text_clipboard clipboard{transport_, transaction_};
+#endif
     ~interactium_connection() {
-        if (session_ != 0) (void)status_call(xos::interactium::message_type::disconnect, 0, nullptr, 0);
-        if (channel_.send) (void)xos::sdk::ipc_channel_close(channel_.send);
+        QMutexLocker lock(&transaction_);
+        if (transport_.shared_buffer_handle()) (void)transport_.release_shared_buffer(deadline());
+        if (transport_.session())
+            (void)transport_.status(xos::interactium::message_type::disconnect, 0, nullptr, 0, deadline());
     }
     xos::i64 open() {
         using namespace xos;
         using namespace xos::interactium;
-        const i64 connected = sdk::ipc_name_connect("interactium", channel_);
-        if (connected != 0) return connected;
-        const hello_payload hello{protocol_version, 0, 800, 600};
-        wire_header reply{};
-        u8 body[sizeof(hello_reply_payload)]{};
-        u32 body_length = 0;
-        const i64 rc = exchange(message_type::hello, 0, &hello, sizeof(hello), nullptr, 0,
-                                reply, body, body_length, true);
-        if (rc != 0 || reply.type != message_type::hello_reply ||
-            body_length != sizeof(hello_reply_payload)) return process_error_state;
-        hello_reply_payload hello_reply{};
-        for (u32 i = 0; i < sizeof(hello_reply); ++i)
-            reinterpret_cast<u8*>(&hello_reply)[i] = body[i];
-        if (hello_reply.server_version != protocol_version || hello_reply.session_epoch == 0 ||
-            hello_reply.screen_width == 0 || hello_reply.screen_height == 0 ||
-            hello_reply.screen_width > 800 || hello_reply.screen_height > 600)
-            return process_error_invalid;
-        session_ = reply.session;
-        width_ = hello_reply.screen_width;
-        height_ = hello_reply.screen_height;
+        u32 requested = capability_shared_tiles;
+#ifdef XOS_SESSION_APPEARANCE
+        requested |= capability_appearance;
+#endif
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+        requested |= capability_text_clipboard;
+#endif
+#ifdef XOS_RESIDENT_SHELL
+        requested |= capability_shell_windows | capability_input_state;
+#elif defined(XOS_QPA_WINDOW_CONTROL)
+        requested |= capability_close_event | capability_input_state;
+#endif
+        const auto result = transport_.open_named(deadline(), requested);
+        if (result) return result;
+#ifdef XOS_QPA_WINDOW_CONTROL
+        if ((transport_.capabilities() & requested & ~capability_shared_tiles) !=
+            (requested & ~capability_shared_tiles)) return process_error_denied;
+#endif
+        if (transport_.capabilities() & capability_shared_tiles) {
+            // Libraries can reserve the top of the arena before Qt starts.
+            // Offer up to 1 MiB of placements for this one 64 KiB mapping.
+            constexpr u32 placement_count = (1024 * 1024) / shared_buffer_bytes;
+            const auto rc = transport_.acquire_shared_buffer(vm_arena_end - shared_buffer_bytes,
+                                                             deadline(), placement_count);
+            if (rc && (!transport_.session() || (rc != -4 && rc != process_error_resources)))
+                return rc;
+        }
+        capacity_ = transport_.tile_capacity();
+        packed_.reset(new u8[capacity_]);
+        std::printf("[qpa] upload=%s capacity=%u\n",
+                    transport_.shared_buffer_handle() ? "shared" : "copied", capacity_);
         return 0;
     }
     xos::i64 fileCall(xos::interactium::message_type type,xos::u64 id,const void* bytes=nullptr,xos::u32 length=0) {
         return status_call(type,id,bytes,length);
     }
     bool fileDrop(xos::u64 id,xos::interactium::file_drop_payload &drop) {
-        using namespace xos;using namespace xos::interactium;
-        wire_header reply{};u8 body[sizeof(file_drop_payload)]{};u32 length=0;
-        if(exchange(message_type::file_drop_poll,id,nullptr,0,nullptr,0,reply,body,length)!=0||
-           reply.type!=message_type::file_drop_poll||length!=sizeof(drop))return false;
-        for(u32 i=0;i<length;++i)reinterpret_cast<u8*>(&drop)[i]=body[i];
-        return drop.length>0&&drop.length<=max_file_offer;
+        using namespace xos;
+        using namespace xos::interactium;
+        QMutexLocker lock(&transaction_);
+        wire_header reply{};
+        u32 length = 0;
+        const auto rc = transport_.exchange(message_type::file_drop_poll, id, nullptr, 0, nullptr, 0,
+                                            reply, &drop, sizeof(drop), length, deadline());
+        if (rc) return false;
+        if (reply.type == message_type::ack && length == sizeof(status_payload)) return false;
+        if (reply.type != message_type::file_drop_poll || length != sizeof(drop) ||
+            !drop.serial || !drop.length || drop.length > max_file_offer) {
+            transport_.close();
+            return false;
+        }
+        return true;
     }
-    xos::u32 width() const { return width_; }
-    xos::u32 height() const { return height_; }
+    // The SDK checks the negotiated screen geometry during hello.
+    xos::u32 width() const { return 800; }
+    xos::u32 height() const { return 600; }
     xos::i64 create_window(const QRect& geometry, xos::u64& id, bool desktop) {
         using namespace xos;
         using namespace xos::interactium;
         const create_window_payload create{geometry.x(), geometry.y(), u32(geometry.width()),
                                            u32(geometry.height()), desktop?window_role::desktop:window_role::normal, 0, 0};
-        wire_header reply{}; u8 body[sizeof(status_payload)]{}; u32 length = 0;
-        const i64 rc = exchange(message_type::create_window, 0, &create, sizeof(create), nullptr, 0,
-                                reply, body, length);
-        if (rc != 0 || reply.type != message_type::ack || length != sizeof(status_payload))
-            return process_error_state;
-        status_payload status{};
-        for (u32 i = 0; i < sizeof(status); ++i) reinterpret_cast<u8*>(&status)[i] = body[i];
-        id = reply.object;
-        return status.result != 0 ? status.result : (id != 0 ? 0 : process_error_invalid);
+        QMutexLocker lock(&transaction_);
+        return transport_.create(create, id, deadline());
     }
     xos::i64 configure(xos::u64 id, const QRect& geometry, bool visible) {
         const xos::interactium::configure_payload payload{0, geometry.x(), geometry.y(),
@@ -264,6 +341,25 @@ public:
     xos::i64 focus(xos::u64 id) {
         return status_call(xos::interactium::message_type::focus, id, nullptr, 0);
     }
+#ifdef XOS_RESIDENT_SHELL
+#ifdef XOS_SESSION_APPEARANCE
+    xos::i64 publish_appearance(xos::u64 id, bool daybreak) {
+        using scheme = xos::interactium::appearance_scheme;
+        QMutexLocker lock(&transaction_);
+        return transport_.publish_appearance(id, daybreak ? scheme::daybreak : scheme::midnight, deadline());
+    }
+#endif
+    xos::i64 application_windows(xos::u64 pid, xos::u64 generation,
+                                 xos::interactium::application_windows_reply& result) {
+        QMutexLocker lock(&transaction_);
+        return transport_.application_windows(pid, generation, result, deadline());
+    }
+    xos::i64 manage_window(xos::u64 object, xos::u64 pid, xos::u64 generation,
+                           xos::interactium::window_action action) {
+        QMutexLocker lock(&transaction_);
+        return transport_.manage_window(object, pid, generation, action, deadline());
+    }
+#endif
     xos::i64 set_cursor_shape(xos::interactium::cursor_shape shape) {
         const xos::interactium::cursor_shape_payload payload{shape, 0};
         return status_call(xos::interactium::message_type::cursor_shape, 0, &payload, sizeof(payload));
@@ -274,39 +370,58 @@ public:
     xos::i64 begin_frame(xos::u64 id, const xos::interactium::frame_payload& frame) {
         return status_call(xos::interactium::message_type::begin_frame, id, &frame, sizeof(frame));
     }
+    xos::u32 tile_capacity() const { return capacity_; }
     xos::i64 write_tile(xos::u64 id, const xos::interactium::tile_payload& tile,
-                        const xos::u8* pixels, xos::u32 length) {
+                        const QImage& image) {
         using namespace xos;
-        using namespace xos::interactium;
-        wire_header reply{}; u8 body[sizeof(status_payload)]{}; u32 reply_length = 0;
-        const i64 rc = exchange(message_type::write_tile, id, &tile, sizeof(tile), pixels, length,
-                                reply, body, reply_length);
-        if (rc != 0 || reply.type != message_type::ack || reply_length != sizeof(status_payload))
-            return process_error_state;
-        status_payload status{};
-        for (u32 i = 0; i < sizeof(status); ++i) reinterpret_cast<u8*>(&status)[i] = body[i];
-        return status.result;
+        // Only the GUI thread prepares pixels. Serialize the shared upload
+        // and its acknowledgement against the input thread's channel traffic.
+        const u32 row_bytes = tile.width * 4;
+        const u8* pixels = image.constScanLine(int(tile.y)) + tile.x * 4;
+        if (tile.height > 1 && row_bytes != u32(image.bytesPerLine())) {
+            for (u32 row = 0; row < tile.height; ++row)
+                std::memcpy(packed_.get() + row * row_bytes,
+                            image.constScanLine(int(tile.y + row)) + tile.x * 4, row_bytes);
+            pixels = packed_.get();
+        }
+        QMutexLocker lock(&transaction_);
+        return transport_.tile(id, tile, pixels, tile.source_length, deadline());
     }
     xos::i64 commit_frame(xos::u64 id, xos::u64 serial) {
-        const xos::interactium::commit_payload commit{serial, 0, 0};
-        return status_call(xos::interactium::message_type::commit_frame, id, &commit, sizeof(commit));
+        QMutexLocker lock(&transaction_);
+        return transport_.commit(id, serial, deadline());
     }
-    xos::i64 input(xos::u64 id, xos::interactium::input_payload& event) {
-        using namespace xos;
-        using namespace xos::interactium;
-        wire_header reply{}; u8 body[sizeof(input_payload)]{}; u32 length = 0;
-        const i64 rc = exchange(message_type::input, id, nullptr, 0, nullptr, 0,
-                                reply, body, length);
-        if (rc != 0) return rc;
-        if (reply.type == message_type::ack && length == sizeof(status_payload)) {
-            status_payload status{};
-            for (u32 i = 0; i < sizeof(status); ++i) reinterpret_cast<u8*>(&status)[i] = body[i];
-            return status.result;
+#ifdef XOS_QPA_WINDOW_CONTROL
+    xos::i64 input_state(xos::u64 id, xos::interactium::input_state_reply& state) {
+        QMutexLocker lock(&transaction_);
+#if defined(XOS_SESSION_APPEARANCE) && !defined(XOS_RESIDENT_SHELL)
+        xos::interactium::input_appearance_reply reply{};
+        const auto result = transport_.input_appearance(id, reply, deadline());
+        if (result) return result;
+        state = reply.input;
+        const auto revision = reply.appearance.revision;
+        if (appearance_revision_ != revision) {
+            // The application owns the palette. A popup or window that happened
+            // to poll first can disappear before this delivery runs.
+            const int scheme = static_cast<int>(reply.appearance.value.scheme);
+            auto *app = QCoreApplication::instance();
+            if (app && QMetaObject::invokeMethod(app, [app, scheme, revision] {
+                app->setProperty("xosAppearanceScheme", scheme);
+                std::printf("[qpa-appearance] revision=%llu scheme=%d\n",
+                            static_cast<unsigned long long>(revision), scheme);
+            }, Qt::QueuedConnection)) appearance_revision_ = revision;
         }
-        if (reply.type != message_type::input || length != sizeof(event)) return process_error_invalid;
-        for (u32 i = 0; i < sizeof(event); ++i) reinterpret_cast<u8*>(&event)[i] = body[i];
         return 0;
+#else
+        return transport_.input_state(id, state, deadline());
+#endif
     }
+#else
+    xos::i64 input(xos::u64 id, xos::interactium::input_payload& event) {
+        QMutexLocker lock(&transaction_);
+        return transport_.input(id, event, deadline());
+    }
+#endif
 };
 
 void cursor::changeCursor(QCursor *value, QWindow *) {
@@ -345,6 +460,38 @@ class window final : public QPlatformWindow {
     xos::u64 nextDrop=0;
     std::unique_ptr<QObject> delivery;
     bool connected=false, visible=false;
+    static void change_focus(QWindow *target) {
+#ifdef XOS_QPA_PINYIN
+        // Qt may commit composition before delivering FocusOut. Discard the
+        // old window's preedit before handing focus to Qt or another process.
+        if (auto *old = QGuiApplication::focusWindow(); old && old != target)
+            QGuiApplication::inputMethod()->reset();
+#endif
+        WSI::handleFocusWindowChanged(target);
+    }
+#ifdef XOS_QPA_WINDOW_CONTROL
+    // GUI visibility changes invalidate samples collected before a hide/show.
+    std::atomic<unsigned> visibility_epoch{0};
+    unsigned sampled_epoch = 0;
+    bool last_focus = false;
+    void sync_focus(unsigned epoch, bool focused) {
+        if (sampled_epoch == epoch && last_focus == focused) return;
+        sampled_epoch = epoch;
+        last_focus = focused;
+        QMetaObject::invokeMethod(delivery.get(), [this, epoch, focused] {
+            if (!visible || visibility_epoch.load() != epoch || stopping.load()) return;
+            auto* target = QPlatformWindow::window();
+            if (focused) {
+                if (QGuiApplication::focusWindow() != target) change_focus(target);
+            } else {
+                if (QGuiApplication::focusWindow() == target) change_focus(nullptr);
+                if (target->type() == Qt::Popup) WSI::handleCloseEvent(target);
+            }
+            std::printf("[qpa-focus] object=%llu active=%u popup=%u\n",
+                        (unsigned long long)id_, unsigned(focused), unsigned(target->type() == Qt::Popup));
+        }, Qt::QueuedConnection);
+    }
+#endif
     bool pointer_inside=false;
     xos::u64 sequence=0;
     Key held[512];
@@ -361,6 +508,16 @@ class window final : public QPlatformWindow {
             (unsigned long long)e.input_sequence,unsigned(e.kind),e.code,e.modifiers,e.buttons,e.lost,e.x,e.y);
 #endif
         const auto mods=modifiers(e.modifiers);
+#ifdef XOS_QPA_PINYIN
+        if (e.lost || e.kind == xos::interactium::input_kind::resync)
+            QGuiApplication::inputMethod()->reset();
+#endif
+#ifdef XOS_QPA_WINDOW_CONTROL
+        if (e.kind == xos::interactium::input_kind::close) {
+            WSI::handleCloseEvent(QPlatformWindow::window());
+            return;
+        }
+#endif
         if(e.kind==xos::interactium::input_kind::key_press ||
            e.kind==xos::interactium::input_kind::key_release) {
             Key key=mapKey(e.code,e.modifiers);
@@ -368,6 +525,13 @@ class window final : public QPlatformWindow {
                 if(e.kind==xos::interactium::input_kind::key_press) held[e.code]=key;
                 else { if(held[e.code].key) key=held[e.code]; held[e.code]={}; }
             }
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+            if (e.kind == xos::interactium::input_kind::key_press && mods == Qt::ControlModifier &&
+                (key.key == Qt::Key_C || key.key == Qt::Key_V)) {
+                client_->clipboard.shortcut(QPlatformWindow::window(), id_, e.input_sequence, time, key.key);
+                return;
+            }
+#endif
             if(key.key) WSI::handleKeyEvent(QPlatformWindow::window(),time,
                 e.kind==xos::interactium::input_kind::key_press?QEvent::KeyPress:QEvent::KeyRelease,
                 key.key,mods,key.text);
@@ -444,11 +608,24 @@ class window final : public QPlatformWindow {
                 std::printf("[qpa-drop] serial=%llu accepted=%d\n",(unsigned long long)drop.serial,int(completion.result==0));
             },Qt::QueuedConnection);
         }
+#ifdef XOS_QPA_WINDOW_CONTROL
+        const auto epoch = visibility_epoch.load();
+        xos::interactium::input_state_reply state{};
+        const auto result = client_->input_state(id_, state);
+        if (!result) {
+            sync_focus(epoch, state.flags & xos::interactium::input_focused);
+            if (state.flags & xos::interactium::input_present)
+                queueInput(state.event, ulong(xos::thread::clock()/1000000));
+            return;
+        }
+#else
         xos::interactium::input_payload event{};
         const xos::i64 result=client_->input(id_,event);
         if(result==0) {
             queueInput(event,ulong(xos::thread::clock()/1000000));
-        } else if(result!=xos::process_error_would_block) {
+        }
+#endif
+        if(result && result!=xos::process_error_would_block) {
             QMetaObject::invokeMethod(delivery.get(),[]{
                 qWarning("XOS QPA: Interactium disconnected"); QCoreApplication::exit(72);
             },Qt::QueuedConnection);
@@ -470,6 +647,12 @@ class window final : public QPlatformWindow {
     }
 
 public:
+#ifdef XOS_RESIDENT_SHELL
+    interactium_connection& connection() { return *client_; }
+#ifdef XOS_SESSION_APPEARANCE
+    xos::i64 publish_appearance(bool daybreak) { return client_->publish_appearance(id_, daybreak); }
+#endif
+#endif
     xos::i64 fileCall(xos::interactium::message_type type,const void* bytes=nullptr,xos::u32 length=0) {
         return client_->fileCall(type,id_,bytes,length);
     }
@@ -537,14 +720,18 @@ public:
         visible=v;
         if(connected && client_->configure(id_,geometry(),v)!=0)
             qWarning("XOS QPA: Interactium visibility update failed");
-        if(v && client_->focus(id_)!=0) qWarning("XOS QPA: Interactium focus failed");
-        if(v || QGuiApplication::focusWindow()==QPlatformWindow::window())
-            WSI::handleFocusWindowChanged(v?QPlatformWindow::window():nullptr);
+        const bool activated = v && client_->focus(id_) == 0;
+        if(v && !activated) qWarning("XOS QPA: Interactium focus failed");
+#ifdef XOS_QPA_WINDOW_CONTROL
+        visibility_epoch.fetch_add(1);
+#endif
+        if(activated || (!v && QGuiApplication::focusWindow()==QPlatformWindow::window()))
+            change_focus(activated?QPlatformWindow::window():nullptr);
         WSI::handleExposeEvent(QPlatformWindow::window(),v?QRegion(QRect(QPoint(),geometry().size())):QRegion());
     }
     bool isExposed() const override { return visible; }
     void requestActivateWindow() override {
-        if(visible) { (void)client_->focus(id_); WSI::handleFocusWindowChanged(QPlatformWindow::window()); }
+        if(visible && !client_->focus(id_)) change_focus(QPlatformWindow::window());
     }
     xos::i64 flush(const QImage& image,const QRegion& region) {
         using namespace xos;
@@ -556,27 +743,19 @@ public:
                                   u64(image.sizeInBytes())};
         auto rc=client_->begin_frame(id_,frame);
         if(rc) return rc;
-        u8 packed[4008];
-        for(const QRect& rect:region) {
-            for(int y=rect.y();y<rect.y()+rect.height();) {
-                const int tile_width=qMin(rect.width(),1002);
-                const int tile_height=qMax(1,qMin(rect.y()+rect.height()-y,4008/(tile_width*4)));
-                for(int x=rect.x();x<rect.x()+rect.width();) {
-                    const int width=qMin(tile_width,rect.x()+rect.width()-x);
-                    const int height=qMin(tile_height,rect.y()+rect.height()-y);
-                    const auto bytes=u32(width*height*4);
-                    for(int row=0;row<height;++row) {
-                        const auto* source=image.constScanLine(y+row)+x*4;
-                        for(int column=0;column<width*4;++column)
-                            packed[row*width*4+column]=source[column];
-                    }
-                    const tile_payload tile{serial,u32(x),u32(y),u32(width),u32(height),
-                        u32(y*image.bytesPerLine()+x*4),bytes,0};
-                    rc=client_->write_tile(id_,tile,packed,bytes);
-                    if(rc) return rc;
-                    x+=width;
-                }
-                y+=tile_height;
+        for (const QRect& rect : region) {
+            // A complete 800-pixel row fits both transports. Preserve the
+            // original stride/offset while sending tightly packed damage.
+            const u32 width = u32(rect.width());
+            if (!width) continue;
+            const int rows = int(client_->tile_capacity() / (width * 4));
+            if (!rows) return process_error_invalid;
+            for (int y = rect.y(); y <= rect.bottom(); y += rows) {
+                const u32 height = u32(qMin(rows, rect.bottom() - y + 1));
+                const tile_payload tile{serial, u32(rect.x()), u32(y), width, height,
+                    u32(y * image.bytesPerLine() + rect.x() * 4), width * height * 4, 0};
+                rc = client_->write_tile(id_, tile, image);
+                if (rc) return rc;
             }
         }
         return client_->commit_frame(id_,serial);
@@ -618,10 +797,19 @@ class integration final : public QPlatformIntegration {
     screen *screen_;
     mutable ::fonts fonts;
     interactium_connection client_;
+#ifdef XOS_QPA_PINYIN
+    mutable mobius::input::pinyin_context pinyin_;
+#endif
 public:
     integration() {
         const auto rc=client_.open();
-        if(rc) qFatal("XOS QPA: Interactium connect/hello failed (%lld)",(long long)rc);
+        if (rc) {
+            // The platform plugin is still being constructed. There is no Qt
+            // event loop to exit, and no screen or input thread to tear down.
+            std::fprintf(stderr, "XOS QPA: Interactium connect/hello failed (%lld)\n", (long long)rc);
+            std::fflush(stderr);
+            std::_Exit(72);
+        }
         screen_=new screen(client_.width(),client_.height(),&client_);
         WSI::handleScreenAdded(screen_);
         std::printf("[qpa] initialized Qt=6.8.3 backend=Interactium width=%u height=%u\n",client_.width(),client_.height());
@@ -642,8 +830,38 @@ public:
     QPlatformBackingStore *createPlatformBackingStore(QWindow *w) const override { return new backing_store(w); }
     QAbstractEventDispatcher *createEventDispatcher() const override { return new gui_dispatcher; }
     QPlatformFontDatabase *fontDatabase() const override { return &fonts; }
+#ifdef XOS_QPA_PINYIN
+    QPlatformInputContext *inputContext() const override { return &pinyin_; }
+#endif
+#ifdef XOS_QPA_TEXT_CLIPBOARD
+    QPlatformClipboard *clipboard() const override {
+        return &const_cast<interactium_connection&>(client_).clipboard;
+    }
+#endif
 };
 }
+#ifdef XOS_RESIDENT_SHELL
+namespace mobius {
+#ifdef XOS_SESSION_APPEARANCE
+xos::i64 publish_appearance(QWindow *desktop, bool daybreak) {
+    if (!desktop || !desktop->handle()) return xos::process_error_state;
+    return static_cast<window*>(desktop->handle())->publish_appearance(daybreak);
+}
+#endif
+xos::i64 application_windows(QWindow *desktop, xos::u64 pid, xos::u64 generation,
+                             xos::interactium::application_windows_reply& result) {
+    if (!desktop || !desktop->handle()) return xos::process_error_state;
+    auto& connection = static_cast<window*>(desktop->handle())->connection();
+    return connection.application_windows(pid, generation, result);
+}
+xos::i64 manage_window(QWindow *desktop, xos::u64 object, xos::u64 pid, xos::u64 generation,
+                       xos::interactium::window_action action) {
+    if (!desktop || !desktop->handle()) return xos::process_error_state;
+    auto& connection = static_cast<window*>(desktop->handle())->connection();
+    return connection.manage_window(object, pid, generation, action);
+}
+}
+#endif
 extern "C" long long xos_file_drag_begin(QWindow *w,const char *bytes,unsigned length) {
     if(!w||!w->handle())return -1;
     return static_cast<window*>(w->handle())->fileCall(xos::interactium::message_type::file_drag_begin,bytes,length);

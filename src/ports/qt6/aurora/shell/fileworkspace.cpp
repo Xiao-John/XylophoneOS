@@ -29,6 +29,7 @@
 #include <QProxyStyle>
 #ifdef __XOS__
 #include "../../editor/safe_file.hpp"
+#include <xos/file_client.hpp>
 extern "C" long long xos_file_drag_begin(QWindow*,const char*,unsigned);
 extern "C" long long xos_file_drag_status(QWindow*);
 extern "C" void xos_file_drag_cancel(QWindow*);
@@ -38,6 +39,19 @@ extern "C" void xos_file_drag_cancel(QWindow*);
 namespace {
 bool within(const QString &path, const QString &base) { return path == base || path.startsWith(base + '/'); }
 QString parentPath(const QString &path) { return path.left(path.lastIndexOf('/')); }
+
+bool rename_disk_entry(const QString &source, const QString &target) {
+    if (source.isEmpty() || target.isEmpty()) return false;
+#ifdef __XOS__
+    // A competing creator can win after the UI preflight. Only Files can
+    // check and move in one request, preserving open files and whole trees.
+    xos::file::client client{};
+    return client.init() && client.rename_noreplace(source.toUtf8().constData(),
+                                                    target.toUtf8().constData()) == 0;
+#else
+    return QDir().rename(source, target);
+#endif
+}
 
 class RenameEditorStyle final : public QProxyStyle {
 public:
@@ -269,11 +283,7 @@ bool FileStore::renameEntry(const QString &id, const QString &name) {
     if (diskBacked()) {
         const QString oldNative = diskPath(oldPath);
         const QString newNative = diskPath(target);
-        if (oldNative.isEmpty() || newNative.isEmpty()) return false;
-        const bool moved = source.value("type") == "folder"
-            ? QDir().rename(oldNative, newNative)
-            : QFile::rename(oldNative, newNative);
-        if (!moved) return false;
+        if (!rename_disk_entry(oldNative, newNative)) return false;
 #ifdef __XOS__
         xos::file::client client{};
         if (!client.init() || client.sync() != 0) return false;
@@ -412,7 +422,7 @@ bool FileStore::diskTransfer(const QStringList &ids,const QString &destination,b
     }
     QStringList created,moved;
     auto rollback=[&]{
-        for(int n=moved.size()-1;n>=0;--n)QDir().rename(diskPath(targets[n]),diskPath(roots[n]));
+        for(int n=moved.size()-1;n>=0;--n)rename_disk_entry(diskPath(targets[n]),diskPath(roots[n]));
         for(int n=created.size()-1;n>=0;--n) {
             const auto path=diskPath(created[n]);if(QFileInfo(path).isDir())QDir().rmdir(path);else QFile::remove(path);
         }
@@ -438,7 +448,7 @@ bool FileStore::diskTransfer(const QStringList &ids,const QString &destination,b
     };
     for(int n=0;n<roots.size();++n) {
         if(copy) {if(!duplicate(roots[n],targets[n],0)){rollback();return fail("Copy failed; rolled back created entries");}}
-        else {if(!QDir().rename(diskPath(roots[n]),diskPath(targets[n]))){rollback();return fail("Move failed; rollback attempted");}moved.append(roots[n]);}
+        else {if(!rename_disk_entry(diskPath(roots[n]),diskPath(targets[n]))){rollback();return fail("Move failed; rollback attempted");}moved.append(roots[n]);}
     }
 #ifdef __XOS__
     xos::file::client client{};if(!client.init()||client.sync()!=0)return fail("Sync failed; inspect disk before retry");

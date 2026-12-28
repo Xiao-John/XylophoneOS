@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
+#include "linux_identity.hpp"
 #include "linux_memfd.hpp"
 #include "linux_pipe.hpp"
 #include "linux_socket.hpp"
@@ -53,6 +54,16 @@ struct linux_description {
     }
     bool is_epoll() const { return event_queue; }
     bool is_socket() const { return socket != nullptr; }
+    bool is_display() const { return socket && socket->display_; }
+    linux_credentials socket_credentials() const { return socket ? socket->creator_ : linux_credentials{}; }
+    i64 check_rights(const linux_rights& held) const;
+    u32 socket_bytes() const { return socket ? socket->incoming_[socket_side].used : 0; }
+    template<class Copy>
+    i64 socket_transfer_parts(bool write, u64 length, Copy copy) {
+        if (!socket) return -88;
+        if (!socket->connected_) return -107;
+        return socket->incoming_[socket_side ^ (write ? 1 : 0)].transfer_parts(length, 0, copy, !write);
+    }
     bool is_seqpacket() const { return socket && socket->incoming_[socket_side].sequenced; }
     bool socket_has_packet() const { return socket && socket->incoming_[socket_side].packet_count != 0; }
     u32 socket_packet_size() const {
@@ -65,12 +76,16 @@ struct linux_description {
     }
     u32 socket_ready() const { return socket ? socket->ready(socket_side) : 0; }
     i64 socket_read(u64 address, u64 count, u32 flags_in, socket_copy copy) {
+        if (socket && !socket->connected_) return -107;
         return socket ? socket->incoming_[socket_side].transfer(address, count, flags_in, copy, true) : -88;
     }
     i64 socket_write(u64 address, u64 count, u32 flags_in, socket_copy copy) {
+        if (socket && !socket->connected_) return -107;
         return socket ? socket->incoming_[socket_side ^ 1].transfer(address, count, flags_in, copy, false) : -88;
     }
     i64 socket_writable(u64 count, bool attached) const {
+        if (socket && !socket->connected_) return -107;
+        if (attached && is_display()) return -95;
         return socket ? socket->incoming_[socket_side ^ 1].writable(count, attached) : -88;
     }
     bool socket_write_ready(u64 amount, bool attached = false) const {
@@ -78,13 +93,15 @@ struct linux_description {
         return socket && socket_writable(amount, attached) != -11;
     }
     i64 socket_write(u64 address, u64 count, u32 flags_in, socket_copy copy, linux_rights& held) {
+        if (socket && !socket->connected_) return -107;
         if (!socket) return -88;
-        if (held.count > linux_rights::limit) return -90;
-        if (held.count && held.owner != socket->table_) return -22;
+        const auto error = check_rights(held);
+        if (error) return error;
         return socket->incoming_[socket_side ^ 1].transfer(address, count, flags_in, copy, false, &held);
     }
     i64 socket_peek(u64 count, const linux_rights*& attached) const {
         attached = nullptr;
+        if (socket && !socket->connected_) return -107;
         return socket ? socket->incoming_[socket_side].preview(count, attached) : -88;
     }
     i64 socket_consume(u32 amount) {
@@ -117,7 +134,15 @@ struct linux_description {
     }
 };
 
+inline bool linux_rights::has_memory() const {
+    for (u32 i = 0; i < count; ++i)
+        if (entries[i]->memory) return true;
+    return false;
+}
+
 class linux_descriptors {
+    friend class linux_display;
+    friend struct linux_description;
 public:
     static constexpr u32 limit = 256;
     static constexpr u32 socket_limit = 64;
@@ -136,15 +161,39 @@ public:
         next_identity_ = 1;
         for (u32 fd = 0; fd < 3; ++fd) {
             descriptions_[fd] = {fd, 0, fd + 1, fd ? 1u : 0u, 1, 0, true};
-            slots_[fd] = {&descriptions_[fd], 1, false};
+            slots()[fd] = {&descriptions_[fd], 1, false};
         }
     }
 
+    bool select_process(u32 index) {
+        if (index >= linux_process_limit) return false;
+        selected_ = index;
+        return true;
+    }
+    // Each inherited FD adds one alias. Offset, status flags and the last
+    // endpoint close belong to the shared description, CLOEXEC to the slot.
+    i64 inherit(u32 index) {
+        if (index >= linux_process_limit || index == selected_) return -22;
+        for (u32 fd = 0; fd < limit; ++fd) {
+            if (tables_[index][fd].description) return -16;
+            const auto* description = get(fd);
+            if (!description) continue;
+            if (description->is_epoll() || description->memory ||
+                (description->socket && !description->socket->inheritable())) return -95;
+        }
+        for (u32 fd = 0; fd < limit; ++fd) {
+            auto& target = tables_[index][fd];
+            target = slots()[fd];
+            if (target.description) ++target.description->references;
+        }
+        return 0;
+    }
+
     linux_description* get(u32 fd) const {
-        return fd < limit ? slots_[fd].description : nullptr;
+        return fd < limit ? slots()[fd].description : nullptr;
     }
     u64 generation(u32 fd) const {
-        return get(fd) ? slots_[fd].generation : 0;
+        return get(fd) ? slots()[fd].generation : 0;
     }
     bool backing_failed() const { return backing_failed_; }
 
@@ -233,7 +282,7 @@ public:
         for (u32 i = 0; i < count; ++i)
             if (!fds || fds[i] != expected[i]) return -22;
         for (u32 i = 0; i < count; ++i) {
-            auto& entry = slots_[static_cast<u32>(expected[i])];
+            auto& entry = slots()[static_cast<u32>(expected[i])];
             ++held.entries[i]->references;
             entry = {held.entries[i], entry.generation + 1, cloexec};
         }
@@ -294,7 +343,8 @@ public:
         description.event_queue = true;
         return install(description, flags);
     }
-    i64 socketpair(u32 family, u32 type, u32 protocol, u64 address, socket_copy copy) {
+    i64 socketpair(u32 family, u32 type, u32 protocol, u64 address, socket_copy copy,
+                   linux_credentials creator = instance_credentials) {
         if (type & ~(0xfu | nonblock | open_cloexec))
             return -22;
         if (family != 1)
@@ -304,15 +354,15 @@ public:
             return -94;
         if (protocol)
             return -93;
-        return install_pair(type, address, copy, false);
+        return install_pair(type, address, copy, &creator);
     }
     i64 pipe(u32 flags, u64 address, socket_copy copy) {
         if (flags & ~(nonblock | open_cloexec)) return -22;
-        return install_pair(flags, address, copy, true);
+        return install_pair(flags, address, copy, nullptr);
     }
 
 private:
-    i64 install_pair(u32 flags, u64 address, socket_copy copy, bool pipe_ends) {
+    i64 install_pair(u32 flags, u64 address, socket_copy copy, const linux_credentials* creator) {
         if (!close_file_)
             return -5;
         if (!next_identity_ || next_identity_ == ~u32{0})
@@ -340,7 +390,7 @@ private:
         }
         linux_pipe* channel = nullptr;
         linux_socket_pair* socket = nullptr;
-        if (pipe_ends) {
+        if (!creator) {
             for (auto& candidate : pipes_)
                 if (!candidate.reader_ && !candidate.writer_) { channel = &candidate; break; }
         } else {
@@ -352,7 +402,7 @@ private:
             copy(address, fds, sizeof(fds), true) != static_cast<i64>(sizeof(fds)))
             return -14;
         if (channel) channel->open();
-        else socket->open(this, (flags & 0xfu) == 5);
+        else socket->open(this, (flags & 0xfu) == 5, *creator);
         for (u32 side = 0; side < 2; ++side) {
             linux_description description{};
             description.flags = (channel ? side : 2u) | (flags & nonblock);
@@ -370,9 +420,18 @@ public:
         auto* description = get(fd);
         if (!description)
             return -9;
-        slots_[fd].description = nullptr;
-        slots_[fd].cloexec = false;
+        slots()[fd].description = nullptr;
+        slots()[fd].cloexec = false;
         return release(*description);
+    }
+    i64 close_on_exec() {
+        i64 first_error = 0;
+        for (u32 fd = 0; fd < limit; ++fd) {
+            if (!slots()[fd].cloexec) continue;
+            const auto result = close(fd);
+            if (!first_error) first_error = result;
+        }
+        return backing_failed_ ? -4096 : first_error;
     }
     i64 close_all() {
         i64 first_error = 0;
@@ -400,7 +459,7 @@ public:
         auto* source = get(fd);
         if (!source || target >= limit)
             return -9;
-        auto& entry = slots_[target];
+        auto& entry = slots()[target];
         if (entry.generation == ~u64{0})
             return -75;
         // Retain before replacing, including when target already aliases
@@ -430,9 +489,9 @@ public:
             return dup3(fd, static_cast<u32>(target), command == 1030 ? open_cloexec : 0);
         }
         case 1: // F_GETFD
-            return slots_[fd].cloexec ? 1 : 0;
+            return slots()[fd].cloexec ? 1 : 0;
         case 2: // F_SETFD
-            slots_[fd].cloexec = (value & 1) != 0;
+            slots()[fd].cloexec = (value & 1) != 0;
             return 0;
         case 3: // F_GETFL
             return description->flags;
@@ -487,7 +546,10 @@ private:
         u64 generation;
         bool cloexec;
     };
-    slot slots_[limit]{};
+    slot tables_[linux_process_limit][limit]{};
+    u32 selected_ = 0;
+    slot* slots() { return tables_[selected_]; }
+    const slot* slots() const { return tables_[selected_]; }
     linux_description descriptions_[limit]{};
     linux_socket_pair sockets_[socket_limit]{};
     linux_pipe pipes_[pipe_limit]{};
@@ -498,7 +560,7 @@ private:
 
     i64 vacant(u32 first) const {
         for (u32 fd = first; fd < limit; ++fd)
-            if (!slots_[fd].description && slots_[fd].generation != ~u64{0})
+            if (!slots()[fd].description && slots()[fd].generation != ~u64{0})
                 return fd;
         return -24;
     }
@@ -530,7 +592,7 @@ private:
     void commit(u32 fd, u32 index, linux_description description, u32 flags) {
         description.identity = next_identity_++;
         descriptions_[index] = description;
-        auto& entry = slots_[fd];
+        auto& entry = slots()[fd];
         entry = {&descriptions_[index], entry.generation + 1, (flags & open_cloexec) != 0};
     }
     i64 release(linux_description& description) {
@@ -558,6 +620,27 @@ private:
         return file ? close_file_(handle) : 0;
     }
 };
+
+inline i64 linux_description::check_rights(const linux_rights& held) const {
+    if (!held.count) return 0;
+    if (!socket) return -88;
+    if (!socket->connected_) return -107;
+    if (is_display()) return -95;
+    if (held.count > linux_rights::limit) return -90;
+    if (held.owner != socket->table_) return -22;
+    if (!held.has_memory()) return 0;
+    // Backing pages cannot move between bindings. Both directions must be
+    // private, since closing either side can also retire a queued attachment.
+    // Each process has just one thread while children are live. It releases
+    // any outstanding I/O pins before dropping its slots on exit.
+    const auto& table = *held.owner;
+    for (u32 i = 0; i < linux_process_limit; ++i) {
+        if (i == table.selected_) continue;
+        for (const auto& slot : table.tables_[i])
+            if (slot.description && slot.description->socket == socket) return -95;
+    }
+    return 0;
+}
 
 inline void linux_rights::discard() {
     if (owner) (void)owner->drop_rights(*this);

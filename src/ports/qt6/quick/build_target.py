@@ -5,7 +5,6 @@
 import argparse
 from contextlib import contextmanager
 import os
-import platform
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,7 +12,8 @@ import sys
 from tempfile import TemporaryDirectory
 
 from build_app import sha
-from quick_kit import PORT, ROOT, QT_ROOT, WIDGETS_GENERATORS, kit_paths, qt_inputs, relocate_host_tools, verify_kit
+from quick_kit import (PORT, ROOT, QT_ROOT, WIDGETS_GENERATORS, kit_paths, qt_inputs, relocate_host_tools,
+                       standalone_widgets_platform, verify_kit)
 from rebuild_declarative import allocator, patches, prepare_source, qml
 from glibc_g1_probe import clean_build_environment, tool_identity
 from xypm_format import canonical, load_json
@@ -127,19 +127,13 @@ def inputs_for(args, sdk, paths):
     if args.host_kit is not None:
         host_binding = {"host_kit_manifest_sha256": verify_kit(args.host_kit)}
     else:
-        if sys.platform != "linux" or platform.machine() != "x86_64":
-            raise ValueError("The standalone Widgets host prefix requires a Linux x86-64 builder")
         if archives["qtbase"] != load_json(QT_ROOT / "source_lock.json")["sha256"]:
             raise ValueError("QtBase source archive differs from the source lock")
         host_digest = sdk_snapshot(paths["host_qt"])[0]
         if host_digest != args.host_qt_sha256:
             raise ValueError("The Widgets host prefix differs from its pinned tree")
-        for name in WIDGETS_GENERATORS:
-            with (paths["host_qt"] / "libexec" / name).open("rb") as stream:
-                header = stream.read(20)
-            if header[:7] != b"\x7fELF\x02\x01\x01" or header[18:20] != b"\x3e\x00":
-                raise ValueError(f"Expected a Linux x86-64 host generator: {name}")
-        host_binding = {"host_platform": "linux-x86_64", "host_qt_tree_sha256": host_digest}
+        host_binding = {"host_platform": standalone_widgets_platform(paths["host_qt"]),
+                        "host_qt_tree_sha256": host_digest}
     receipt = {"sdk_binding": binding, "sdk_manifest_sha256": sdk_digest,
                "sdk_profile_file_sha256": profile_digest, **host_binding,
                "sources": archives, "native_generators": native_tools, "recipes": recipe_hashes,
@@ -286,7 +280,7 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     hosts = parser.add_mutually_exclusive_group(required=True)
     hosts.add_argument("--host-kit", type=Path, help="verified Qt Quick kit with host tools and QtBase source")
-    hosts.add_argument("--host-qt", type=Path, help="standalone Linux x86-64 Qt 6.8.3 host prefix for Widgets")
+    hosts.add_argument("--host-qt", type=Path, help="standalone Linux x86-64 or macOS arm64 Qt 6.8.3 host prefix for Widgets")
     parser.add_argument("--host-qt-sha256", help="expected tree digest of the standalone host prefix")
     parser.add_argument("--qtbase", type=Path, help="source-locked QtBase archive for standalone host tools")
     parser.add_argument("--component", choices=("quick", "widgets"), default="quick")

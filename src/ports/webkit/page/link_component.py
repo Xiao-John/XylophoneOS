@@ -46,8 +46,18 @@ components = {
         'editing/glib/WebContentReaderGLib.cpp', 'dom/DataTransfer.cpp')),
     'clip_reset': ('clip_reset.patch', (
         'platform/graphics/skia/GraphicsContextSkia.h', 'platform/graphics/skia/GraphicsContextSkia.cpp')),
+    'offline_services': ('response_metadata.patch', (
+        'platform/network/xos/CertificateInfo.h', 'platform/WebCorePersistentCoders.cpp',
+        'platform/graphics/GraphicsLayer.cpp', 'platform/graphics/GraphicsLayerFactory.h',
+        'platform/PublicSuffixStore.cpp', 'platform/network/SynchronousLoaderClient.cpp',
+        'platform/network/NetworkStorageSession.cpp')),
+    'offline_viewport': ('keyboard_events.patch', (
+        'page/EventHandler.cpp', 'page/FocusController.cpp', 'page/LocalFrameView.cpp',
+        'platform/ScrollView.cpp', 'platform/PlatformKeyboardEvent.cpp', 'platform/PlatformMouseEvent.h',
+        'html/HTMLImageElement.cpp', 'platform/graphics/skia/GraphicsContextSkia.cpp')),
 }
-test_page_components = frozenset(('offline_page_strategy', 'local_accessibility'))
+test_page_components = frozenset(('offline_page_strategy', 'local_accessibility', 'offline_viewport'))
+platform_components = test_page_components | {'offline_services'}
 
 
 def bind_component(name, source, inputs, receipt):
@@ -63,6 +73,9 @@ def bind_component(name, source, inputs, receipt):
     receipt['component_sources'] = {path: inputs.bind(webcore / path) for path in files}
     receipt['fixture_sha256'] = inputs.bind(link.fixtures / (name + '.cpp'))
     receipt['page_owner_sha256'] = inputs.bind(link.webkit / 'threading/page_owner.hpp')
+    if name == 'offline_viewport':
+        receipt['viewport_html_sha256'] = inputs.bind(link.fixtures / 'viewport.html')
+        receipt['viewport_header_sha256'] = inputs.bind(link.page / 'offline_viewport.hpp')
     if name in test_page_components:
         receipt['offline_page_strategy_sha256'] = inputs.bind(link.page / 'offline_page_strategy.hpp')
         test_page = webcore / 'testing/TestPage.cpp'
@@ -71,64 +84,16 @@ def bind_component(name, source, inputs, receipt):
     return None
 
 
-def configuration(args, inputs, receipt):
-    path = args.build / 'xos/configure.json'
-    config, digest = link.metadata_snapshot(path)
-    receipt['configure_receipt_sha256'] = inputs.bind(path, digest)
-    if config['status'] != 'software_webcore_configured' or config['configure']['exit'] != 0:
-        raise ValueError('Expected a successfully configured software WebCore target')
-    receipt['configure_recipe_sha256'] = inputs.bind(link.page / 'configure_software.py', config['builder_sha256'])
-    # Configuration and archive receipts name these same files differently.
-    expected = {key: config[key] for key in ('sdk_profile_sha256', 'sdk_manifest_sha256', 'sdk_tree_sha256',
-                                            'prepared_source_manifest_sha256', 'source_archive_sha256')}
-    expected['software_source_lock_sha256'] = config['software_lock_sha256']
-    for name, key in link.graph_files.items():
-        expected[key] = config['graph'][name]
-    expected['cmake_config_header_sha256'] = inputs.bind(args.build / 'cmakeconfig.h', config['graph']['cmakeconfig.h'])
-    receipt['cmake_config_header_sha256'] = expected['cmake_config_header_sha256']
-    source = link.bind_graph_inputs(args, expected, inputs, receipt)
-    receipt['source_archive_sha256'] = expected['source_archive_sha256']
-    cache = record_archive.read_configuration(args.build, source, args.sdk_kit / 'sdk/sysroot')
-    if config.get('skia_encoders', False) is not (cache['USE_SKIA_ENCODERS'] == 'ON'):
-        raise ValueError('Skia encoder mode differs from the CMake cache')
-    driver = Path(cache['CMAKE_CXX_COMPILER'])
-    if driver.name != 'cxx' or inputs.bind(driver) != inputs.bind(link.webkit / 'icu/xos-compiler'):
-        raise ValueError('The configured C++ compiler differs from the WebKit SDK driver')
-    return source, expected, config['libraries']
-
-
-def archive_inputs(args, expected, libraries, inputs, receipt):
-    record, digest = link.metadata_snapshot(args.archive_receipt)
-    receipt['archive_receipt_sha256'] = inputs.bind(args.archive_receipt, digest)
-    link.check_configuration(record)
-    for key, value in expected.items():
-        if record[key] != value:
-            raise ValueError('Archive and configuration receipts differ in ' + key)
-    path = args.build / 'xos/dependencies.txt'
-    receipt['dependencies_sha256'] = inputs.bind(path)
-    paths = [Path(line) for line in path.read_text().splitlines()]
-    required = link.target_dependencies(record['configuration'].get('skia_encoders', False))
-    if (set(libraries) != required or len(paths) != len(required)
-            or {item.name for item in paths} != required or any(not item.is_absolute() for item in paths)):
-        raise ValueError('Expected the exact configured target libraries')
-    if ('configure_receipt_sha256' in record
-            and record['configure_receipt_sha256'] != receipt['configure_receipt_sha256']):
-        raise ValueError('Archive and configuration receipts differ in configuration identity')
-    for item in paths:
-        inputs.bind(item, libraries[item.name]['sha256'])
-    return record, paths
-
-
 def build_component(args, receipt):
     inputs = link.input_set()
     receipt['builder_sha256'] = inputs.bind(Path(__file__))
     receipt['link_recipe_sha256'] = inputs.bind(Path(link.__file__))
     receipt['archive_reader_sha256'] = inputs.bind(Path(record_archive.__file__))
-    source, record, libraries = configuration(args, inputs, receipt)
+    source, record, libraries = link.configured_graph(args, inputs, receipt)
     test_page = bind_component(args.component, source, inputs, receipt)
     paths = []
     if not args.compile_only:
-        record, paths = archive_inputs(args, record, libraries, inputs, receipt)
+        record, paths = link.archive_inputs(args, record, libraries, inputs, receipt)
     link.build_probe(args, record, inputs, receipt, args.component, test_page, paths,
                      expected=libraries, compile_only=args.compile_only)
 
@@ -136,13 +101,20 @@ def build_component(args, receipt):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--component', required=True, choices=components)
+    parser.add_argument('--platform-target', type=lambda value: Path(value).absolute(),
+                        help='verified offline backend from build_platform.py')
     for name in ('sdk-kit', 'prepared', 'build', 'output'):
         parser.add_argument('--' + name, type=lambda value: Path(value).absolute(), required=True)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--compile-only', action='store_true', help='check generated headers and fixture compilation')
     mode.add_argument('--archive-receipt', type=Path, help='complete archive.json for this configured build')
     args = parser.parse_args()
-    if any(args.output.resolve().is_relative_to(path.resolve()) for path in (args.sdk_kit, args.prepared, args.build)):
+    if args.compile_only and args.platform_target:
+        parser.error('--compile-only does not take a platform target')
+    if not args.compile_only and args.component in platform_components and not args.platform_target:
+        parser.error('This component needs --platform-target for linking')
+    if any(args.output.resolve().is_relative_to(path.resolve())
+           for path in (args.sdk_kit, args.prepared, args.build, args.platform_target) if path is not None):
         parser.error('Choose a fresh output directory outside the SDK, source and WebCore build')
     args.output.mkdir(parents=True, exist_ok=False)
     stage = 'compile' if args.compile_only else 'link'

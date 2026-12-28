@@ -16,7 +16,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(QT / "quick")]
 
 from build_app import extract_font, sha
 from glibc_g1_probe import tool_identity
-from quick_kit import WIDGETS_GENERATORS, relocate_host_tools
+from quick_kit import WIDGETS_GENERATORS, relocate_host_tools, standalone_widgets_platform
 from xypm_format import canonical, load_json, require
 from xypm_sdk_profile import metadata_snapshot, relative_file, sdk_snapshot, verify_profile
 
@@ -24,6 +24,7 @@ MODULES = ("Core", "Gui", "Widgets", "BundledFreetype", "BundledHarfbuzz", "Bund
 TOOLS = ("moc", "rcc")
 UNIFIED_V2 = "xos-x86_64-glibc-unified-cxx-v2"
 TARGET_RECEIPT = "target_receipt.json"
+GLIBC_TOOLCHAIN = "src/ports/qt6/glibc/glibc_toolchain.cmake"
 
 
 def requires_target_receipt(profile_id):
@@ -67,7 +68,7 @@ def fingerprint(kit, *, target_receipt=False):
             "qt_inputs": {name: sha(path) for name, path in inputs.items()}}
 
 
-def verify_target_receipt(path, manifest, expected=None):
+def verify_target_receipt(path, manifest, expected=None, *, host=None):
     receipt, digest = metadata_snapshot(path, expected)
     files = manifest["files"]
     require(receipt.get("status") == "static_qt_widgets_target_installed"
@@ -84,8 +85,14 @@ def verify_target_receipt(path, manifest, expected=None):
             and all(receipt.get("native_generators", {}).get(name) == files["qt_inputs"][name]
                     for name in WIDGETS_GENERATORS),
             "Qt Widgets target or SDK inputs differ from the build receipt")
-    if "host_qt_tree_sha256" in receipt:
-        require(receipt.get("host_platform") == "linux-x86_64"
+    # SDK and library hashes alone cannot establish which dirent definition
+    # QtCore saw. The target and its consumers must use the same header order.
+    recipes = receipt.get("recipes")
+    require(isinstance(recipes, dict) and recipes.get(GLIBC_TOOLCHAIN) == sha(ROOT / GLIBC_TOOLCHAIN),
+            "Widgets target uses a different glibc toolchain. Rebuild QtBase and restage the Widgets kit")
+    if "host_qt_tree_sha256" in receipt or "host_platform" in receipt:
+        require(host is not None and receipt.get("host_platform") == standalone_widgets_platform(host)
+                and "host_qt_tree_sha256" in receipt
                 and receipt["host_qt_tree_sha256"] == manifest.get("original_host_tree_sha256"),
                 "Widgets target used different standalone host tools")
     return digest
@@ -108,7 +115,7 @@ def verify_kit(kit, expected, sdk_manifest_sha256, profile_sha256, *, profile_id
     require(manifest["files"] == fingerprint(kit, target_receipt=target_receipt is not None),
             "Widgets kit files differ from the manifest")
     if target_receipt is not None:
-        verify_target_receipt(relative_file(kit, TARGET_RECEIPT), manifest, target_receipt)
+        verify_target_receipt(relative_file(kit, TARGET_RECEIPT), manifest, target_receipt, host=kit / "host_qt")
     return digest
 
 
@@ -164,7 +171,7 @@ def stage(args):
         manifest["files"] = {"target_tree_sha256": target_digest,
                              "qt_inputs": {name: sha(relative_file(host, f"libexec/{name}"))
                                            for name in WIDGETS_GENERATORS}}
-        manifest["target_receipt_sha256"] = verify_target_receipt(args.target_receipt, manifest)
+        manifest["target_receipt_sha256"] = verify_target_receipt(args.target_receipt, manifest, host=host)
     font = relative_file(source, "src/3rdparty/wasm/DejaVuSans.ttf")
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=f".{output.name}-", dir=output.parent) as temporary:
@@ -189,7 +196,8 @@ def stage(args):
         manifest["files"] = files
         if args.target_receipt is not None:
             shutil.copyfile(args.target_receipt, staged / TARGET_RECEIPT)
-            verify_target_receipt(staged / TARGET_RECEIPT, manifest, manifest["target_receipt_sha256"])
+            verify_target_receipt(staged / TARGET_RECEIPT, manifest, manifest["target_receipt_sha256"],
+                                  host=host_copy)
         (staged / "manifest.json").write_bytes(canonical(manifest))
         digest = sha(staged / "manifest.json")
         staged.rename(output)

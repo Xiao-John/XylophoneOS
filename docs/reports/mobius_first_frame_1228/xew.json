@@ -1,0 +1,143 @@
+{
+  "system": {
+    "profile": "apple_vz_aarch64_v1",
+    "build_id": "0b1a24fb5e42fa0c",
+    "binary": "29a1b5f08b20f95a36e21a3660f4d48c1abec64cda5054663bed35d7606db526",
+    "host_manifest": "9abbdd3905b72c13728108ef4564e3554e0b8f0d79a1d072772997fbc95aa19d",
+    "tools": {
+      "macos_sdk": "27.3",
+      "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+      "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+    },
+    "macos": "27.3",
+    "os_build": "26C62",
+    "runners": {
+      "xew_macos_smoke.py": "626936d2dca1a84aa663653c4c18e0f81da3096198693a4056a231986b68154c",
+      "xew_agent_checks.py": "7061c3d5f38f391cc5696663f61c22ead523378356346f573d378621f3b92d38",
+      "xew_resident_checks.py": "05efaf73ca7f3b8d0765b4acf275f003dec7b1d57a5f2f5712222d7726652e0b",
+      "xew_console_checks.py": "4e64e3ae8c2f0b355e10e0dc5b6eafe21338f2f7df266f186f6664911bdc8459",
+      "xew_stdin_checks.py": "8e602e4113a8ffc3f1eb23555b89b17e35f81c8687b798d9f7b87fd202d39515",
+      "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+      "f22_demand_zero_guest.py": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+      "aarch64_boot_smoke.py": "463103c51249c874964d327f1b8e75254a18a80561e2d8ffb21ed3fe76da13d7",
+      "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+      "shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+      "work_disk.py": "76549fa6e2a5da775e059abc272fea20fb1284169e08cb3b1a7edbbc1b172f70"
+    },
+    "sdk": "0276847ebd4dd960300cb8b227d51a3e9c6bf50f5cbddace8c506cc0092a9db8",
+    "manifest": "4677f648c609060239ef36400e46ad38da3b74ab58b42f84088227fb5ca95c1b",
+    "esp": "1585bfcda4c7d013dca2a7809d258e50fd3b36c75359c0e1141d40767094ad57",
+    "efi": "766fca09c3bae1b07640dc43bff20935070f28d7a8839cc227d1025176514eef",
+    "kernel": "ecd2aff91c8a50ba003063fd576c6e0045119247ebff27ea4b11e64fd99a06ba",
+    "disk_template": "a8ca3fbecd2c9d1e66630c26ecaaccc2710ea7ab8ad6406e4da84e3108f0a372",
+    "cat": "f0a3c8397998db992223d12a2ab5389d21b33a6367e58b8e3edfd316183fd23f",
+    "virtualization_entitlement": true
+  },
+  "runs": [
+    {
+      "workers": [
+        [
+          10,
+          2090687213896520143,
+          2741951250,
+          810000000,
+          8920000000
+        ],
+        [
+          11,
+          2090687213896520143,
+          2758814583,
+          1350000000,
+          10480000000
+        ],
+        [
+          12,
+          2090687213896520143,
+          2748895209,
+          2300000000,
+          11400000000
+        ],
+        [
+          13,
+          2090687213896520143,
+          2754829042,
+          3660000000,
+          11850000000
+        ]
+      ],
+      "host_ns": 11376494875,
+      "guest_ns": 11040000000,
+      "user_cpu_per_host_second": 0.9673005793886933,
+      "cpus": 1,
+      "free_pages": 252028
+    },
+    {
+      "workers": [
+        [
+          10,
+          2090687213896520143,
+          2607071417,
+          430000000,
+          3040000000
+        ],
+        [
+          12,
+          2090687213896520143,
+          2629958750,
+          1110000000,
+          3740000000
+        ],
+        [
+          11,
+          2090687213896520143,
+          2646209042,
+          760000000,
+          4200000000
+        ],
+        [
+          13,
+          2090687213896520143,
+          2777267292,
+          1480000000,
+          5030000000
+        ]
+      ],
+      "host_ns": 4899963208,
+      "guest_ns": 4600000000,
+      "user_cpu_per_host_second": 2.1756299075052157,
+      "cpus": 4,
+      "free_pages": 252028
+    }
+  ],
+  "pages": {
+    "512": 122559,
+    "2048": 515775
+  },
+  "rejected": [
+    [
+      "XEW_CPUS",
+      "0"
+    ],
+    [
+      "XEW_CPUS",
+      "17"
+    ],
+    [
+      "XEW_CPUS",
+      "bad"
+    ],
+    [
+      "XEW_MEMORY_MIB",
+      "448"
+    ],
+    [
+      "XEW_MEMORY_MIB",
+      "513"
+    ],
+    [
+      "XEW_MEMORY_MIB",
+      "49216"
+    ]
+  ]
+}

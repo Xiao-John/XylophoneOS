@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Color atlas · ClarkE</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { background: #f8f7f2; margin: 0; color: #162e38; font: 14px/1.5 "DejaVu Sans", sans-serif; }
+  main { min-width: 420px; max-width: 800px; margin: auto; padding: 0 24px 32px; }
+  header, #intro, #swatches, footer { display: flex; align-items: center; }
+  header, #intro, footer { justify-content: space-between; }
+  header { height: 52px; border-bottom: 1px solid #d6dbd5; }
+  header, h2, footer { color: #426263; font-size: 11px; font-weight: bold; letter-spacing: 1px; }
+  header strong { color: #164f50; font-size: 14px; }
+  #edition { display: flex; align-items: center; gap: 10px; }
+  #edition::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #94b6a7; }
+  #edition[data-marked="true"]::after { background: #af4032; }
+  #intro { height: 112px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 30px; line-height: 42px; letter-spacing: -1px; }
+  #intro p, figcaption { font-size: 12px; color: #506466; }
+  button {
+    appearance: none; background: #075d57; color: white; font: bold 12px "DejaVu Sans";
+    width: 112px; height: 36px; padding: 0; border: 0; border-radius: 18px; cursor: pointer;
+  }
+  button:focus { outline: 2px solid #b76c52; outline-offset: 3px; }
+  #save[aria-pressed="true"] { background: #af4032; }
+  #swatches { gap: 12px; }
+  figure {
+    flex: 1 1 0; min-width: 0; background: #fff; border: 1px solid #d6dbd5;
+    border-radius: 12px; padding: 12px; margin: 0;
+  }
+  img { display: block; width: 72px; height: 72px; margin: 4px auto 14px; image-rendering: pixelated; }
+  figcaption strong { display: block; font-size: 14px; color: #1d3b42; }
+  article {
+    margin-top: 24px; padding: 20px; min-height: 156px; background: #dbebe5; border-radius: 12px;
+  }
+  article h2 { color: #12584d; }
+  article p { margin-top: 8px; }
+  #caption { padding: 22px 0; }
+  #caption p { margin-top: 8px; }
+  footer { border-top: 1px solid #d6dbd5; height: 52px; }
+</style>
+<main>
+  <header><strong>ClarkE</strong><span id="edition">FIELD NOTES&nbsp; / &nbsp;01</span></header>
+  <section id="intro">
+    <div><h1 id="title">Color atlas</h1><p>Three ways to store a color.</p></div>
+    <button id="save" aria-pressed="false">Bookmark</button>
+  </section>
+  <div id="swatches">
+    <figure id="first"><img id="png" alt="Four tiled colors" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP4z8DwHwgbGIA0EDA4AABCFQe6Wrl2zQAAAABJRU5ErkJggg==">
+      <figcaption><strong>PNG</strong>RGBA</figcaption></figure>
+    <figure id="middle"><img id="webp" alt="The same tiles in WebP" src="data:image/webp;base64,UklGRjQAAABXRUJQVlA4TCgAAAAvAUAAEB8w/wKCIv9HExAU+T+aQICQxn+U4B1JhJq2DVj8Jh0R/Y8D">
+      <figcaption><strong>WebP</strong>Lossless</figcaption></figure>
+    <figure id="last"><img id="jpeg" alt="Carmine red" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAABKADAAQAAAABAAAABAAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgABAAEAwERAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/bAEMBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAf/dAAQAAf/aAAwDAQACEQMRAD8A/Kev4PP+3g//2Q==">
+      <figcaption><strong>JPEG</strong>Opaque</figcaption></figure>
+  </div>
+  <article id="note">
+    <h2>LOOK CLOSER</h2>
+    <p>The first two samples contain the same four pixels. The green and yellow tiles let the white paper show through.</p>
+    <p>The red square uses a different recipe. All sixteen pixels are opaque.</p>
+  </article>
+  <section id="caption">
+    <h2>AT THE KEYBOARD</h2>
+    <p>Click Bookmark or press K to mark this page. Press it again to clear the mark.</p>
+  </section>
+  <footer><span>OFFLINE EDITION</span><span id="status">UNMARKED</span></footer>
+</main>
+<script>
+  const save = document.getElementById('save');
+  const statusText = document.getElementById('status');
+  const edition = document.getElementById('edition');
+  let pending;
+  function toggle(source) {
+    const marked = save.getAttribute('aria-pressed') !== 'true';
+    save.setAttribute('aria-pressed', String(marked));
+    save.textContent = marked ? 'Bookmarked' : 'Bookmark';
+    statusText.textContent = marked ? 'MARKED' : 'UNMARKED';
+    document.body.setAttribute('data-input', source);
+    Promise.resolve().then(() => {
+      clearTimeout(pending);
+      pending = setTimeout(() => edition.setAttribute('data-marked', String(marked)), 120);
+    });
+  }
+  save.addEventListener('click', () => toggle('click'));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'k' || event.key === 'K') {
+      event.preventDefault();
+      if (!event.repeat)
+        toggle('key');
+    }
+  });
+</script>
+</html>

@@ -1,0 +1,35 @@
+{
+  "checks": [
+    {
+      "case": "changed_source",
+      "diagnostic": "project inputs changed; rebuild before packing",
+      "rejected": true
+    },
+    {
+      "case": "substituted_source_with_updated_receipt",
+      "diagnostic": "xypm source differs from this checkout: src/main.cpp",
+      "rejected": true
+    },
+    {
+      "case": "profile_feature_drift_with_updated_receipt",
+      "diagnostic": "unexpected xypm profile header",
+      "rejected": true
+    },
+    {
+      "case": "foreign_make_sdk",
+      "diagnostic": "GNU Make receipt mismatch: sdk_manifest_sha256",
+      "rejected": true
+    },
+    {
+      "case": "wrong_source_xpk_digest",
+      "diagnostic": "package SHA-256 mismatch",
+      "rejected": true
+    },
+    {
+      "case": "partial_foreign_link_map",
+      "diagnostic": "unexpected link inputs: wc.map",
+      "rejected": true
+    }
+  ],
+  "status": "passed"
+}

@@ -277,7 +277,7 @@ claimed必须位于对应reserved段，不能与现有接口或其他认领重�
 
 | 命名空间 | 当前分配/版本 | 下一项登记责任 |
 |---|---|---|
-| files op | wire v2、op1–36、44；20clone_session、21anonymous、22seal、23/24维护、25truncate、26cwd_set、27cwd_get、28resolve_path；29 set_metadata；30 read_at、31 write_at、32 remove_directory；33 resource_snapshot；34 retain_pin；35 storage_snapshot；36 application_volume；44 storage_recover；op2 请求 bit12 为 list_identity；op3 请求 bit13 为 stat_check_exec，成功响应 bit3 为 stat_exec_checked | 文件/包管理共用服务；26由已认证parent_pid约束构造子继承；[文件身份与查询](file_identity.md)、[op29](file_metadata_v1.md)、[op30–32](glibc_files_v1.md)；[op33](files_resource_observation.md)、[op35](block_backend.md#f27-生产块设备观测)、[op36](application_files_service.md)；37–43 保留供在途 F26 协调，下一未分配操作从45协调登记 |
+| files op | wire v2、op1–36、44–46；20clone_session、21anonymous、22seal、23/24维护、25truncate、26cwd_set、27cwd_get、28resolve_path；29 set_metadata；30 read_at、31 write_at、32 remove_directory；33 resource_snapshot；34 retain_pin；35 storage_snapshot；36 application_volume；44 storage_recover；45 rename_noreplace；op2 请求 bit12 为 list_identity；op3 请求 bit13 为 stat_check_exec，成功响应 bit3 为 stat_exec_checked | 文件/包管理共用服务；26由已认证parent_pid约束构造子继承；[文件身份与查询](file_identity.md)、[op29](file_metadata_v1.md)、[op30–32](glibc_files_v1.md)；[op33](files_resource_observation.md)、[op35](block_backend.md#f27-生产块设备观测)、[op36](application_files_service.md)；37–43 保留供在途 F26 协调，46 read_pin_snapshot 见[只读块](files_pin_snapshot.md)，下一未分配操作从47协调登记 |
 | application volume payload | Files op36 内层 v1；request3760/response3760，metadata104；actions1–17，read/write64位offset，data3600；状态0–16，17仅SDK本地transport_error | F26；父子认证会话授权、持久UUID/对象/代次、打开引用和恢复失效见[应用卷服务](application_files_service.md)；旧服务拒绝未支持操作，原Files v2外层不变 |
 | display action / operation | v1控制action0–9、request operation1–6 | 显示负责人；Qt通过用户态display_client接入，不另造同名内核接口 |
 | startup/exec | startup1/2/3、.xos.exec/v3身份标记；试行 startup2 flag bit16 与 reserved 承载 terminal send handle，仅限只读 `.xos.tty` v1 opt-in | loader/SDK负责人，升级须说明旧二进制准入/拒绝与迁移；glibc 终端接收 v2/v3 的受限客体资格见 [e6b8c410](../work_log/e6b8c410_glibc_terminal.md)，出站继承单独推进 |
@@ -310,6 +310,15 @@ virt 初始控制台另有固定 QUERY | MMIO 的单页认领，使用同一操�
 每个op只在其服务/协议版本内解释，不与syscall共用“全球号表”。上述服务具体布局仍以
 共享头和专项契约为准；若新需求改变结构，必须独立评估版本/尺寸/向后兼容，不只抢新编号。
 
+## Files wire v2 · 目标不存在时改名
+
+2026-12-27，Files op45 `rename_noreplace` 已分配给真实工作盘的无覆盖移动。
+沿用 op16 双路径布局，handle、flags、reserved 和 offset 均为零。
+在 Files 服务的同一次变更中确认目标不存在并保留源对象身份。
+目标已存在（包括与源同一对象）返回 `exists`（-9）。授权、维护、恢复和
+目录祖先限制沿用 op16。旧服务返回 `invalid`（-2），客户端不得回退到可覆盖
+的 op16。普通 rename 的既有行为保持。详见[文件身份契约](file_identity.md)。
+
 ## Mobius desktop session control v1（MU1 xsh 与 Pumpkin 预览）
 
 Mobius 会话控制器与指定桌面在 sys81 两条定向 channel 上使用私有 v1 协议。
@@ -317,6 +326,12 @@ Mobius 会话控制器与指定桌面在 sys81 两条定向 channel 上使用私
 sys90 绑定两端映像代际。版本、保留位、容量和错误语义见
 [会话契约](mobius_session_control.md#9-xsh-预览实现)。
 独立于 Interactium 的 owner/launcher 准入和窗口协议。
+
+### MU3 安装应用声明 v1
+
+2026-12-27 登记 [Mobius 应用目录](mobius_installed_apps.md)。XPK 内普通 data 文件
+`usr/share/<id>/mobius.json` 使用独立的版本 1，图标可选。桌面和会话控制器沿用
+MU1 的 launch 请求，线路上只传应用 ID。xypm v1 数据库、包布局和 syscall 沿用现有分配。
 
 ## Mobius / Interactium copied multiwindow v1
 
@@ -351,6 +366,38 @@ grant, after explicit delegation consent; lifetime and validation are defined
 in the [shared upload contract](mobius_multiwindow.md#shared-upload-buffer-f29).
 Kernel numbers and syscall layouts are unchanged; matching guest qualification
 must accompany the new source/SDK/image, not the historical P1-G report.
+
+The #699 user-space wire also carries file_drag_begin=18, file_drag_cancel=19,
+file_drop_poll=20, file_drag_status=21, file_drop_complete=22 and cursor_shape=24.
+The [file and cursor contract](mobius_multiwindow.md#file-offers-and-cursor-messages)
+describes the 3096-byte drop reply, owner checks and one-shot completion.
+
+### MU2 desktop window control
+
+Interactium wire v1 assigns hello bit1 `capability_shell_windows` to an
+authenticated desktop and bit2 `capability_close_event` for clients accepting
+a cancellable close notification. It assigns operations 25 `application_windows`
+and 26 `manage_window`, and input kind 6 `close`. These are user-space
+messages. See the [MU2 contract](mobius_multiwindow.md#resident-desktop-window-control-mu2).
+The existing owner-only focus and close messages keep their original meaning.
+
+MU2 also reserves hello bit3 `capability_input_state` and operation 27
+`input_state` for a focus snapshot with one ordinary owner-only input poll.
+The request is empty. The response is u32 flags (bit0 focused, bit1 event
+present), u32 reserved-zero, then the unchanged input payload or zeroes.
+The service never returns another client's focused object or identity.
+
+MU4 reserves hello bit4 `capability_text_clipboard`, operation 28
+`clipboard_write` and 29 `clipboard_read`. The target is the focused
+application window. The 16-byte prefix carries the delivered shortcut
+sequence, offset and total. See [the clipboard contract](mobius_clipboard.md)
+for consent, transfer bounds, atomic publication and session lifetime.
+
+MU6 reserves hello bit5 `capability_appearance` with bit3, operation 30
+`publish_appearance` for the authenticated desktop and operation 31
+`input_appearance` for an owner's input poll with a 16-byte appearance
+snapshot. The original operation 27 keeps its 56-byte reply. See
+[session appearance](mobius_appearance.md) for publication and persistence.
 
 The separate [desktop admission protocol](desktop_admission.md) uses existing
 sys81 control channels and sys90 observation. `interactium_control_abi.hpp`
@@ -744,7 +791,59 @@ op7 flags=1 专用于请求 value=0 的初始 NONE 页。原 flags=0 语义保�
 op32–34 沿用 request96。
 同一绑定内的源页和映射独立持有引用，映射权限上限为 R 或 RW，始终 NX。
 op8/9 增加本绑定共享视图。见[共享页契约](mwh_shared_pages.md)。
-op35 以上未分配。
+## F13-D1 受控进程与单次等待
+
+2026-12-27 为受控进程组登记 sys128 **35–37**。旧查询、操作及 request96
+保持兼容。op35 `query_processes` 使用独立 v9/208 字节回执，在 v8 基础上
+追加 feature bit10、`clone_batch_pages:u32=16`、`status_bytes:u32=48`、
+`reserved:u64=0`。调用方须先核验整个回执。
+
+op1 flags=2 `bind_process_child` 与 length=0 用于同一 controller 为同一 broker
+预留空白子目标，确认后仅允许由 op36 或经过 v11 协商的 op41 启动。op36 `process_clone` 以父 binding
+及已交付的 syscall token、value=子 binding 分批复制单主上下文的私有页与现场。
+返回 -8 表示需用原 token 继续，成功返回子原生 PID 并保留父 token，子返回值为
+零。发布时转移真实亲子及完成记录归属，遵守同一预算并拒绝原生特权继承。
+op37 `process_wait` 以父 binding、token、target_pid 和 buffer/length=48
+单次领取已有 `process_status`，未完成返回 -8，复制失败不消费结果。
+共享映射、多活上下文、身份不符和普通 start 均拒绝。失败、撤销与退出必须完整
+回收预留和复制中的对象。Linux PID、FD、fork 及 wait4 语义属于用户态消费者。
+回滚先停止相应消费者，再替换内核及 SDK。
+
+## F13-D3 受控进程映像替换
+
+2026-12-27 预留 sys128 **38–39**，沿用 request96 与 x86-64 profile。
+op38 `query_images` 独立返回 v10/224 字节，在 v9 基础上增加 feature bit11，
+追加 `entry_bytes:u32=24`、`stage_flags:u32=4`、`reserved:u64=0`。
+旧查询、操作及其精确长度保持原义。仅在新查询完整通过后启用。
+
+op1 flags=3 继续拒绝已有标志的非法组合。独立使用 flags=4 `bind_image`、
+length=0 为同一控制者构建的受限、无原生授权及
+无标准流的未启动目标预留新映像。确认后只允许替换，禁止作为普通进程启动。
+op39 `process_replace` 由同一 broker 使用单主上下文已交付的系统调用
+binding 与 token，value 为同一控制者、同一 broker 和同一预算下已确认的
+新映像 binding。buffer/length 指向 24 字节 `process_entry`。预检通过后
+原子替换用户映像、入口现场和映像代次，保持 PID、TID、亲子、完成槽与原绑定。
+成功消费 token 并释放暂存对象，失败保持旧映像与 token，遵守原撤销和超时规则。
+ELF、参数、描述符及信号策略由用户态实现。回滚先关闭新消费者再更换 SDK 和内核。
+
+## F13-D4 受控进程页视图
+
+已在 x86-64 实现。[逐批撤销](../work_log/95e9d096_mwh_controlled_process_views.md)和
+[glibc 子进程启动](../work_log/18682eff_mwh_linux_glibc_posix_spawn.md)分别覆盖内核与代理。
+
+x86-64 sys128 沿用 request96 和已有操作，op40 `query_process_views` 返回
+独立 v11/240 字节回执，第二参数为 16 字节对齐的输出。v10 之后追加 feature
+bit12、`view_batch_pages:u32=16`、`stack_alignment:u32=16` 和
+`reserved:u64=0`。完整核验成功后才可启用。
+
+op41 `process_view` 沿用 op36 的身份、单主上下文、同预算及亲子发布规则。
+binding、token 指向已交付的父系统调用，value 为同一控制者及代理的已确认
+空白子绑定，address 为 16 字节对齐的子栈顶，入栈区须在可写用户映射内。
+每批最多 16 页，保持原页权限并分别持有页引用。多批继续须保持操作、父子
+身份、栈地址和 token 一致。未完成返回 −8，发布成功返回子 PID，子从新栈
+返回零，父 token 留给代理。权限、页面引用、预算、失败与撤销回收由内核管理。
+父进程用户态何时继续执行、文件动作及出错处理由代理决定。旧版回执及 op36
+私有复制语义保持。回滚先停用该消费者，再替换 SDK 和内核。op42 以上未分配。
 
 ## AArch64 virt 原生 profile
 

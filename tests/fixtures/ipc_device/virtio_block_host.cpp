@@ -34,6 +34,7 @@ struct model {
     bool unstable_config = false, deny_claim = false, malformed_dma = false, reset_seen_before_dma = false;
     u32 delay_checks = 0, pending_checks = 0;
     bool resize_on_notify = false;
+    bool defer_index = false, pending_index = false;
     u32 block_size_on_notify = 0;
     completion next = completion::good;
     const vb::driver* observer = nullptr;
@@ -117,6 +118,10 @@ struct model {
             next == completion::long_length ? written + 1 : next == completion::short_length ? written - 1 :
             next == completion::zero_length ? 0 : written};
         completions = static_cast<u16>(completions + (next == completion::bad_index ? 2 : 1));
+        if (defer_index) {
+            pending_index = true;
+            return;
+        }
         *reinterpret_cast<u16*>(memory + vb::used_offset + 2) = completions;
     }
     static i64 control(void* context, device_operation op, u64 token, const void* input, u32 bytes, device_output* out) {
@@ -166,6 +171,11 @@ struct model {
     }
     static u64 now(void* context) {
         auto& m = *static_cast<model*>(context);
+        // Publish just as the driver checks its deadline after a missed poll.
+        if (m.pending_index) {
+            *reinterpret_cast<u16*>(m.memory + vb::used_offset + 2) = m.completions;
+            m.pending_index = false;
+        }
         // Complete just after a miss on the used ring.
         if (m.pending_checks && !--m.pending_checks) m.notify();
         return m.time;
@@ -205,7 +215,7 @@ void delayed_completion() {
 #ifdef XOS_VZ_BLOCK_RECHECKS
     constexpr u32 budget = XOS_VZ_BLOCK_RECHECKS;
 #else
-    constexpr u32 budget = 0;
+    constexpr u32 budget = 1;
 #endif
     model m; vb::driver driver;
     require(driver.open(m.transport()) == 0, "delayed setup");
@@ -228,7 +238,11 @@ void success_paths() {
                 static_cast<unsigned long long>(m.allocation_bytes), m.allocations);
     require(m.allocations == 1 && m.allocation_bytes == 8192, "one two-page DMA allocation");
     require(driver.open(m.transport()) == device_busy, "duplicate open rejected");
+    m.defer_index = true;
+    const auto before_read = m.time;
     require(driver.read(3, buffer, 8) == 0 && !std::memcmp(buffer, m.disk + 3 * 512, sizeof(buffer)), "read through real ring");
+    require(m.time == before_read && !m.pending_index, "short completion avoids sleeping");
+    m.defer_index = false;
     const auto* descriptors = reinterpret_cast<const vb::descriptor*>(m.memory);
     require(descriptors[0].address == m.physical + vb::header_offset &&
             descriptors[2].address == m.physical + vb::status_offset &&

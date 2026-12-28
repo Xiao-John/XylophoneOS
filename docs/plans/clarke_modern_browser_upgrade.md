@@ -56,21 +56,27 @@ Each row is an independent module and a separate PR. Independent rows may be dev
 - Public ABI, kernel interfaces, global state and shared build/profile changes are coordinated by the integrator. Do not introduce a new kernel browser ABI.
 - Preserve license notices for WebKit, ICU, Skia, image codecs, fonts, TLS and all transitive static inputs.
 
-## First execution priorities
+## Execution priorities after the offline page
 
-1. Preserve the completed WebCore archive result: 2,205-member, 382,134,964-byte `libWebCore.a` built with GCC 16.2.0 from the locked software source. Do not spend another full build on the same inputs.
-2. Resolve the actual local-page static-link frontier. The [full archive attempt](../reports/clarke_webcore_full_archive_20261127/archive.json) observed at least 110 unresolved symbols before the linker ran out of memory. The [two partial links](../reports/clarke_webcore_software_context_20261127/page_link_frontier.json) used 13 and 25 loose objects with the same 23 archives. Both omitted libWebCore and libPAL and used different JSC, WTF and bmalloc builds. Their 2,197 and 2,266 unresolved symbols describe only those subsets. Use the [page linker](../../src/ports/webkit/page/README.md#本地整页研究) to identify current references and definitions on a complete graph. Prefer compiling the missing real WebCore/PAL/WTF platform units or correcting archive/link ordering over stubbing engine behavior.
-3. Link and run the existing `tests/fixtures/webkit/local_page.cpp` guest against the real WebCore archive. Prove DOM, computed-style geometry, layout and page pixels; the guest currently remains `not_run`.
-4. Integrate the real page into the Qt viewport with input, resize and scrolling.
-5. Bind JSC to the actual DOM and validate script-driven mutation, events and microtasks.
-6. Only then make navigation asynchronous and connect the NetworkProcess.
-7. Add WebKit2 process separation and adversarial isolation checks after the single-process WebCore page is stable.
+The [December 28 guest run](../work_log/5d30c5cc_clarke_webcore_offline_page_and_qt_viewport.md)
+linked a 2,227-member WebCore archive with PAL, JavaScriptCore, WTF and bmalloc.
+It covered local DOM and CSS layout, deterministic painting, text and embedded images,
+Qt input and resize, plus events, microtasks and timers for fixed documents.
+The earlier [archive link attempt](../reports/clarke_webcore_full_archive_20261127/archive.json)
+and [partial links](../reports/clarke_webcore_software_context_20261127/page_link_frontier.json)
+describe previous inputs. Use the [page build instructions](../../src/ports/webkit/page/README.md)
+to reproduce the current result.
+
+1. Extend repaint and lifecycle tests beyond the fixed local documents.
+2. Add asynchronous navigation, cancellation and deadlines while retaining the last committed page.
+3. Connect the authenticated network service and verify HTTPS in the WebCore path.
+4. Separate WebKit2 processes and verify resource ownership and recovery across restarts.
 
 ## Current baseline and known gaps
 
 - JSC interpreter and Test262 subset run in guest; JIT remains disabled.
 - ICU 79.1 target archives, FreeType/HarfBuzz, Fontconfig, libxml2 and CPU Skia have XOS build/guest evidence.
-- WebCore CMake software target exists and selected generated bindings, DOM/parser/layout/graphics translation units compile. The locked software archive was built successfully. The final page link and local page guest remain open.
+- The single-process Qt reader passed three cold boots with 27 checked frames and clean shutdown after idle intervals of 0, 15 and 25 seconds. Its documents are fixed, and the address field is read-only.
 - liteHTML supports a deliberately restricted HTML/CSS subset and synchronous, bounded networking; it remains a compatibility control only.
 - Controlled HTTPS uses a developer CA/profile and explicit origin binding. Public DNS, production trust roots, asynchronous WebKit resource loading and NetworkProcess integration remain open.
 - WebKit2 process separation and renderer zero-device-rights proof remain open.

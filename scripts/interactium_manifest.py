@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Describe the ordinary copied multiwindow protocol independently of libc."""
+"""Describe the Interactium client protocol independently of libc."""
 
 
 def interactium_manifest_entry():
@@ -21,6 +21,20 @@ def interactium_manifest_entry():
             'drawable_borrowing': 'unreserved_slots_only_no_eviction',
             'surface_width_max': 800, 'surface_height_max': 600,
             'pixel_format': 'ARGB8888_premultiplied', 'transport': 'bounded_copied_tiles',
+            'window_control': {'desktop_capability': 2, 'close_event_capability': 4,
+                               'operations': [25, 26], 'windows_reply_bytes': 264,
+                               'manage_request_bytes': 24, 'close_input_kind': 6,
+                               'target': 'same_launcher_pid_and_image_generation'},
+            'input_state': {'capability': 8, 'operation': 27, 'reply_bytes': 56,
+                            'scope': 'owner_window_focus_and_one_event'},
+            'appearance': {'capability': 32, 'requires': 8, 'operations': [30, 31],
+                           'publisher': 'authenticated_desktop_window',
+                           'publish_bytes': 8, 'input_reply_bytes': 72, 'snapshot_bytes': 16,
+                           'scope': 'same_launcher_latest_value'},
+            'text_clipboard': {'capability': 16, 'operations': [28, 29], 'prefix_bytes': 16,
+                               'chunk_bytes': 4032, 'max_bytes': 1048576, 'encoding': 'UTF-8',
+                               'deadline_ns': 15000000000, 'permission': 'delivered_ctrl_c_or_ctrl_v',
+                               'lifetime': 'desktop_session_snapshot'},
             'shared_upload': {'capability': 1, 'operations': [15, 16, 17],
                               'bytes_per_session': 65536, 'grants_per_session': 1,
                               'transport_syscall': 88, 'client_mapping_rights': 3,

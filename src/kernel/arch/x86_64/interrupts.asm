@@ -5,6 +5,7 @@ bits 64
 default rel
 
 extern interrupt_dispatch
+extern interrupt_dispatch_stack
 extern scheduler_idle_entry
 
 section .text
@@ -186,7 +187,15 @@ interrupt_common:
     push r15
 
     cld                         ; user DF must never affect kernel C++/copies
-    mov rdi, rsp
+    ; Keep the saved GPR/IRET frame on the thread. The scheduler can hand
+    ; that thread to another CPU before dispatch returns, including across
+    ; a VM continuation's interrupt wait. Move the call chain first.
+    mov rbx, rsp                ; callee-saved, original RBX is in the frame
+    mov rdi, rbx
+    and rsp, -16
+    call interrupt_dispatch_stack
+    mov rsp, rax
+    mov rdi, rbx
     and rsp, -16
     call interrupt_dispatch
     mov rsp, rax

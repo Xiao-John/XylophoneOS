@@ -1,0 +1,261 @@
+[
+  {
+    "status": "passed",
+    "system_build_id": "cb82d125ababd8df",
+    "cpus": 1,
+    "inputs": {
+      "xos-install.iso": "d5a64f145945f4349183598c30fbae9fd18dc520c2610bac54d603ff5bd1a064",
+      "manifest.json": "31801eb6a337b3950a4ad499f9fe8bc6ec5706fac48c61433a38ac06a8b44b0b",
+      "installed.img": "66c5849ae00bbd167f41b1d39d6687e43c268a240bae1ea2df902129fc155c0a",
+      "bench.py": "5be673eba68d3be50ec75bb70d36e6d7df94cbc47bfa6597ec55173ebef82d8e",
+      "mobius_session.elf": "f81991157fe9a65d60529b2defa080003608d8403692d8549904b95198949617"
+    },
+    "events": {
+      "desktop_started": 168.654,
+      "desktop_ready": 207.625,
+      "friends.qt_demo_selected": 208.541,
+      "friends.qt_demo_opening": 211.005,
+      "friends.qt_demo_started": 391.726,
+      "friends.qt_demo_ready": 398.602,
+      "friends.qt_demo_scanout": 398.889,
+      "xos.notes_selected": 399.507,
+      "xos.notes_opening": 403.974,
+      "xos.notes_started": 626.228,
+      "xos.notes_ready": 641.019,
+      "xos.notes_scanout": 641.107
+    },
+    "work_disk": "1a767bd82a648ee14bf88326853bbe8766fbc6b698da8a0f8eda047503072382",
+    "base": [
+      129436,
+      2,
+      0
+    ],
+    "graphics": [
+      123187,
+      4,
+      2
+    ],
+    "after_logout": [
+      123187,
+      4,
+      2
+    ],
+    "end": [
+      129436,
+      2,
+      0
+    ],
+    "stages": [
+      "MU7_STAGE path=/usr/bin/mobius.elf captured=0 size=32725792 total=84990000000 open=50000000 reserve=0 read=45090000000 hash_other=2690000000 inspect_create=50000000 map=37070000000 tls_close=20000000 release=0 prepare_start=20000000 reads=8617 bytes=32725792 max=100000000 bins=5386,0,0,0,0,0,2585,646",
+      "MU7_STAGE path=/usr/bin/qt_demo.elf captured=0 size=31294688 total=98730000000 open=20000000 reserve=0 read=62460000000 hash_other=4070000000 inspect_create=70000000 map=32090000000 tls_close=10000000 release=0 prepare_start=10000000 reads=8240 bytes=31294688 max=240000000 bins=4256,0,0,0,0,0,2990,994",
+      "MU7_STAGE path=/usr/bin/notes.elf captured=0 size=31498328 total=132000000000 open=10000000 reserve=0 read=68540000000 hash_other=4840000000 inspect_create=20000000 map=58570000000 tls_close=10000000 release=0 prepare_start=10000000 reads=8294 bytes=31498328 max=150000000 bins=4035,0,0,0,0,0,3172,1087"
+    ],
+    "online_cpus": 1,
+    "diagnostic_controller": "base_meter"
+  },
+  {
+    "status": "passed",
+    "system_build_id": "cb82d125ababd8df",
+    "cpus": 4,
+    "inputs": {
+      "xos-install.iso": "d5a64f145945f4349183598c30fbae9fd18dc520c2610bac54d603ff5bd1a064",
+      "manifest.json": "31801eb6a337b3950a4ad499f9fe8bc6ec5706fac48c61433a38ac06a8b44b0b",
+      "installed.img": "66c5849ae00bbd167f41b1d39d6687e43c268a240bae1ea2df902129fc155c0a",
+      "bench.py": "5be673eba68d3be50ec75bb70d36e6d7df94cbc47bfa6597ec55173ebef82d8e",
+      "mobius_session.elf": "f81991157fe9a65d60529b2defa080003608d8403692d8549904b95198949617"
+    },
+    "events": {
+      "desktop_started": 251.026,
+      "desktop_ready": 272.88,
+      "friends.qt_demo_selected": 273.75,
+      "friends.qt_demo_opening": 276.803,
+      "friends.qt_demo_started": 547.304,
+      "friends.qt_demo_ready": 555.303,
+      "friends.qt_demo_scanout": 555.568,
+      "xos.notes_selected": 556.182,
+      "xos.notes_opening": 559.366,
+      "xos.notes_started": 1054.051,
+      "xos.notes_ready": 1069.056,
+      "xos.notes_scanout": 1069.149
+    },
+    "work_disk": "1a767bd82a648ee14bf88326853bbe8766fbc6b698da8a0f8eda047503072382",
+    "base": [
+      129435,
+      2,
+      0
+    ],
+    "graphics": [
+      123186,
+      4,
+      2
+    ],
+    "after_logout": [
+      123186,
+      4,
+      2
+    ],
+    "end": [
+      129435,
+      2,
+      0
+    ],
+    "stages": [
+      "MU7_STAGE path=/usr/bin/mobius.elf captured=0 size=32725792 total=134860000000 open=70000000 reserve=0 read=78230000000 hash_other=3340000000 inspect_create=120000000 map=53060000000 tls_close=10000000 release=0 prepare_start=30000000 reads=8617 bytes=32725792 max=180000000 bins=3845,0,0,0,0,0,3617,1155",
+      "MU7_STAGE path=/usr/bin/qt_demo.elf captured=0 size=31294688 total=164030000000 open=10000000 reserve=0 read=82490000000 hash_other=3850000000 inspect_create=10000000 map=77650000000 tls_close=10000000 release=0 prepare_start=10000000 reads=8240 bytes=31294688 max=170000000 bins=2980,0,0,0,0,0,4059,1201",
+      "MU7_STAGE path=/usr/bin/notes.elf captured=0 size=31498328 total=233520000000 open=40000000 reserve=0 read=134100000000 hash_other=6360000000 inspect_create=40000000 map=92950000000 tls_close=10000000 release=0 prepare_start=20000000 reads=8294 bytes=31498328 max=270000000 bins=2922,0,0,0,0,0,3054,2318"
+    ],
+    "online_cpus": 4,
+    "diagnostic_controller": "base_meter"
+  },
+  {
+    "status": "passed",
+    "system_build_id": "cb82d125ababd8df",
+    "cpus": 1,
+    "inputs": {
+      "xos-install.iso": "d5a64f145945f4349183598c30fbae9fd18dc520c2610bac54d603ff5bd1a064",
+      "manifest.json": "31801eb6a337b3950a4ad499f9fe8bc6ec5706fac48c61433a38ac06a8b44b0b",
+      "installed.img": "66c5849ae00bbd167f41b1d39d6687e43c268a240bae1ea2df902129fc155c0a",
+      "bench.py": "5be673eba68d3be50ec75bb70d36e6d7df94cbc47bfa6597ec55173ebef82d8e",
+      "mobius_session.elf": "988ba1cc9b2d6d4cd570fd552c53b1f5bf82554828df796f0a40e2490bf71e18"
+    },
+    "events": {
+      "desktop_started": 66.83,
+      "desktop_ready": 77.222,
+      "friends.qt_demo_selected": 77.978,
+      "friends.qt_demo_opening": 79.688,
+      "friends.qt_demo_started": 138.336,
+      "friends.qt_demo_ready": 141.452,
+      "friends.qt_demo_scanout": 141.562,
+      "xos.notes_selected": 142.191,
+      "xos.notes_opening": 144.472,
+      "xos.notes_started": 213.531,
+      "xos.notes_ready": 218.325,
+      "xos.notes_scanout": 218.401
+    },
+    "work_disk": "13ef07aca6ae3bc2561bd846f36b4e6ff3b4e69f9bd8d3610af11455298bbc70",
+    "base": [
+      129436,
+      2,
+      0
+    ],
+    "graphics": [
+      123187,
+      4,
+      2
+    ],
+    "after_logout": [
+      123187,
+      4,
+      2
+    ],
+    "end": [
+      129436,
+      2,
+      0
+    ],
+    "stages": [
+      "MU7_STAGE path=/usr/bin/mobius.elf captured=1 size=32725792 total=38960000000 open=50000000 reserve=2050000000 read=32220000000 hash_other=970000000 inspect_create=0 map=2090000000 tls_close=10000000 release=1560000000 prepare_start=10000000 reads=8617 bytes=32725792 max=130000000 bins=6091,0,0,0,0,0,2131,395",
+      "MU7_STAGE path=/usr/bin/qt_demo.elf captured=1 size=31294688 total=39360000000 open=10000000 reserve=2240000000 read=33120000000 hash_other=1300000000 inspect_create=10000000 map=1410000000 tls_close=10000000 release=1250000000 prepare_start=10000000 reads=8240 bytes=31294688 max=90000000 bins=5707,0,0,0,0,0,2075,458",
+      "MU7_STAGE path=/usr/bin/notes.elf captured=1 size=31498328 total=47570000000 open=30000000 reserve=2400000000 read=39610000000 hash_other=2360000000 inspect_create=10000000 map=1430000000 tls_close=10000000 release=1720000000 prepare_start=0 reads=8294 bytes=31498328 max=100000000 bins=5318,0,0,0,0,0,2425,551"
+    ],
+    "online_cpus": 1,
+    "diagnostic_controller": "fast_meter"
+  },
+  {
+    "status": "failed",
+    "system_build_id": "cb82d125ababd8df",
+    "cpus": 4,
+    "inputs": {
+      "xos-install.iso": "d5a64f145945f4349183598c30fbae9fd18dc520c2610bac54d603ff5bd1a064",
+      "manifest.json": "31801eb6a337b3950a4ad499f9fe8bc6ec5706fac48c61433a38ac06a8b44b0b",
+      "installed.img": "66c5849ae00bbd167f41b1d39d6687e43c268a240bae1ea2df902129fc155c0a",
+      "bench.py": "5be673eba68d3be50ec75bb70d36e6d7df94cbc47bfa6597ec55173ebef82d8e",
+      "mobius_session.elf": "988ba1cc9b2d6d4cd570fd552c53b1f5bf82554828df796f0a40e2490bf71e18"
+    },
+    "events": {},
+    "work_disk": "13ef07aca6ae3bc2561bd846f36b4e6ff3b4e69f9bd8d3610af11455298bbc70",
+    "base": [
+      129435,
+      2,
+      0
+    ],
+    "stages": [],
+    "online_cpus": 4,
+    "last_lines": "[process] event=started pid=11 parent=7\n[process] pid=11 address_space=0x00000000004da000\n[interactium-start] pid=[sched] event=migrate pid=11 from=3 to=0\n11 display=0\n[sched] event=migrate pid=11 from=0 to=2\n[interactium-service] ready display=800x600\nxsh>\n",
+    "diagnostic_controller": "fast_meter"
+  },
+  {
+    "status": "failed",
+    "system_build_id": "cb82d125ababd8df",
+    "cpus": 4,
+    "inputs": {
+      "xos-install.iso": "d5a64f145945f4349183598c30fbae9fd18dc520c2610bac54d603ff5bd1a064",
+      "manifest.json": "31801eb6a337b3950a4ad499f9fe8bc6ec5706fac48c61433a38ac06a8b44b0b",
+      "installed.img": "66c5849ae00bbd167f41b1d39d6687e43c268a240bae1ea2df902129fc155c0a",
+      "bench_v2.py": "729f4fa6472dadbc05f9aadd33c37d29d81254d10c4e475a5a03954408f491a6",
+      "mobius_session.elf": "988ba1cc9b2d6d4cd570fd552c53b1f5bf82554828df796f0a40e2490bf71e18"
+    },
+    "events": {},
+    "work_disk": "13ef07aca6ae3bc2561bd846f36b4e6ff3b4e69f9bd8d3610af11455298bbc70",
+    "base": [
+      129435,
+      2,
+      0
+    ],
+    "graphics": [
+      123186,
+      4,
+      2
+    ],
+    "stages": [],
+    "online_cpus": 4,
+    "last_lines": "[process] event=started pid=12 parent=7\n[process] pid=12 address_space=0x0000000001eb9000\n[loader] started pid=12 file=/profile.elf\n[process] event=wait_blocked parent=7 child=12\n[panic] vector=13 general_protection error=0x0000000000001000\n[panic] rip=0x000000000014fbc1 cs=0x0000000000000008 rflags=0x0000000000010086\n[panic] result=halt\n",
+    "diagnostic_controller": "fast_meter"
+  },
+  {
+    "status": "failed",
+    "system_build_id": "e080ce3f6cec5f3a",
+    "cpus": 1,
+    "inputs": {
+      "xos-install.iso": "66b20b74517e3a6f904fcd95432ae7bbc5f741cc2c1a61647735b428adabaa00",
+      "manifest.json": "fe56d29793edf4dd9d7f52522aa1bace61264f8e52f256dab61f8020b379e224",
+      "installed.img": "66c5849ae00bbd167f41b1d39d6687e43c268a240bae1ea2df902129fc155c0a",
+      "bench_v2.py": "729f4fa6472dadbc05f9aadd33c37d29d81254d10c4e475a5a03954408f491a6",
+      "mobius_session.elf": "57463215d1a4cb74216d20d87fe36af9739ded5a100143a80edc9d314f5ca0ec"
+    },
+    "events": {
+      "desktop_started": 88.004,
+      "desktop_ready": 103.803,
+      "friends.qt_demo_selected": 104.537,
+      "friends.qt_demo_opening": 106.122,
+      "friends.qt_demo_started": 194.925,
+      "friends.qt_demo_ready": 200.913,
+      "friends.qt_demo_scanout": 201.173,
+      "xos.notes_selected": 201.82,
+      "xos.notes_opening": 205.257,
+      "xos.notes_started": 331.816,
+      "xos.notes_ready": 341.589,
+      "xos.notes_scanout": 341.699
+    },
+    "work_disk": "cfa63f6f27f75b1b6017d76c1627047c582ae5b645aa56c174e1ba5881409cdf",
+    "base": [
+      129436,
+      2,
+      0
+    ],
+    "graphics": [
+      123187,
+      4,
+      2
+    ],
+    "after_logout": [
+      123168,
+      4,
+      2
+    ],
+    "stages": [],
+    "online_cpus": 1,
+    "last_lines": "[qpa] interactium-window-destroyed input-thread-joined\n[task] event=reclaimed pid=13 pages=8725\n[task] event=reclaimed pid=14 pages=7373\n[task] event=reclaimed pid=15 pages=8559\nMU1_SESSION_REAPED children=2\n[task] event=reclaimed pid=12 pages=296\n[wait] pid=12 kind=exited code=0\nxsh> stats\n[resources] free=123168 tasks=4 completions=2\nxsh>\n",
+    "diagnostic_controller": "fast_plain"
+  }
+]

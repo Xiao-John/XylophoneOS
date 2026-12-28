@@ -9,3 +9,24 @@
 </style>
 <div id="base"></div>
 <div id="overlay"></div>
+<script>
+  const overlay = document.getElementById('overlay');
+  overlay.addEventListener('clarke', () => {
+    overlay.style.left = '45px';
+    overlay.style.top = '35px';
+    Promise.resolve().then(() => {
+      overlay.style.width = '30px';
+      overlay.style.background = 'lime';
+      setTimeout(() => {
+        overlay.style.height = '20px';
+        const mark = document.createElement('span');
+        mark.hidden = true;
+        mark.id = 'ready';
+        document.body.appendChild(mark);
+      }, 10);
+    });
+  });
+  document.cookie = 'clarke=offline';
+  if (navigator.cookieEnabled === false && document.cookie === '')
+    overlay.dispatchEvent(new Event('clarke'));
+</script>

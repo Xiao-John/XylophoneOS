@@ -4,6 +4,47 @@
   "legacy_inventory": "legacy_mit_files.json",
   "components": [
     {
+      "name": "MWH external Ubuntu Linux reference tools",
+      "version": "Ubuntu 22.04 amd64 Linux 5.15.0-25-generic, busybox-static 1:1.30.1-7ubuntu3, Xvfb 2:21.1.3-2ubuntu2, XTEST 1.14-3ubuntu3 and dependencies pinned by package",
+      "path": "tests/fixtures/mwh/linux_control_inputs.json",
+      "source": "https://archive.ubuntu.com/ubuntu/",
+      "source_lock": "tests/fixtures/mwh/linux_control_inputs.json",
+      "license": "Upstream per-package and per-file terms. The lock pins each unmodified Debian copyright notice at usr/share/doc/<package>/copyright inside its original archive.",
+      "used_in": [
+        "Offline QEMU Linux controls for the process and XCB probes. The same locked libx11-6 package supplies the Xlib shared object used by xwud in XOS."
+      ],
+      "modifications": "Unmodified upstream test tools and selected data. The reference runner verifies package and copyright bytes before use. No reference binaries, headers, or generated initramfs are committed or included in XOS or its SDK.",
+      "artifact_sha256": {
+        "tests/fixtures/mwh/linux_control_inputs.json": "d4ae35fc815e895d883728bb2cc6f445aba95aed368cdca84bbdc4eda6281c84"
+      }
+    },
+    {
+      "name": "MWH Ubuntu X11 application qualification inputs",
+      "version": "Ubuntu 22.04 amd64 libxcb1 and libxcb1-dev 1.14-3ubuntu3, libxau6 1:1.0.9-1build5, libxdmcp6 1:1.1.3-0ubuntu5, libbsd0 0.11.5-1, libmd0 1.0.4-1build1",
+      "path": "tests/fixtures/mwh/x11_inputs.json",
+      "source": "https://snapshot.ubuntu.com/ubuntu/20261209T000000Z/",
+      "source_lock": "tests/fixtures/mwh/x11_inputs.json",
+      "license": "X11/MIT-style notices for XCB, Xau and Xdmcp, per-file terms for libbsd and libmd in package copyright notices",
+      "notices": [
+        "licenses/mwh_x11_libxcb1_copyright.txt",
+        "licenses/mwh_x11_libxau6_copyright.txt",
+        "licenses/mwh_x11_libxdmcp6_copyright.txt",
+        "licenses/mwh_x11_libbsd0_copyright.txt",
+        "licenses/mwh_x11_libmd0_copyright.txt"
+      ],
+      "used_in": [
+        "Local X11 guest qualification with the upstream Linux XCB headers and shared objects"
+      ],
+      "modifications": "No changes to the Ubuntu headers or shared objects. The temporary test root uses the verified regular file bytes under each library SONAME. No Ubuntu binaries are committed or included in a system release.",
+      "artifact_sha256": {
+        "licenses/mwh_x11_libxcb1_copyright.txt": "4f7cb9db6bf6542f5417e3d674c780d3a5fd12291a54d63054fb576ee0cfae80",
+        "licenses/mwh_x11_libxau6_copyright.txt": "118dd263a7b91c8f21c489f949bf13281dff9e766deea92b829dac4dce66601a",
+        "licenses/mwh_x11_libxdmcp6_copyright.txt": "1bcbb50f8603fe8b86d330bfa460b772ea04fbd3c70e4499f0768b5340b9fd6e",
+        "licenses/mwh_x11_libbsd0_copyright.txt": "3761714adb9c45fa588b77b372d6e75dcc9e6822cc2d6baa712007241aec714e",
+        "licenses/mwh_x11_libmd0_copyright.txt": "4365ef6255ad553fce69dd4bc0e093472c5d0e41b8ea493a545cc926ce171aa6"
+      }
+    },
+    {
       "name": "GNU GRUB EFI (Debian)",
       "version": "2.12-9+deb13u4",
       "path": "config/grub_efi.json",
@@ -1118,6 +1159,88 @@
       "artifact_sha256": {
         "src/ports/vim/LICENSE.upstream": "0b3f1f330cb1b179bb17c7c687d4cec601e0aa3462bc7f890ad4c3888d37d720",
         "src/ports/vim/source_lock.json": "a6ff3e743a45f278fc68fae4c836ef3289e2f4465562fe27e2cacda8233de372"
+      }
+    },
+    {
+      "name": "Public Suffix List and libpsl lookup for the ClarkE offline page",
+      "version": "QtBase 6.8.3; PSL 47264b57765919188b9f4144de8d95cf77e1b6dc; libpsl 664f3dc85259ec65e30248a61fa1c45b7b0e4c3f",
+      "path": "src/ports/webkit/page/offline_platform",
+      "source": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtbase-everywhere-src-6.8.3.tar.xz",
+      "source_archive_sha256": "56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80",
+      "license": "MPL-2.0 for the Public Suffix List; BSD-3-Clause for the Chromium-derived lookup in Qt's libpsl snapshot",
+      "notices": [
+        "src/ports/webkit/page/offline_platform/notices/public_suffix_list.txt",
+        "src/ports/webkit/page/offline_platform/notices/lookup_string_in_fixed_set.txt"
+      ],
+      "artifact_sha256": {
+        "src/ports/webkit/page/offline_platform/notices/public_suffix_list.txt": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+        "src/ports/webkit/page/offline_platform/notices/lookup_string_in_fixed_set.txt": "1d7f52747a9169751cdf2641a8299c0098e9ecdf9429296ffd55bdb14c9ed5b3"
+      },
+      "modifications": "Use Qt's psl_data.cpp and src/lookup_string_in_fixed_set.c unchanged. XOS supplies its own WebCore adapter.",
+      "used_in": [
+        "local XOS glibc WebCore offline page and public suffix tests"
+      ],
+      "distribution_status": "Local qualification. Preserve the corresponding list source and notices in any future binary distribution."
+    },
+    {
+      "name": "AOSP PinyinIME decoder and simplified Chinese lexicon",
+      "version": "Qt Virtual Keyboard 6.8.3 third-party snapshot",
+      "path": "src/ports/qt6/input_method",
+      "source": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtvirtualkeyboard-everywhere-src-6.8.3.tar.xz",
+      "source_archive_sha256": "8111061261ed8d88ec40b79083f8ed025650eb1807a05528615265d36213bb1d",
+      "license": "Apache-2.0",
+      "notices": [
+        "src/ports/qt6/input_method/licenses/pinyinime_notice.txt"
+      ],
+      "artifact_sha256": {
+        "src/ports/qt6/input_method/licenses/pinyinime_notice.txt": "554aa1a1047c04056ad6206ce942a43f11c2b2daa0c01cb029f2b165072342d8",
+        "src/ports/qt6/input_method/patches/resource_only.patch": "2d153dd479e4e4b2dbc4e1f875c58a329b611bd3bba2a040ce9578f30a211233",
+        "src/ports/qt6/input_method/patches/bounded_search.patch": "f6a4658dca94530aafd4c8b7466093e4167a0313aa6458ff65190ddc9ebbd031"
+      },
+      "modifications": "Build the C++ decoder against read-only Qt resources. Disable user dictionaries, bound decoder search tables and preserve the AOSP dictionary bytes.",
+      "used_in": [
+        "Mobius Notes and Qt Demo, opt-in PinyinIME builds"
+      ],
+      "distribution_status": "Local qualification. Retain the upstream notice and modified source markings."
+    },
+    {
+      "name": "Mobius Han, static subset of Noto Sans SC",
+      "version": "2.004-H2, Google Fonts a85815a42757630ce188fdad368c2dfc444d4773",
+      "path": "src/ports/qt6/input_method",
+      "source": "https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+      "source_archive_sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+      "license": "OFL-1.1",
+      "notices": [
+        "src/ports/qt6/input_method/licenses/noto_sans_sc_ofl.txt"
+      ],
+      "artifact_sha256": {
+        "src/ports/qt6/input_method/licenses/noto_sans_sc_ofl.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9"
+      },
+      "modifications": "Subset to 17,266 code points including all GB2312 double-byte characters, instantiate weight 400, remove hints and rename the family to Mobius Han. Preserve the original copyright and license.",
+      "used_in": [
+        "Mobius Notes and Qt Demo, opt-in simplified Chinese rendering"
+      ],
+      "distribution_status": "Local qualification. Preserve the font's OFL and attribution with the binary."
+    },
+    {
+      "name": "MWH Ubuntu xwud image viewer qualification inputs",
+      "version": "Ubuntu 22.04 amd64 x11-apps 7.7+8build2 (xwud 1.0.5) and libx11-6 2:1.7.5-1",
+      "path": "tests/fixtures/mwh/x11_xwud_inputs.json",
+      "source": "https://archive.ubuntu.com/ubuntu/",
+      "source_lock": "tests/fixtures/mwh/x11_xwud_inputs.json",
+      "license": "The Open Group notice from xwud/COPYING and component notices from the Ubuntu libx11-6 copyright file",
+      "notices": [
+        "licenses/mwh_x11_xwud_copying.txt",
+        "licenses/mwh_x11_libx11_copyright.txt"
+      ],
+      "used_in": [
+        "Offline XOS and Ubuntu guest runs of the same xwud ELF and Xlib shared object"
+      ],
+      "modifications": "Unmodified Ubuntu executable and shared object in temporary test roots. The test inputs are external to the XOS release and SDK.",
+      "artifact_sha256": {
+        "tests/fixtures/mwh/x11_xwud_inputs.json": "bcc17e93dba73225d14933e8777a72abbd0046645b7eea8371772a11a515e6a6",
+        "licenses/mwh_x11_xwud_copying.txt": "be3db9aa060c462490a8c1ed44a4d059b32bba359f4688b1ecf3f794d363539e",
+        "licenses/mwh_x11_libx11_copyright.txt": "0b380a7fd5b2228f26e9585e56f14812efd3350f3df307507d2bc055dfd8de3e"
       }
     }
   ]

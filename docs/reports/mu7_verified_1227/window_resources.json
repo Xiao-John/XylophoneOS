@@ -1,0 +1,1262 @@
+{
+  "status": "passed",
+  "cpus": 1,
+  "inputs": {
+    "system_build_id": "9754b02551e38b28",
+    "system_manifest_sha256": "ce985bce973b34d17bde8138451f7779d2943bf4654258b3c913123fc6c260dd",
+    "iso_sha256": "cb29c5d675433a353740026b6b9969319258a0a1dc9ebd2fa25b892261aca418",
+    "sdk_tree_sha256": "e253375002ec86770382122d6a48a4823a455faf696686e158c335c4c5333fe9",
+    "fixture_receipt_sha256": "60a5ae1576d497ac70620bce2e3f332429563f7955a391b9e46006c431986171",
+    "probe_sha256": "1927b366341a335db4c549aca694b55deb67a7e6355d30b3afcdb02d30230c1e",
+    "runners": {
+      "tests/mobius_mu7_window_resources_guest.py": "ec03de2084aa7c3326c14f8fba23f4c5bff533a800fe0c84fa724bb8f2179c36",
+      "tests/mobius_mu7_startup_guest.py": "7c230a4bd7ce854ef92e86db375b168a284ff0f56748a71ef259607ee7c7950e",
+      "tests/shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+      "tests/boot_smoke.py": "c239ec09e717c33445f7c67c21251309a3e4841972dd0162714848de1dec10bb",
+      "tests/process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "tests/task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808"
+    }
+  },
+  "cases": [
+    {
+      "role": "saturate",
+      "round": 1,
+      "shared": false,
+      "pid": 12,
+      "active": {
+        "resources": [
+          123112,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 3240000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 3370000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 5,
+          "drawables": 5,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 3550000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 3680000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "saturate",
+      "round": 1,
+      "shared": true,
+      "pid": 13,
+      "active": {
+        "resources": [
+          123090,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 4200000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 1,
+          "mappings": 2,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 16,
+          "mapped_pages": 32
+        },
+        "mobius": {
+          "sampled_at_ns": 4320000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 5,
+          "drawables": 5,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 4500000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 4600000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "saturate",
+      "round": 2,
+      "shared": false,
+      "pid": 14,
+      "active": {
+        "resources": [
+          123112,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 5100000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 5240000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 5,
+          "drawables": 5,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 5400000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 5510000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "saturate",
+      "round": 2,
+      "shared": true,
+      "pid": 15,
+      "active": {
+        "resources": [
+          123090,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 6010000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 1,
+          "mappings": 2,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 16,
+          "mapped_pages": 32
+        },
+        "mobius": {
+          "sampled_at_ns": 6110000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 5,
+          "drawables": 5,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 6260000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 6370000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "saturate",
+      "round": 3,
+      "shared": false,
+      "pid": 16,
+      "active": {
+        "resources": [
+          123112,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 6790000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 6910000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 5,
+          "drawables": 5,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 7080000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 7170000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "saturate",
+      "round": 3,
+      "shared": true,
+      "pid": 17,
+      "active": {
+        "resources": [
+          123090,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 7740000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 1,
+          "mappings": 2,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 16,
+          "mapped_pages": 32
+        },
+        "mobius": {
+          "sampled_at_ns": 7850000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 5,
+          "drawables": 5,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123168,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 8000000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 8080000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        },
+        {
+          "after_s": 0.398,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 8330000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 8430000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "saturate",
+      "round": 4,
+      "shared": false,
+      "pid": 18,
+      "active": {
+        "resources": [
+          123112,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 8890000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 8980000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 5,
+          "drawables": 5,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 9130000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 9240000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "saturate",
+      "round": 4,
+      "shared": true,
+      "pid": 19,
+      "active": {
+        "resources": [
+          123090,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 9730000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 1,
+          "mappings": 2,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 16,
+          "mapped_pages": 32
+        },
+        "mobius": {
+          "sampled_at_ns": 9810000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 5,
+          "drawables": 5,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123168,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 9930000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 1,
+            "mappings": 1,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 16,
+            "mapped_pages": 16
+          },
+          "mobius": {
+            "sampled_at_ns": 10040000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        },
+        {
+          "after_s": 0.427,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 10300000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 10410000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "left",
+      "round": 1,
+      "shared": false,
+      "pid": 20,
+      "active": {
+        "resources": [
+          123112,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 11270000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 11340000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 1,
+          "drawables": 1,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 11530000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 11630000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "left",
+      "round": 1,
+      "shared": true,
+      "pid": 21,
+      "active": {
+        "resources": [
+          123090,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 12050000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 1,
+          "mappings": 2,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 16,
+          "mapped_pages": 32
+        },
+        "mobius": {
+          "sampled_at_ns": 12160000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 1,
+          "drawables": 1,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 12310000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 12380000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "left",
+      "round": 2,
+      "shared": false,
+      "pid": 22,
+      "active": {
+        "resources": [
+          123112,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 13230000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 13360000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 1,
+          "drawables": 1,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 13520000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 13630000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "left",
+      "round": 2,
+      "shared": true,
+      "pid": 23,
+      "active": {
+        "resources": [
+          123090,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 14180000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 1,
+          "mappings": 2,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 16,
+          "mapped_pages": 32
+        },
+        "mobius": {
+          "sampled_at_ns": 14260000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 1,
+          "drawables": 1,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 14430000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 14530000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "left",
+      "round": 3,
+      "shared": false,
+      "pid": 24,
+      "active": {
+        "resources": [
+          123112,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 15360000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 15470000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 1,
+          "drawables": 1,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 15610000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 15700000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "left",
+      "round": 3,
+      "shared": true,
+      "pid": 25,
+      "active": {
+        "resources": [
+          123090,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 16160000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 1,
+          "mappings": 2,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 16,
+          "mapped_pages": 32
+        },
+        "mobius": {
+          "sampled_at_ns": 16270000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 1,
+          "drawables": 1,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 16420000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 16530000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "left",
+      "round": 4,
+      "shared": false,
+      "pid": 26,
+      "active": {
+        "resources": [
+          123112,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 17320000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 17420000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 1,
+          "drawables": 1,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 17610000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 17710000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    },
+    {
+      "role": "left",
+      "round": 4,
+      "shared": true,
+      "pid": 27,
+      "active": {
+        "resources": [
+          123090,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 18140000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 1,
+          "mappings": 2,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 16,
+          "mapped_pages": 32
+        },
+        "mobius": {
+          "sampled_at_ns": 18260000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 1,
+          "drawables": 1,
+          "pending_inputs": 0
+        }
+      },
+      "retired": [
+        {
+          "after_s": 0.0,
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 18430000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 18540000000,
+            "grants": 1,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        }
+      ]
+    }
+  ],
+  "initial_disk_sha256": "49911dd4ea2d74b8423767d3573573064a0ea61fa90fb96b3bbd12db7d290de8",
+  "qemu": "QEMU emulator version 11.1.2",
+  "base": {
+    "resources": [
+      129436,
+      2,
+      0
+    ],
+    "ipc": {
+      "at_ns": 1570000000,
+      "endpoints": 0,
+      "notifications": 0,
+      "wait_sets": 0,
+      "grants": 0,
+      "mappings": 0,
+      "calls": 0,
+      "queued": 0,
+      "delivered": 0,
+      "backing_pages": 0,
+      "mapped_pages": 0
+    }
+  },
+  "graphics": {
+    "resources": [
+      123187,
+      4,
+      2
+    ],
+    "ipc": {
+      "at_ns": 2670000000,
+      "endpoints": 0,
+      "notifications": 0,
+      "wait_sets": 0,
+      "grants": 0,
+      "mappings": 0,
+      "calls": 0,
+      "queued": 0,
+      "delivered": 0,
+      "backing_pages": 0,
+      "mapped_pages": 0
+    },
+    "mobius": {
+      "sampled_at_ns": 2750000000,
+      "grants": 0,
+      "attached": 0,
+      "sessions": 0,
+      "windows": 0,
+      "drawables": 0,
+      "pending_inputs": 0
+    }
+  },
+  "foreground_pid": 28,
+  "after_foreground": [
+    {
+      "after_s": 0.0,
+      "resources": [
+        123187,
+        4,
+        2
+      ],
+      "ipc": {
+        "at_ns": 19280000000,
+        "endpoints": 0,
+        "notifications": 0,
+        "wait_sets": 0,
+        "grants": 0,
+        "mappings": 0,
+        "calls": 0,
+        "queued": 0,
+        "delivered": 0,
+        "backing_pages": 0,
+        "mapped_pages": 0
+      },
+      "mobius": {
+        "sampled_at_ns": 19390000000,
+        "grants": 0,
+        "attached": 0,
+        "sessions": 0,
+        "windows": 0,
+        "drawables": 0,
+        "pending_inputs": 0
+      }
+    }
+  ],
+  "exit": [
+    {
+      "after_s": 0.0,
+      "resources": [
+        129436,
+        2,
+        0
+      ],
+      "ipc": {
+        "at_ns": 19800000000,
+        "endpoints": 0,
+        "notifications": 0,
+        "wait_sets": 0,
+        "grants": 0,
+        "mappings": 0,
+        "calls": 0,
+        "queued": 0,
+        "delivered": 0,
+        "backing_pages": 0,
+        "mapped_pages": 0
+      }
+    }
+  ],
+  "online_cpus": 1
+}

@@ -81,7 +81,7 @@ v1.8修订（2026-12-24，经用户明确确认）：修订C02与C23，将AArch6
 
 | 面 | 当前登记 | 证据/入口 |
 |---|---|---|
-| 引导/核心 | x86-64 / PC / BIOS 与 [UEFI](work_log/a1e4f8c2_constitution_v18_and_x86_64_uefi_boot.md)，按固件 RAM banks 管理，当前物理地址预算 64 GiB；PT_LOAD 分段装载、动态载荷位置、通用用户态 ELF reader | [架构](architecture_and_boot.md)、[物理内存](contracts/physical_memory.md)、[流式引导](contracts/boot_streaming.md) |
+| 引导/核心 | x86-64 / PC / BIOS 与 [UEFI](work_log/a1e4f8c2_constitution_v18_and_x86_64_uefi_boot.md)，按固件 RAM banks 管理，当前物理地址预算 64 GiB；PT_LOAD 分段装载、动态载荷位置、通用用户态 ELF reader | [架构](architecture_and_boot.md)、[物理内存](contracts/physical_memory.md)、[流式引导](contracts/boot_streaming.md)、[组合实测](reports/dual_isa_runtime_1228/README.md) |
 | AArch64 A5/B2 | QEMU virt / AAVMF 单核 EL0、抢占、IPC、VM/COW、PL011、Files/Virtio、静态 SDK 和双架构 EFI/GRUB A/B 引导 | [AArch64 计划](plans/aarch64.md)、[原生客体记录](work_log/102f8278_aarch64_native.md) |
 | 地址空间/容量 | 统一 VMA 所有权与事务生命周期；按需稳定对象表，默认 64 进程、256 全局线程、256 FD，独立预算按契约生效 | [VMA](contracts/virtual_memory_areas.md)、[资源容量](contracts/resource_capacity.md)、[F01–F09 整合](work_log/4fa47c5e_foundation_integration_acceptance.md) |
 | 文件/工具链 | 用户态 FatFs 与块后端抽象；ATA 和用户态 Virtio modern；正常 sync 重启、原生 GCC/G++/Binutils、受限静态 C/C++ 开发 | [块后端](contracts/block_backend.md)、[SDK](e04_loader_sdk.md)、[E08](e08.md) |
@@ -89,7 +89,7 @@ v1.8修订（2026-12-24，经用户明确确认）：修订C02与C23，将AArch6
 | Shell | xsh默认；dash C1–C3受限gate已过；不是完整POSIX | [范围](implementation/shell.md)、[Make](implementation/make.md) |
 | 显示/输入 | E14/G02原分支受限已验；PR #4组合显示65/66与熵63/墙钟64共存定向已验 | [显示](implementation/display.md)、[整合证据](history/delivery_audit.md) |
 | CPython | PY0–PY2、T3-PY、PY3 A1–A3与B1–B4按各自输入已验 | [移植](plans/cpython.md)、[扩展](plans/cpython_extensions.md)、[证据](history/userland.md) |
-| xypm | P2验证、客体事务与启动恢复已实现并通过限定范围验收；P3未完成 | [计划/契约](plans/packages.md)、[证据](work_log/0066_xypm_p2_validation.md) |
+| xypm | P2 客体事务、启动恢复及 P3 离线仓库、锁和重启回读已验。同 glibc profile 已验 P2 到 P3 的升级与中断恢复 | [计划/契约](plans/packages.md)、[P2](work_log/0066_xypm_p2_validation.md)、[P3](work_log/7c2de8a4_xypm_p3_preview_guest.md)、[跨版本](work_log/3ce98ac7_glibc_g4_xypm_p2_p3.md) |
 | 发行 | 0.0.1-1026已发布；后续源码不是该release资格 | [不可变回执](releases/release_0_0_1_1026.json) |
 
 ### 5. 阶段登记与依赖

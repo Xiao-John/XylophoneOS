@@ -1,0 +1,383 @@
+{
+  "base_virtio": {
+    "status": "passed",
+    "cpus": 1,
+    "system_build_id": "98c44bb9c6252647",
+    "backend": "virtio",
+    "inputs": {
+      "tests/files_read_sweep_guest.py": "4087fa07f4f1b9a3340acabd94328e302dcc58155730b6d8be1e29c6c3d9257b",
+      "tests/fixtures/file_semantics/files_read_sweep.cpp": "504538464cbe758045763f51906c60532daf8a871c43e2a07bfb562fde830fc8"
+    },
+    "system_manifest_sha256": "5fa7f8d09324e1f0925d5a24f4860657f812cf9101d7aa8d63e3ae9104347360",
+    "sdk_manifest_sha256": "afad488628005ca59a4ea62bb0978cbb7213edcf156d2fd2696368298986efaf",
+    "iso_sha256": "c7fc988dc272667903bd70e87ebc8b515a825d3f6a990fb96d407945c3c643a1",
+    "elf_sha256": "3de6abaf8c6b30c65ad678a2accadd55bdaef04344a844efb4c9d1cc5dfffe1e",
+    "disk_sha256": "840a93ae00797ab17a727aacb40a35705d9d561d278cb04f8abccf3e0644c7b1",
+    "qemu": "QEMU emulator version 11.1.2",
+    "before_graphics": [
+      129409,
+      2,
+      0
+    ],
+    "with_graphics": [
+      [
+        122646,
+        4,
+        2
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "samples": [
+      {
+        "command_wall_s": 13.745,
+        "command_requests": 1507,
+        "read_ns": 13270000000
+      }
+    ],
+    "overlap": {
+      "command_wall_s": 43.707
+    },
+    "after_kill": [
+      [
+        122646,
+        4,
+        2
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "reopened": {
+      "command_wall_s": 12.313,
+      "read_ns": 11900000000
+    },
+    "after_graphics": [
+      129409,
+      2,
+      0
+    ],
+    "source_changes": {}
+  },
+  "base_ata": {
+    "status": "passed",
+    "cpus": 1,
+    "system_build_id": "f99e426bba660ee4",
+    "backend": "ata",
+    "inputs": {
+      "tests/files_read_sweep_guest.py": "4087fa07f4f1b9a3340acabd94328e302dcc58155730b6d8be1e29c6c3d9257b",
+      "tests/fixtures/file_semantics/files_read_sweep.cpp": "504538464cbe758045763f51906c60532daf8a871c43e2a07bfb562fde830fc8"
+    },
+    "system_manifest_sha256": "06dce215f285b033a7cfe01d9ee951c150632ad5fce7c5aecd30d7edb38b9b56",
+    "sdk_manifest_sha256": "14209bf82b7b179d21173e23a27f2e7d74fb0a4b1dfd72983da86d88291e4c4e",
+    "iso_sha256": "0ffcf7f53b1e438e898d2ffe22ac7788edcd1e3bf6a6d22904b34ad5d05bd86c",
+    "elf_sha256": "3de6abaf8c6b30c65ad678a2accadd55bdaef04344a844efb4c9d1cc5dfffe1e",
+    "disk_sha256": "840a93ae00797ab17a727aacb40a35705d9d561d278cb04f8abccf3e0644c7b1",
+    "qemu": "QEMU emulator version 11.1.2",
+    "before_graphics": [
+      129427,
+      2,
+      0
+    ],
+    "with_graphics": [
+      [
+        122664,
+        4,
+        2
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "samples": [
+      {
+        "command_wall_s": 1.231,
+        "read_ns": 1050000000
+      }
+    ],
+    "overlap": {
+      "command_wall_s": 2.484
+    },
+    "after_kill": [
+      [
+        122664,
+        4,
+        2
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "reopened": {
+      "command_wall_s": 1.285,
+      "read_ns": 1090000000
+    },
+    "after_graphics": [
+      129427,
+      2,
+      0
+    ],
+    "source_changes": {}
+  },
+  "both_virtio": {
+    "status": "passed",
+    "cpus": 1,
+    "system_build_id": "0f2fca4ab50e0f52",
+    "backend": "virtio",
+    "inputs": {
+      "tests/files_read_sweep_guest.py": "4087fa07f4f1b9a3340acabd94328e302dcc58155730b6d8be1e29c6c3d9257b",
+      "tests/fixtures/file_semantics/files_read_sweep.cpp": "504538464cbe758045763f51906c60532daf8a871c43e2a07bfb562fde830fc8"
+    },
+    "system_manifest_sha256": "69d10a88bab60b2d1fbbb8a48df214fa7017d91147525deeabb256c20feae8d4",
+    "sdk_manifest_sha256": "3176d21d47dfc7be4596b2e59326e983e97ef74060857e14cb2246e9f740b596",
+    "iso_sha256": "fd644b0c934c2048e818ebeff85e4c5aa84386407830426190e71b4f95cd1607",
+    "elf_sha256": "3de6abaf8c6b30c65ad678a2accadd55bdaef04344a844efb4c9d1cc5dfffe1e",
+    "disk_sha256": "840a93ae00797ab17a727aacb40a35705d9d561d278cb04f8abccf3e0644c7b1",
+    "qemu": "QEMU emulator version 11.1.2",
+    "before_graphics": [
+      129409,
+      2,
+      0
+    ],
+    "with_graphics": [
+      [
+        122646,
+        4,
+        2
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "samples": [
+      {
+        "command_wall_s": 1.254,
+        "command_requests": 1507,
+        "read_ns": 1050000000
+      }
+    ],
+    "overlap": {
+      "command_wall_s": 2.455
+    },
+    "after_kill": [
+      [
+        122646,
+        4,
+        2
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "reopened": {
+      "command_wall_s": 1.103,
+      "read_ns": 900000000
+    },
+    "after_graphics": [
+      129409,
+      2,
+      0
+    ],
+    "source_changes": {
+      "src/user/drivers/virtio_block.cpp": "f383bc67b1bc3fba1d478195b361dfc52ea4e3d90c34c0816ea9ddc0bcde2205",
+      "src/user/services/files.cpp": "edde117c9512649d3c11807e3ec3884752cece9f2d3bffde5c2ec0a2e9cd41da"
+    }
+  },
+  "both_ata": {
+    "status": "passed",
+    "cpus": 1,
+    "system_build_id": "fef2d4e0b1dc7680",
+    "backend": "ata",
+    "inputs": {
+      "tests/files_read_sweep_guest.py": "4087fa07f4f1b9a3340acabd94328e302dcc58155730b6d8be1e29c6c3d9257b",
+      "tests/fixtures/file_semantics/files_read_sweep.cpp": "504538464cbe758045763f51906c60532daf8a871c43e2a07bfb562fde830fc8"
+    },
+    "system_manifest_sha256": "f13cedc01a6f1bc44b51de6ca2637fc450d321cfede55a18e2c65d5bffe2ee4e",
+    "sdk_manifest_sha256": "3ee270165e33c5cd4a9b2bfc06875a6907499689d42aa1aa68607f2c300077cd",
+    "iso_sha256": "6b4e0dd404979282536cdaf04f3156f014f1fec32d13600c314b493782626617",
+    "elf_sha256": "3de6abaf8c6b30c65ad678a2accadd55bdaef04344a844efb4c9d1cc5dfffe1e",
+    "disk_sha256": "840a93ae00797ab17a727aacb40a35705d9d561d278cb04f8abccf3e0644c7b1",
+    "qemu": "QEMU emulator version 11.1.2",
+    "before_graphics": [
+      129427,
+      2,
+      0
+    ],
+    "with_graphics": [
+      [
+        122664,
+        4,
+        2
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "samples": [
+      {
+        "command_wall_s": 1.231,
+        "read_ns": 1050000000
+      }
+    ],
+    "overlap": {
+      "command_wall_s": 2.539
+    },
+    "after_kill": [
+      [
+        122664,
+        4,
+        2
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "reopened": {
+      "command_wall_s": 1.249,
+      "read_ns": 1070000000
+    },
+    "after_graphics": [
+      129427,
+      2,
+      0
+    ],
+    "source_changes": {
+      "src/user/drivers/virtio_block.cpp": "f383bc67b1bc3fba1d478195b361dfc52ea4e3d90c34c0816ea9ddc0bcde2205",
+      "src/user/services/files.cpp": "edde117c9512649d3c11807e3ec3884752cece9f2d3bffde5c2ec0a2e9cd41da"
+    }
+  },
+  "poll_virtio": {
+    "status": "passed",
+    "cpus": 1,
+    "system_build_id": "383e030abc0560f8",
+    "backend": "virtio",
+    "inputs": {
+      "tests/files_read_sweep_guest.py": "4087fa07f4f1b9a3340acabd94328e302dcc58155730b6d8be1e29c6c3d9257b",
+      "tests/fixtures/file_semantics/files_read_sweep.cpp": "504538464cbe758045763f51906c60532daf8a871c43e2a07bfb562fde830fc8"
+    },
+    "system_manifest_sha256": "8c53341241f6e8dc308d0c4af420133d5f438f73f8ddd9d1a7c0464ce69f4b3b",
+    "sdk_manifest_sha256": "4d8f9cab3f5d01e2a1f2689bfb1c34e7a962347d07e40435a1b9022b3bd065a5",
+    "iso_sha256": "af590d9c75ab8346f2b510c44df7ee22ef5f61c3aa4ab5af5977c1f364e4472c",
+    "elf_sha256": "3de6abaf8c6b30c65ad678a2accadd55bdaef04344a844efb4c9d1cc5dfffe1e",
+    "disk_sha256": "840a93ae00797ab17a727aacb40a35705d9d561d278cb04f8abccf3e0644c7b1",
+    "qemu": "QEMU emulator version 11.1.2",
+    "before_graphics": [
+      129409,
+      2,
+      0
+    ],
+    "with_graphics": [
+      [
+        122646,
+        4,
+        2
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "samples": [
+      {
+        "command_wall_s": 0.856,
+        "command_requests": 1507,
+        "read_ns": 680000000
+      }
+    ],
+    "overlap": {
+      "command_wall_s": 1.883
+    },
+    "after_kill": [
+      [
+        122646,
+        4,
+        2
+      ],
+      [
+        [
+          2,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "reopened": {
+      "command_wall_s": 0.968,
+      "read_ns": 770000000
+    },
+    "after_graphics": [
+      129409,
+      2,
+      0
+    ],
+    "source_changes": {
+      "src/user/drivers/virtio_block.cpp": "f383bc67b1bc3fba1d478195b361dfc52ea4e3d90c34c0816ea9ddc0bcde2205"
+    }
+  }
+}

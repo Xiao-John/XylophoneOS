@@ -1,0 +1,1224 @@
+{
+  "archive": "archive.json",
+  "checks": {
+    "local_accessibility": {
+      "builder_sha256": "ecaaa8030f5e69ef34fcbdef395ac063c7c1ade2aa086e50156fbe0c91553697",
+      "checks": [
+        {
+          "argument": "",
+          "marker": "XOS_WEBCORE_LOCAL_ACCESSIBILITY_PASS",
+          "marker_count": 1,
+          "resources_after": [
+            129352,
+            3,
+            1
+          ],
+          "waits": [
+            [
+              "exited",
+              0
+            ]
+          ]
+        }
+      ],
+      "component_patch": {
+        "path": "page/local_accessibility.patch",
+        "sha256": "8a6845ed19913de29e334f5ebb005cff85a7e22d853c631a5f973ab7e0d1eec8"
+      },
+      "component_sources": {
+        "accessibility/playstation/AXObjectCachePlayStation.cpp": "5492122e9fb8dc17ac33159f7640da2cc87dc164aa0732c227289e74893269ed",
+        "accessibility/xos/local_accessibility.h": "9feb7c9ab5b4e43b4180365c16340a2d7ec3cc9562817193f113a8f19618493e"
+      },
+      "elf_bytes": 131084360,
+      "elf_sha256": "84747348534f06236b93d3e172c1b0377485ca7c14db04e1f6f5ed96e3645efc",
+      "fixture_sha256": "bec782e9e1ffdac64381e56675c8692e97ee54e5534fd46151c0634b0879e56d",
+      "link_order": [
+        "xos_start.o",
+        "crti.o",
+        "crtbegin.o",
+        "xos_start_c.o",
+        "local_accessibility.cpp.o",
+        "TestPage.cpp.o",
+        "libWebCore.a",
+        "libPAL.a",
+        "libJavaScriptCore.a",
+        "libWTF.a",
+        "libbmalloc.a",
+        "libclarke_offline.a",
+        "libcrypto.a",
+        "libfontconfig.a",
+        "libfreetype.a",
+        "libharfbuzz-icu.a",
+        "libharfbuzz.a",
+        "libicudata.a",
+        "libicui18n.a",
+        "libicuuc.a",
+        "libjpeg.a",
+        "libpng.a",
+        "libsharpyuv.a",
+        "libskia_fontconfig.a",
+        "libskia_raster.a",
+        "libsqlite3.a",
+        "libwebp.a",
+        "libwebpdemux.a",
+        "libwebpmux.a",
+        "libxml2.a",
+        "libz.a",
+        "libstdc++.a",
+        "libsupc++.a",
+        "libc.a",
+        "libm.a",
+        "libxos_terminal.a",
+        "libgcc.a",
+        "crtend.o",
+        "crtn.o"
+      ],
+      "linked_objects": {
+        "TestPage.cpp.o": {
+          "dependency_count": 1163,
+          "dependency_sha256": "e5042409d62ef234b17da3ddf7b2fa0950702ae764f1cc4af47bc0d63e187dc8",
+          "sha256": "1d80b724b3916c216a570fcf64d8f9b289a174e69a14a811d446c05f0909d2be"
+        },
+        "local_accessibility.cpp.o": {
+          "dependency_count": 1656,
+          "dependency_sha256": "b9471c96e71a4793bd2ebc6fbc99a8ac63990a761dd6e2f59fe40d7537758855",
+          "sha256": "22936dd8768e63ccf4bbe8d1087224335be9eccf12f50d520931db6fe7839c0d"
+        }
+      },
+      "offline_page_strategy_sha256": "d6226316d22d7c94b7051d99dfb6d490395cdaa1d66177a75316200d3c9e64eb",
+      "page_owner_sha256": "22faf3e66f1377efd9893b9fc6d59020a6037a9f8b26e36b2e170051fcc5ee56",
+      "program_headers": [
+        {
+          "alignment": 4096,
+          "file_size": 44846042,
+          "flags": 5,
+          "memory_size": 44846042,
+          "type": 1,
+          "virtual_address": 1073741824
+        },
+        {
+          "alignment": 4096,
+          "file_size": 47685005,
+          "flags": 4,
+          "memory_size": 47685005,
+          "type": 1,
+          "virtual_address": 1118588928
+        },
+        {
+          "alignment": 4096,
+          "file_size": 2429160,
+          "flags": 6,
+          "memory_size": 2695344,
+          "type": 1,
+          "virtual_address": 1166274560
+        },
+        {
+          "alignment": 8,
+          "file_size": 136,
+          "flags": 4,
+          "memory_size": 264,
+          "type": 7,
+          "virtual_address": 1168703584
+        }
+      ],
+      "resources_before": [
+        129352,
+        3,
+        1
+      ],
+      "runner_sha256": "df573e8e307e0247e66bb61adf5f92bcd4db7a2993f22387037ac7314e93b532",
+      "status": "passed_subset",
+      "test_page_sha256": "c3de77d37dd2b89749186c75ba2e6e770c55a93c4a64d6e826f4b366a8263a0e"
+    },
+    "local_page": {
+      "builder_sha256": "dc9433928e0f7ae1fd18b60ad794a64b9304b64676656216701dd58f9863facf",
+      "checks": [
+        {
+          "argument": "",
+          "exit_codes": [
+            0
+          ],
+          "fixture": "/PAGE.HTML",
+          "marker_count": 1,
+          "markers": [
+            "XOS_WEBCORE_LOCAL_PAGE_PASS 120x90 DOM CSS red blue white"
+          ],
+          "resources_after": [
+            129352,
+            3,
+            1
+          ]
+        },
+        {
+          "argument": "",
+          "exit_codes": [
+            11
+          ],
+          "fixture": "/WRONG.HTML",
+          "marker_count": 0,
+          "markers": [],
+          "resources_after": [
+            129352,
+            3,
+            1
+          ]
+        },
+        {
+          "argument": "--script",
+          "exit_codes": [
+            0
+          ],
+          "fixture": "/PAGE.HTML",
+          "marker_count": 1,
+          "markers": [
+            "XOS_WEBCORE_SCRIPT_PAGE_PASS 120x90 event promise timer cookies-off green"
+          ],
+          "resources_after": [
+            129352,
+            3,
+            1
+          ]
+        }
+      ],
+      "elf_bytes": 131088088,
+      "elf_sha256": "e11c357bd5f38581a45870463dfe9af8126b6f205de50ae7511e7618dd844b63",
+      "fixture_sha256": "0bd5804775fc4f68881ef9d2fec90bfa1bc6fa1ab7f4ae959c704a6c0bdd2328",
+      "html_sha256": "7243fe195cf8fbea40e47970ec34406f70158143ea966591ebed7d28cba5222d",
+      "link_order": [
+        "xos_start.o",
+        "crti.o",
+        "crtbegin.o",
+        "xos_start_c.o",
+        "local_page.cpp.o",
+        "TestPage.cpp.o",
+        "libWebCore.a",
+        "libPAL.a",
+        "libJavaScriptCore.a",
+        "libWTF.a",
+        "libbmalloc.a",
+        "libclarke_offline.a",
+        "libcrypto.a",
+        "libfontconfig.a",
+        "libfreetype.a",
+        "libharfbuzz-icu.a",
+        "libharfbuzz.a",
+        "libicudata.a",
+        "libicui18n.a",
+        "libicuuc.a",
+        "libjpeg.a",
+        "libpng.a",
+        "libsharpyuv.a",
+        "libskia_fontconfig.a",
+        "libskia_raster.a",
+        "libsqlite3.a",
+        "libwebp.a",
+        "libwebpdemux.a",
+        "libwebpmux.a",
+        "libxml2.a",
+        "libz.a",
+        "libstdc++.a",
+        "libsupc++.a",
+        "libc.a",
+        "libm.a",
+        "libxos_terminal.a",
+        "libgcc.a",
+        "crtend.o",
+        "crtn.o"
+      ],
+      "linked_objects": {
+        "TestPage.cpp.o": {
+          "dependency_count": 1163,
+          "dependency_sha256": "e5042409d62ef234b17da3ddf7b2fa0950702ae764f1cc4af47bc0d63e187dc8",
+          "sha256": "1d80b724b3916c216a570fcf64d8f9b289a174e69a14a811d446c05f0909d2be"
+        },
+        "local_page.cpp.o": {
+          "dependency_count": 1225,
+          "dependency_sha256": "c7011f94e7a53c254a7c3ad7447c30edee3d646152d391646be30433f4003cb9",
+          "sha256": "8921e32e2b28d2fce3a6acc08c84ed0d437b65d273395d1dc224064ca613c262"
+        }
+      },
+      "offline_page_strategy_sha256": "d6226316d22d7c94b7051d99dfb6d490395cdaa1d66177a75316200d3c9e64eb",
+      "page_owner_sha256": "22faf3e66f1377efd9893b9fc6d59020a6037a9f8b26e36b2e170051fcc5ee56",
+      "program_headers": [
+        {
+          "alignment": 4096,
+          "file_size": 44849434,
+          "flags": 5,
+          "memory_size": 44849434,
+          "type": 1,
+          "virtual_address": 1073741824
+        },
+        {
+          "alignment": 4096,
+          "file_size": 47685253,
+          "flags": 4,
+          "memory_size": 47685253,
+          "type": 1,
+          "virtual_address": 1118593024
+        },
+        {
+          "alignment": 4096,
+          "file_size": 2428968,
+          "flags": 6,
+          "memory_size": 2695344,
+          "type": 1,
+          "virtual_address": 1166278656
+        },
+        {
+          "alignment": 8,
+          "file_size": 136,
+          "flags": 4,
+          "memory_size": 264,
+          "type": 7,
+          "virtual_address": 1168707488
+        }
+      ],
+      "resources_before": [
+        129352,
+        3,
+        1
+      ],
+      "runner_sha256": "0aff8fc13aded9555d83db1fb4b7498951fdda8b7c70e44dcc6021b2459bf922",
+      "status": "passed_subset",
+      "test_page_sha256": "c3de77d37dd2b89749186c75ba2e6e770c55a93c4a64d6e826f4b366a8263a0e"
+    },
+    "offline_page_strategy": {
+      "builder_sha256": "ecaaa8030f5e69ef34fcbdef395ac063c7c1ade2aa086e50156fbe0c91553697",
+      "checks": [
+        {
+          "argument": "",
+          "marker": "XOS_WEBCORE_OFFLINE_STRATEGY_PASS",
+          "marker_count": 1,
+          "resources_after": [
+            129352,
+            3,
+            1
+          ],
+          "waits": [
+            [
+              "exited",
+              0
+            ]
+          ]
+        },
+        {
+          "argument": "--foreign",
+          "marker": "XOS_WEBCORE_OFFLINE_FOREIGN_PASS",
+          "marker_count": 1,
+          "resources_after": [
+            129352,
+            3,
+            1
+          ],
+          "waits": [
+            [
+              "exited",
+              0
+            ]
+          ]
+        }
+      ],
+      "component_patch": {
+        "path": "page/offline_resource_handle.patch",
+        "sha256": "5dff41273976f10dc11cc6f68e455020f4217ec9e329030d224e05629dee51b5"
+      },
+      "component_sources": {
+        "platform/network/ResourceHandle.cpp": "183a4695a24aba007b2adf06b9756fe4f53dea8d50357265137c2a3c376c974d"
+      },
+      "elf_bytes": 131113240,
+      "elf_sha256": "c6c4816b1295144eb6a138dd5d85230d0013fbefd3f75a8e5f4407346168aa6c",
+      "fixture_sha256": "fe651c966287622dbace74556b0cf9922e6a825174b8ab961ea27d40f3c5bf3f",
+      "link_order": [
+        "xos_start.o",
+        "crti.o",
+        "crtbegin.o",
+        "xos_start_c.o",
+        "offline_page_strategy.cpp.o",
+        "TestPage.cpp.o",
+        "libWebCore.a",
+        "libPAL.a",
+        "libJavaScriptCore.a",
+        "libWTF.a",
+        "libbmalloc.a",
+        "libclarke_offline.a",
+        "libcrypto.a",
+        "libfontconfig.a",
+        "libfreetype.a",
+        "libharfbuzz-icu.a",
+        "libharfbuzz.a",
+        "libicudata.a",
+        "libicui18n.a",
+        "libicuuc.a",
+        "libjpeg.a",
+        "libpng.a",
+        "libsharpyuv.a",
+        "libskia_fontconfig.a",
+        "libskia_raster.a",
+        "libsqlite3.a",
+        "libwebp.a",
+        "libwebpdemux.a",
+        "libwebpmux.a",
+        "libxml2.a",
+        "libz.a",
+        "libstdc++.a",
+        "libsupc++.a",
+        "libc.a",
+        "libm.a",
+        "libxos_terminal.a",
+        "libgcc.a",
+        "crtend.o",
+        "crtn.o"
+      ],
+      "linked_objects": {
+        "TestPage.cpp.o": {
+          "dependency_count": 1163,
+          "dependency_sha256": "e5042409d62ef234b17da3ddf7b2fa0950702ae764f1cc4af47bc0d63e187dc8",
+          "sha256": "1d80b724b3916c216a570fcf64d8f9b289a174e69a14a811d446c05f0909d2be"
+        },
+        "offline_page_strategy.cpp.o": {
+          "dependency_count": 1525,
+          "dependency_sha256": "57ef0d1e55e57f2f6b56477deab7df556aeb88d7448668aa7c6db52ecde05b63",
+          "sha256": "c306ae554814e499ed64e803c0660c72e098d1d14b514a41c883768a027ed499"
+        }
+      },
+      "offline_page_strategy_sha256": "d6226316d22d7c94b7051d99dfb6d490395cdaa1d66177a75316200d3c9e64eb",
+      "page_owner_sha256": "22faf3e66f1377efd9893b9fc6d59020a6037a9f8b26e36b2e170051fcc5ee56",
+      "program_headers": [
+        {
+          "alignment": 4096,
+          "file_size": 44859482,
+          "flags": 5,
+          "memory_size": 44859482,
+          "type": 1,
+          "virtual_address": 1073741824
+        },
+        {
+          "alignment": 4096,
+          "file_size": 47686205,
+          "flags": 4,
+          "memory_size": 47686205,
+          "type": 1,
+          "virtual_address": 1118605312
+        },
+        {
+          "alignment": 4096,
+          "file_size": 2429256,
+          "flags": 6,
+          "memory_size": 2695856,
+          "type": 1,
+          "virtual_address": 1166295040
+        },
+        {
+          "alignment": 8,
+          "file_size": 136,
+          "flags": 4,
+          "memory_size": 264,
+          "type": 7,
+          "virtual_address": 1168724160
+        }
+      ],
+      "resources_before": [
+        129352,
+        3,
+        1
+      ],
+      "runner_sha256": "df573e8e307e0247e66bb61adf5f92bcd4db7a2993f22387037ac7314e93b532",
+      "status": "passed_subset",
+      "test_page_sha256": "c3de77d37dd2b89749186c75ba2e6e770c55a93c4a64d6e826f4b366a8263a0e"
+    },
+    "offline_services": {
+      "builder_sha256": "ecaaa8030f5e69ef34fcbdef395ac063c7c1ade2aa086e50156fbe0c91553697",
+      "checks": [
+        {
+          "argument": "",
+          "marker": "XOS_WEBCORE_OFFLINE_SERVICES_PASS certificate suffix challenge layer",
+          "marker_count": 1,
+          "resources_after": [
+            129352,
+            3,
+            1
+          ],
+          "waits": [
+            [
+              "exited",
+              0
+            ]
+          ]
+        }
+      ],
+      "component_patch": {
+        "path": "page/response_metadata.patch",
+        "sha256": "2dcfebb931deae5dd50121d1aaa00cb266cd6e2c28b8ce1b2e096051bb4eb28e"
+      },
+      "component_sources": {
+        "platform/PublicSuffixStore.cpp": "6ea2fc7d6ef33d8d9a129320ebb24dae71befd46bfea388566290f3eb582c67c",
+        "platform/WebCorePersistentCoders.cpp": "4621873bdebbc629059d2a6aef3ae70dfc63542ec7db8c0ae35bb79461039384",
+        "platform/graphics/GraphicsLayer.cpp": "2ba85087baaf04d2095246e9a754c7e9f0ca02ff1070ae1456eb6d85fedaa52e",
+        "platform/graphics/GraphicsLayerFactory.h": "e20b91342a2b2e1f57cfc155fb92297241e6bd16cfc99f90f98b3c961b1991c5",
+        "platform/network/NetworkStorageSession.cpp": "4902c89b7f76e59915e31ff53a75d574c7eaaadae1ae5ce112fb739cb70ca587",
+        "platform/network/SynchronousLoaderClient.cpp": "8259a7ed638af413a6b4ac3d81ea90513c90c92ee015e71169e2bc9875adbc7f",
+        "platform/network/xos/CertificateInfo.h": "c1ff4a46dd0b6c53c23a4389f10bee1d3ceb451ddf42aeef5adc9139d4815d3e"
+      },
+      "elf_bytes": 131070648,
+      "elf_sha256": "bf3954b5350c7767f142825fed3e023974cd8c77874317ca3527895f264bdbca",
+      "fixture_sha256": "a70d2dda31ea9dac2d4faffbd1398e46906a2e0ad9238658e9791e0d5943e6ad",
+      "link_order": [
+        "xos_start.o",
+        "crti.o",
+        "crtbegin.o",
+        "xos_start_c.o",
+        "offline_services.cpp.o",
+        "libWebCore.a",
+        "libPAL.a",
+        "libJavaScriptCore.a",
+        "libWTF.a",
+        "libbmalloc.a",
+        "libclarke_offline.a",
+        "libcrypto.a",
+        "libfontconfig.a",
+        "libfreetype.a",
+        "libharfbuzz-icu.a",
+        "libharfbuzz.a",
+        "libicudata.a",
+        "libicui18n.a",
+        "libicuuc.a",
+        "libjpeg.a",
+        "libpng.a",
+        "libsharpyuv.a",
+        "libskia_fontconfig.a",
+        "libskia_raster.a",
+        "libsqlite3.a",
+        "libwebp.a",
+        "libwebpdemux.a",
+        "libwebpmux.a",
+        "libxml2.a",
+        "libz.a",
+        "libstdc++.a",
+        "libsupc++.a",
+        "libc.a",
+        "libm.a",
+        "libxos_terminal.a",
+        "libgcc.a",
+        "crtend.o",
+        "crtn.o"
+      ],
+      "linked_objects": {
+        "offline_services.cpp.o": {
+          "dependency_count": 880,
+          "dependency_sha256": "3c1ddc8600b2600cd533cc2fdf28c1a853e94150261a39300305a7f3597e7204",
+          "sha256": "39f4a108714d51545b721f90fe00828ac772cc4dfdee4f45f32155f95167a7ee"
+        }
+      },
+      "program_headers": [
+        {
+          "alignment": 4096,
+          "file_size": 44844826,
+          "flags": 5,
+          "memory_size": 44844826,
+          "type": 1,
+          "virtual_address": 1073741824
+        },
+        {
+          "alignment": 4096,
+          "file_size": 47682765,
+          "flags": 4,
+          "memory_size": 47682765,
+          "type": 1,
+          "virtual_address": 1118588928
+        },
+        {
+          "alignment": 4096,
+          "file_size": 2428712,
+          "flags": 6,
+          "memory_size": 2694832,
+          "type": 1,
+          "virtual_address": 1166274560
+        },
+        {
+          "alignment": 8,
+          "file_size": 136,
+          "flags": 4,
+          "memory_size": 264,
+          "type": 7,
+          "virtual_address": 1168703136
+        }
+      ],
+      "resources_before": [
+        129352,
+        3,
+        1
+      ],
+      "runner_sha256": "df573e8e307e0247e66bb61adf5f92bcd4db7a2993f22387037ac7314e93b532",
+      "status": "passed_subset"
+    },
+    "offline_viewport": {
+      "builder_sha256": "ecaaa8030f5e69ef34fcbdef395ac063c7c1ade2aa086e50156fbe0c91553697",
+      "checks": [
+        {
+          "argument": "/VIEW.HTM",
+          "marker": "XOS_WEBCORE_VIEWPORT_PASS flex text png webp jpeg click key focus resize scroll",
+          "marker_count": 1,
+          "resources_after": [
+            129352,
+            3,
+            1
+          ],
+          "waits": [
+            [
+              "exited",
+              0
+            ]
+          ]
+        }
+      ],
+      "component_patch": {
+        "path": "page/keyboard_events.patch",
+        "sha256": "5eb1eff9672a37e65663b9ccfd6176a76f27e09ef24772af92516792d6e380a8"
+      },
+      "component_sources": {
+        "html/HTMLImageElement.cpp": "de6812e3efdcfda2efbce349d57e57b7d24a8454abf53939cad7c4404ded2c80",
+        "page/EventHandler.cpp": "67fef33c1ac6c669f15f84af8d83238edf64665006afabc3cd00fe29dec3da4a",
+        "page/FocusController.cpp": "73c9926bf20abd12726a72b625fd0c410fd4842eb17e1bc5ed509fc18598d8ca",
+        "page/LocalFrameView.cpp": "7463411563c3269d1e73a2a92d245ce44604d1dc0e1f7fa1805227ae9f2a968e",
+        "platform/PlatformKeyboardEvent.cpp": "c259110f260d8b65fbcf18aa8f26925231cb4d6b88eb842ca706209e179aad16",
+        "platform/PlatformMouseEvent.h": "3e763b302d458d12dd11270ef82439768f6e45e0e51d2f5250627d3f430f3f10",
+        "platform/ScrollView.cpp": "27aba993d0ff365e7579a8cd845139983955a512562f81afe26ac886b443fecf",
+        "platform/graphics/skia/GraphicsContextSkia.cpp": "0ec79a63a51481425a6f980282d2e7035f23cbb84fdd1bacc8c06fb5bbb8db47"
+      },
+      "elf_bytes": 131097832,
+      "elf_sha256": "94fe4475c3c00bec706a731469e865a251b439fdf4b4a22171df96fbe2b290ed",
+      "fixture_sha256": "e6b4ab8493e7f3a396445d0b5f5030552623ac0c134c0a6080ca87c8b38b550c",
+      "link_order": [
+        "xos_start.o",
+        "crti.o",
+        "crtbegin.o",
+        "xos_start_c.o",
+        "offline_viewport.cpp.o",
+        "TestPage.cpp.o",
+        "libWebCore.a",
+        "libPAL.a",
+        "libJavaScriptCore.a",
+        "libWTF.a",
+        "libbmalloc.a",
+        "libclarke_offline.a",
+        "libcrypto.a",
+        "libfontconfig.a",
+        "libfreetype.a",
+        "libharfbuzz-icu.a",
+        "libharfbuzz.a",
+        "libicudata.a",
+        "libicui18n.a",
+        "libicuuc.a",
+        "libjpeg.a",
+        "libpng.a",
+        "libsharpyuv.a",
+        "libskia_fontconfig.a",
+        "libskia_raster.a",
+        "libsqlite3.a",
+        "libwebp.a",
+        "libwebpdemux.a",
+        "libwebpmux.a",
+        "libxml2.a",
+        "libz.a",
+        "libstdc++.a",
+        "libsupc++.a",
+        "libc.a",
+        "libm.a",
+        "libxos_terminal.a",
+        "libgcc.a",
+        "crtend.o",
+        "crtn.o"
+      ],
+      "linked_objects": {
+        "TestPage.cpp.o": {
+          "dependency_count": 1163,
+          "dependency_sha256": "e5042409d62ef234b17da3ddf7b2fa0950702ae764f1cc4af47bc0d63e187dc8",
+          "sha256": "1d80b724b3916c216a570fcf64d8f9b289a174e69a14a811d446c05f0909d2be"
+        },
+        "offline_viewport.cpp.o": {
+          "dependency_count": 1621,
+          "dependency_sha256": "3b030c6973aba7ebca88ebcffe2e0d739372eb685a7d151489e2fe5ab3f85379",
+          "sha256": "8b168bd9ac6ea5f32f5fbfc2a73aa0e431c7b01d0b746a9041516dc026963858"
+        }
+      },
+      "offline_page_strategy_sha256": "d6226316d22d7c94b7051d99dfb6d490395cdaa1d66177a75316200d3c9e64eb",
+      "page_owner_sha256": "22faf3e66f1377efd9893b9fc6d59020a6037a9f8b26e36b2e170051fcc5ee56",
+      "program_headers": [
+        {
+          "alignment": 4096,
+          "file_size": 44854170,
+          "flags": 5,
+          "memory_size": 44854170,
+          "type": 1,
+          "virtual_address": 1073741824
+        },
+        {
+          "alignment": 4096,
+          "file_size": 47686133,
+          "flags": 4,
+          "memory_size": 47686133,
+          "type": 1,
+          "virtual_address": 1118597120
+        },
+        {
+          "alignment": 4096,
+          "file_size": 2429000,
+          "flags": 6,
+          "memory_size": 2695344,
+          "type": 1,
+          "virtual_address": 1166286848
+        },
+        {
+          "alignment": 8,
+          "file_size": 136,
+          "flags": 4,
+          "memory_size": 264,
+          "type": 7,
+          "virtual_address": 1168715712
+        }
+      ],
+      "resources_before": [
+        129352,
+        3,
+        1
+      ],
+      "runner_sha256": "df573e8e307e0247e66bb61adf5f92bcd4db7a2993f22387037ac7314e93b532",
+      "status": "passed_subset",
+      "test_page_sha256": "c3de77d37dd2b89749186c75ba2e6e770c55a93c4a64d6e826f4b366a8263a0e",
+      "viewport_header_sha256": "77076ba769559139f1b60aad3ea81073a2ca50b86c58eb3fdff9f6ae0d0debf4",
+      "viewport_html_sha256": "23650c9002f79e7299d83be9fb59bdf108298a7e8330b7bb3db26aca4bd28174"
+    },
+    "qt": {
+      "after": [
+        129352,
+        3,
+        1
+      ],
+      "after_close": [
+        122589,
+        5,
+        3
+      ],
+      "before": [
+        129352,
+        3,
+        1
+      ],
+      "compact_scroll_limit": 222,
+      "elf_bytes": 153072808,
+      "elf_sha256": "441eabe3178468f29e511011ce4a23c3d2a9e809a7da458c18e6824a66c3347e",
+      "idle_before_close_seconds": 0,
+      "link_order": [
+        "libQt6Core.a",
+        "libWebCore.a",
+        "libPAL.a",
+        "libJavaScriptCore.a",
+        "libWTF.a",
+        "libbmalloc.a",
+        "libclarke_offline.a",
+        "libcrypto.a",
+        "libfontconfig.a",
+        "libharfbuzz-icu.a",
+        "libicudata.a",
+        "libicui18n.a",
+        "libicuuc.a",
+        "libjpeg.a",
+        "libpng.a",
+        "libsharpyuv.a",
+        "libskia_fontconfig.a",
+        "libskia_raster.a",
+        "libsqlite3.a",
+        "libwebp.a",
+        "libwebpdemux.a",
+        "libwebpmux.a",
+        "libxml2.a",
+        "libz.a",
+        "libQt6Widgets.a",
+        "libclarke_reader_xos_qpa.a",
+        "libQt6Gui.a",
+        "libharfbuzz.a",
+        "libfreetype.a",
+        "libQt6BundledZLIB.a",
+        "libm.a",
+        "libQt6BundledPcre2.a",
+        "libstdc++.a",
+        "libsupc++.a",
+        "libc.a",
+        "libxos_terminal.a",
+        "libgcc.a"
+      ],
+      "linked_objects": {
+        "TestPage.cpp.o": {
+          "dependency_count": 1163,
+          "dependency_sha256": "e5042409d62ef234b17da3ddf7b2fa0950702ae764f1cc4af47bc0d63e187dc8",
+          "sha256": "1d80b724b3916c216a570fcf64d8f9b289a174e69a14a811d446c05f0909d2be"
+        },
+        "page.cpp.o": {
+          "dependency_count": 1571,
+          "dependency_sha256": "f55f5e901e0c49f4cd82643c4c23b13457c0b0c09834568d6212eb2920e21fb2",
+          "sha256": "acc297c59781e4c6644452193c901f0bb604aa3c1169905b0d0c81541ce50306"
+        }
+      },
+      "program_headers": [
+        {
+          "alignment": 4096,
+          "file_size": 58201258,
+          "flags": 5,
+          "memory_size": 58201258,
+          "type": 1,
+          "virtual_address": 1073741824
+        },
+        {
+          "alignment": 4096,
+          "file_size": 52110943,
+          "flags": 4,
+          "memory_size": 52110943,
+          "type": 1,
+          "virtual_address": 1131945984
+        },
+        {
+          "alignment": 4096,
+          "file_size": 2794704,
+          "flags": 6,
+          "memory_size": 3140944,
+          "type": 1,
+          "virtual_address": 1184059392
+        },
+        {
+          "alignment": 16,
+          "file_size": 176,
+          "flags": 4,
+          "memory_size": 432,
+          "type": 7,
+          "virtual_address": 1186853920
+        }
+      ],
+      "qpa_sha256": "57b713e15c73bc1cb1f0ae07e42e1acf1cac329698e5c371f7faf439599efca6",
+      "qt_inputs": {
+        "BundledFreetype": "cdd43eefb03dcb8928ef4fff7c4dcc1290cc0393614d6cf84c1db7142206a6b7",
+        "BundledHarfbuzz": "51ab33f9f9544b0d4c687e6354157047d30bb0b4c66cee47fa98b48b0f946f47",
+        "BundledPcre2": "1315fa11f7cc1e6a213ff0c86f3367b8e1300f485be56b74b9dd7b53a8a5fd61",
+        "BundledZLIB": "d5d40098a120400126d416ca157fbabe9c93792f9c094d103558698831f78858",
+        "Core": "ad082e99c364abed29bb88b37073911850b14ef3d5ceb78d8aa630dfd5904ba0",
+        "Gui": "ba135f2b03fb4bc9b7dff4e6847e9718e8b0937025d21a43ba9095dc1b2c240d",
+        "Widgets": "0933079cb5d8612c6f97aae06a0d071ee6115bb6616d7e7e3be6069dbdb6fbbf",
+        "moc": "e664dc7733c0436af33fbea5b52da5e6e76c7d1cae22ad477d40953494530e53",
+        "rcc": "655fbc8074488525f5d72f8284484701670f2758b27c8523f7d6e62e9ab0f7d3"
+      },
+      "qt_port_inputs": {
+        "src/ports/qt6/cmake/Platform/XOS.cmake": "ee64863bde63ec27b35b5de358cfe79c54be33649f78fb96513acaaf22f7dcd4",
+        "src/ports/qt6/glibc/glibc_toolchain.cmake": "2c7b5b9fc323827180c71fecfca4776928ed88afb9036d6e4e04ffcaed90cc94",
+        "src/ports/qt6/glibc/xos_qpa.cmake": "7ec3d02d8b4676bb236b5a88dcfacccc86485f575ee4f258e50417f91d2ab137",
+        "src/ports/qt6/qpa/qxos.cpp": "fc447e3d44da1db842402945b82fd0d3cead45d524b60d5a55523219c158e26c",
+        "src/ports/qt6/qpa/xos.json": "c396f38dac4072ff76a4802b68ae198c62a8d3f01a000b735cd0eaa79b86eda0",
+        "src/ports/qt6/runtime/qeventdispatcher_xos.cpp": "03b60fc54b6b319cab70a2c7d0c1279358ce2d71e8ae54dfa9ad4238fdd0f6f0",
+        "src/ports/qt6/runtime/qeventdispatcher_xos_p.h": "6a8148f33fde8a99c02f6488f61c91ac5810551d1ff36acd5f75a77a0d80f5c1",
+        "src/ports/qt6/runtime/qmutex_xos.cpp": "5a4d6ce8b955d719461b547154f5a4ba31b0e7bb2efc856256764fa6f36f198a",
+        "src/ports/qt6/runtime/unsupported_posix.cpp": "460e4962ebf25153d9a0f350d5faf73fd3025a02cccfdaffd4679f6fd88d14dc",
+        "src/ports/qt6/runtime/wake_gate.hpp": "6a533be9aeedb77fff7254acd4f0b0e90e38b90140c746d6290eee333d1b88d2",
+        "src/ports/qt6/source_lock.json": "f37d1f82234b71066d59dd704febf86ba59762bce53021ef0ef0774709c6ed04",
+        "src/shared/include/xos/abi_types.hpp": "498cd9e67dd81cc7919733f4531892a4d74ed7d75745e5263fa1bc448fa5f2e3",
+        "src/shared/include/xos/application_file_abi.hpp": "1d2d26a5552bbfdebf8afce586b81665ace36f1a577650a08c816dc45358c898",
+        "src/shared/include/xos/audio_abi.hpp": "f83de889acf4a9fc5c3b4b214391f398a5f895c1fb82ec23f8a8c96066ce5be2",
+        "src/shared/include/xos/catalog_abi.hpp": "334e1473a39983a0f2d5cc521d5ce5d01dddaf1e26e0e4473dd440dafd3221b4",
+        "src/shared/include/xos/device_abi.hpp": "63d2f008bfe4ba43a0067ab931c67f25aebcdce65a54095eca463d7e8bdb5ed5",
+        "src/shared/include/xos/display_abi.hpp": "b4ca1ee283de2e59ac2a5acbcdf618f19bcdd44a038f6219d638e71393a88fb8",
+        "src/shared/include/xos/dynamic_abi.hpp": "01db9fe156a0276bd479a5b48b309933a78669a66b0d8d4f5e9949e8f0ada1d8",
+        "src/shared/include/xos/dynamic_startup_abi.h": "a3f1bd01da4ba1f7513fe867a1353397f16d77aa45b260ced4309b763a3b3a31",
+        "src/shared/include/xos/execution_domain_abi.hpp": "c84563f491aebff7ba88f247beb76598eb6e46f70d4a9b6ad42bf7b5956e035e",
+        "src/shared/include/xos/file_abi.hpp": "7bbb3de7512cc1063c0651f91118cbb5048a3b75814bc1021012b5be7a489353",
+        "src/shared/include/xos/fork_control_abi.h": "b181eb6f21430f82ab6a78ce7b763a320b5bb6c222d0736ece56bd9c01744613",
+        "src/shared/include/xos/interactium_abi.hpp": "dfec168d53edfee55754337dd8e00feb6ffa52deee46435e87ec80e3271f5318",
+        "src/shared/include/xos/interactium_control_abi.hpp": "109548c51c4e61ab77457431df9be8fc724d0113f9b33a5d5977c60374f6358f",
+        "src/shared/include/xos/ipc_peer_budget_abi.hpp": "84173cf0706c144dc3246bcfc03c435119d11825405063744a80ae7a87d815b1",
+        "src/shared/include/xos/ipc_v1_abi.hpp": "2302a161ee47960ec71da7136e4792b4c36809eeee68301ac6800d54d32296b9",
+        "src/shared/include/xos/launch_control_abi.h": "b8e32d0971b10d35efe7c5f857f076fb1ed6f6782b2e6b1ff3ae4201a1ae371d",
+        "src/shared/include/xos/net_abi.hpp": "37a91aab5559380762bcbbb4b0c1e73fc936073e5ca014fb601ef107c3526352",
+        "src/shared/include/xos/net_service_abi.hpp": "8cc9f5d448509aa95317edcf830b7d7e7840fceb16aa6a79f4e02c3be105a81b",
+        "src/shared/include/xos/observation_abi.hpp": "4dbdb29840a515da2e792d30b3d28264e384992fa8841c839277131d69f1920e",
+        "src/shared/include/xos/observation_service_abi.hpp": "501bd42b2cf1dbf21ca5df082fbe4653c9aa1f88e1be190a8cb192eb09a851c8",
+        "src/shared/include/xos/pcm_service_abi.hpp": "0901c777f2b759b46b2cd0da5e781d6ea01c82251e66454c3ec9013fd52cdc41",
+        "src/shared/include/xos/pipe_capacity.h": "628165804bc351d5f0fc139ffeb9ee1e8a0a8d36c3186f78b1d5d9308bde927c",
+        "src/shared/include/xos/process_abi.hpp": "ff8a0be04948a91305e5ed77c02abef2e0e0e00dca25a5c95afae47674dad993",
+        "src/shared/include/xos/process_budget_abi.hpp": "f675a96babf6c081c19e2138864b59b933726fda04e3c5a2302c63373b8bd3b1",
+        "src/shared/include/xos/resource_capacity.h": "b9ae60fa5c7647e0429fcac170752a93d142d0873a9eacb40662d7dd35a60544",
+        "src/shared/include/xos/resource_limits.h": "1135be5e350d986ae1143db4e311a9b3cd1edfa155ff85f306c12988afc076a3",
+        "src/shared/include/xos/resource_profile.h": "860f7617ac0f70478746e666bcbc666c5006a86daa8baf1a90ac5d6f5549af27",
+        "src/shared/include/xos/startup_fd_capacity.h": "0ede97a5bff04e5dbc70fd7182a454e70f6eaa1da47d446b205269092cb8ab24",
+        "src/shared/include/xos/terminal_abi.hpp": "ed6087dda8d402f1ea36f5fadd36b97d9e3ce759d234479ec1c0ff36593607c7",
+        "src/shared/include/xos/thread_abi.hpp": "72b078abf973c9b9c6b2be8433b1340c9bd35622df48f97e562fcf0295719228",
+        "src/shared/include/xos/vm_abi.hpp": "9c0d56d66f8c4c004cfbf3f6ea007b503dae4a53f2022beca724b0faa1558024",
+        "src/user/include/xos/application_budget.hpp": "46a18a9bfe170c77c44dcdd538a58942056a3dfd6c72e8768380d1fa0b7a567d",
+        "src/user/include/xos/application_file.hpp": "261d2a122b0d6cc644eea3ea38f0a9206322af4191bb4659e960579dbc914323",
+        "src/user/include/xos/audio_client.hpp": "ae1ca24dfd2eb4926408d0441c0ffe8a24daf6db34e8ebf0e51c30ffcd10f85e",
+        "src/user/include/xos/channel_io.hpp": "a8123186b82dfb974891fb66a3e1f3b568c353bdcb8720b52064ef609a138be9",
+        "src/user/include/xos/device.hpp": "83d708fa7bef3967223b45d5ea3597d7e51588ee4f54e0b0a6efe7fd54fc7c94",
+        "src/user/include/xos/display_client.hpp": "fa44cbe085cbe779115b8c669f0f659b4769b3b503d13fa96b708ba7eb95fe92",
+        "src/user/include/xos/distribution_startup.hpp": "a4bc4fd99610bb0d1beaf37efc0c6599bbb63952485ff1cbb00d240607088441",
+        "src/user/include/xos/dynamic.hpp": "269c57f63a62c6d4bd4f36386d17200137af65815fa3f5d989546f335583313c",
+        "src/user/include/xos/dynamic_elf.hpp": "ae7155bf1d8709b3d02646742813b6d9149176bb0558dc3e2893c3a56a19015a",
+        "src/user/include/xos/dynamic_launch.hpp": "242e1cd16e5ac81bd9702ee0f43c97bf1ba764eedc332dacdeb08cdd257e6976",
+        "src/user/include/xos/elf.hpp": "35b75041d1db4ca87f2cfa26d52a0f9b701e9ca2ef6eceb151a5e5250d83369d",
+        "src/user/include/xos/execution.hpp": "1da5993a6ee873e56ae7533aa85221ac5c27d6c86c1ccc69719b3e702c000a08",
+        "src/user/include/xos/execution_domain.hpp": "ebb415d5352c7e63d8b6974fa771d41e9651cd9c66cd26298b576546f689919a",
+        "src/user/include/xos/fault_sha256.hpp": "c07431c54219e94eb06cb290761c7f58b5c729bc0ddae3f80867605133f78bf3",
+        "src/user/include/xos/file_client.hpp": "9164426304f766a0a2fef658f4cc44ecde1da3188bb91e10c39b747e6f660320",
+        "src/user/include/xos/file_page_cache.hpp": "5b3be11e9236a27fd5dee81c9dba7ea5ad0fbe37780ceec64f22e95884e612e9",
+        "src/user/include/xos/file_ui.hpp": "75c897ac24bfaeb3cf61d01114070903cefc94e61670a55c939eff472b4693b1",
+        "src/user/include/xos/interactium_client.hpp": "459da28a1e324d100e90428883f58e0b4234f9a416709b3e04a7616515afd4b8",
+        "src/user/include/xos/interactium_control.hpp": "58f1b2c7f1ceebbdc81c71f20e3082de75107e8a29ee0546131d15bc15e4d479",
+        "src/user/include/xos/ipc_v1.hpp": "046be085e5c7a68f938db2f1cb96adc5b0471c4c1ec4e72a060c2667dc8d7aa2",
+        "src/user/include/xos/launch_control.hpp": "6478a92d0d90b98acbf14609fb5b67fcf8cb7f591082ae6d581812a25d2d0144",
+        "src/user/include/xos/libc_runtime.hpp": "e34dec38cba10c0fc10872d108a60a44e4a7ddf8461e439cb7d50b090af8c6af",
+        "src/user/include/xos/mixed_wait.hpp": "c547860200f0fdfcf3ece4eaf3d6afc577cb54b2bad512fd32e4815a4a799bf4",
+        "src/user/include/xos/mixed_wait_fd.hpp": "e685cbfdafc6eadb5d224e7f70bbf9148f527f0b1c25548329486d55cc2bde8e",
+        "src/user/include/xos/net_client.hpp": "01736b55df352585da5064d688ce2a376ca3a78e6ec29d29d000a58bab601f8f",
+        "src/user/include/xos/net_service_client.hpp": "4a1b7d11352c2d0153029973ce911c4f0dd39bd56e56e1843b81671f2e552598",
+        "src/user/include/xos/net_transport.hpp": "c6b7afd522b7cc930e9a21f1688d47a9d6caaba113d91d6ee39327224ed9b119",
+        "src/user/include/xos/observation.hpp": "4f44d261b4e9975d18f6b03ab74effcbbfb847513aa7c27b9b05be278fa90f20",
+        "src/user/include/xos/observation_sources.hpp": "e6d4d369ed859b30a1be0cc27f0d81751dbf314b979871d6f8433c1b3f0d318c",
+        "src/user/include/xos/pcm_client.hpp": "01fc3ca65daa08c416d3c083485c4bbe6de85c2c5a68630b183216efc5db3bce",
+        "src/user/include/xos/read_chunks.hpp": "07fa4bb4b9c09d6eaceaa42bfbd0c94c40a29e8164dadaa5dbd2746c19529412",
+        "src/user/include/xos/resource_observation.hpp": "b761fb02208976cea5112d88ba60b7736fa713aa92c33035fd83ea072d60edf6",
+        "src/user/include/xos/runtime_lock.hpp": "62cec2b28a59e0ffc4e669fc2cbf1be51437a71abe335165d1ec74636aded8a9",
+        "src/user/include/xos/sdk.hpp": "ed8b321228060c2d907d6d0b86e94edbd14ab20cf4f02c856741d04b4aeb7024",
+        "src/user/include/xos/slot_array.hpp": "4724c945bf7deeae95bd64b1feed3d85010434ff317de870fdafcd8feda99f80",
+        "src/user/include/xos/spawn.hpp": "ebb465864013b7661f90e287245190afcf25ec7184cd8d57b8752e59d158c2e8",
+        "src/user/include/xos/terminal_client.hpp": "1e77dc1316c8b4c69c44acb04831456030185f2d19edd4506b958cbc0a2758a4",
+        "src/user/include/xos/terminal_control.hpp": "87b9396a73720cfec04bdeb55d20c5fa53078f278aa1134cc1977f09b0503c44",
+        "src/user/include/xos/text.hpp": "a3f49f5028c1566dda445b1e712ea4210350d85aa93ec09478cf16111823b37f",
+        "src/user/include/xos/thread_core.hpp": "ea1246711d1aecdea3bfe146ddc49af37ba6ff4730bc207663967cbc7e40cc7b",
+        "src/user/include/xos/tls.hpp": "c67cb8d2caea4f4da7ed44db61f26fba3ad20bc0f4f53e79d8ae752797d2e6e7",
+        "src/user/include/xos/unicode_width_data.hpp": "9e57137d6b1f67774805219b2170d3ef4638b180401ed18ac89fa3610cdb5c11",
+        "src/user/include/xos/vm.hpp": "ff01b9065da3b5f318863a2f1aad7e5d60eb4d1899e309e8618c64a5ddde3a64"
+      },
+      "qt_ui_sha256": "4ea052ed63a30af0e097bf7a3f056588c74cffa7e9bed08defdb4856a5e91b6c",
+      "runner_sha256": "883289fdc267d3e108ed76f92281df5b9c3798d5bb715ba7996016fe2a3c85c7",
+      "scanout_checks": [
+        "atlas",
+        "cleared",
+        "compact",
+        "expanded",
+        "footer",
+        "home",
+        "marked",
+        "refocused",
+        "scrolled"
+      ],
+      "sources": {
+        "src/ports/aurora_desktop/glibc/widgets_kit.py": "3011a0ee301d9340b45f8af0cc83e0e43d8bcd634fc6360daf0da9a50e072d59",
+        "src/ports/qt6/quick/build_app.py": "39184fbd1dfa693161a6a111d56faa0e1681dff3a68b1c80b5d6f91d0c53bdb0",
+        "src/ports/qt6/quick/quick_kit.py": "643a028b56b6663365a9138d169e7dabec1b9e9ca5d319d89b86182a0bc0689d",
+        "src/ports/webkit/page/build_platform.py": "7db3d5ab31a3e48a949e03ec0ca411b1aa38e308118f7a68b9ad779686cc6da7",
+        "src/ports/webkit/page/compile_webcore.py": "16f729eaa1da2d54e0b79c6d91eccd9f193ca997c6269743052d064421deae7f",
+        "src/ports/webkit/page/link_local_page.py": "dc9433928e0f7ae1fd18b60ad794a64b9304b64676656216701dd58f9863facf",
+        "src/ports/webkit/page/link_qt_viewport.py": "58173b0a7bae16cfda0e56c348d3ba56d11575dccfcb029e9f3a37ade50f1748",
+        "src/ports/webkit/page/offline_page_strategy.hpp": "d6226316d22d7c94b7051d99dfb6d490395cdaa1d66177a75316200d3c9e64eb",
+        "src/ports/webkit/page/offline_platform/offline_fonts.hpp": "6eec14fbd50873165b7732e85b98fa877406e42bdb2e1776a9405e99809a1e99",
+        "src/ports/webkit/page/offline_platform/page_options.hpp": "98ab67f70c2eadc32922f14d578b22e7b42ab2caa79f40e3e9832dc5c4b7f115",
+        "src/ports/webkit/page/offline_viewport.hpp": "77076ba769559139f1b60aad3ea81073a2ca50b86c58eb3fdff9f6ae0d0debf4",
+        "src/ports/webkit/page/qt_viewport/CMakeLists.txt": "16d990a120b3146ff742da91fe7ae4b6174cabbc38adaf94d7e4c0ab43942e21",
+        "src/ports/webkit/page/qt_viewport/main.cpp": "590de215d382ae5029c81e47e2873699e5b147634c9bd0829d7b9583c1914e48",
+        "src/ports/webkit/page/qt_viewport/page.cpp": "8066e37e2a100d9f5f0355dae1917701504fcf50156b0bd9a2f991bdca10554f",
+        "src/ports/webkit/page/qt_viewport/page.hpp": "3261d2e7f033bd1b246cbb68e598859ccc0f2e457d598fdaef2c1e26709f8637",
+        "src/ports/webkit/page/qt_viewport/view.hpp": "521b0310e43c889e0c98aea82e7148a02b960b85c412c6c7a098f5a2fbae1dcc",
+        "src/ports/webkit/page/record_archive.py": "91a80f98451e8047de5449904f7a5c146634423b9ac10dc2f40da2654a2f997a",
+        "tests/fixtures/webkit/viewport.html": "23650c9002f79e7299d83be9fb59bdf108298a7e8330b7bb3db26aca4bd28174"
+      },
+      "status": "passed_offline_viewport",
+      "thread_budget": 16,
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343",
+      "widgets_target_sha256": "1fe9643209b7af3b000eb1b798d810cbf4a1e54439f998e3c25bed5443d92a7a",
+      "with_display": [
+        122589,
+        5,
+        3
+      ]
+    }
+  },
+  "host_checks": {
+    "pattern": "webkit_*test.py",
+    "tests_passed": 115,
+    "wall_seconds": 12.867
+  },
+  "input_profile": {
+    "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+    "sdk_profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+    "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+    "source_archive_sha256": "f3284e19e47fcb5ac8c63c2e1c113dbd65b2423eb8a545f5b345707829004f56"
+  },
+  "platform": {
+    "builder_sha256": "7db3d5ab31a3e48a949e03ec0ca411b1aa38e308118f7a68b9ad779686cc6da7",
+    "compiler_recipe_sha256": "16f729eaa1da2d54e0b79c6d91eccd9f193ca997c6269743052d064421deae7f",
+    "font_sha256": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954",
+    "library": {
+      "bytes": 162718,
+      "members": 7,
+      "sha256": "309fd7906b626762514969b6cd6442c961ad2df0bdab06998ff9a63ad46ffaa5"
+    },
+    "qtbase_archive_sha256": "56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80",
+    "qtbase_files": {
+      "PSL-LICENSE.txt": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+      "psl_data.cpp": "f5329f4ea59693b8af09ae8b672ad030cee4462f922ee47b90ffdab2920d4ab9",
+      "src/LICENSE.chromium": "1d7f52747a9169751cdf2641a8299c0098e9ecdf9429296ffd55bdb14c9ed5b3",
+      "src/lookup_string_in_fixed_set.c": "f7837e035486e6fc62fd897525f2f7abd8d8b50c4c696ba686205ebaace0bbc5"
+    },
+    "sources": {
+      "certificate_coder.cpp": "dca3372b6bdd9c53d68851e5a8c44cd08400a104e9d327d29d27654fce8a4be2",
+      "graphics_layer.cpp": "ced3413839c36a0154d5ee76025216cfab3298cd7dd360635f68d8cce8c55b20",
+      "offline_cookies.cpp": "a8ccbd28810686808c9764fc5e25ed2bb178f0e3e2770f4cac6c1ff1570e1317",
+      "offline_fonts.cpp": "6f9b75e7fe15e2c1f1a12d57685ef6d9092ff2211d9f2fcebeb4c4934290834a",
+      "offline_fonts.hpp": "6eec14fbd50873165b7732e85b98fa877406e42bdb2e1776a9405e99809a1e99",
+      "offline_loader.cpp": "814e3955b7e6ad0e81344c87bd8cd10cf64096f64f56b5a87f32e91773578e3f",
+      "page_options.hpp": "98ab67f70c2eadc32922f14d578b22e7b42ab2caa79f40e3e9832dc5c4b7f115",
+      "public_suffix.cpp": "9065890ff357687d43447a455a64ec472a12053bcc27efa86b4e4c15eb2d0ccb",
+      "public_suffix.hpp": "982780198bd541baad0d498e5df26f729222b0078c4663826b1cff7291c7e138",
+      "public_suffix_store.cpp": "f95f8751d775db972a93a31ebff126ad287e411c1b01569923cb6c774220a333"
+    }
+  },
+  "qt_after_close_order_change": {
+    "elf_sha256": "3315879124fbf0aef0d9921e61d18a5342aaa93eee620d7f710c7e2c461691c9",
+    "exit": {
+      "fault_vector": 13,
+      "post_exit_baseline": "not_run",
+      "reclaimed_pages": 31963,
+      "status": "failed"
+    },
+    "other_runs": [
+      {
+        "after": [
+          129352,
+          3,
+          1
+        ],
+        "after_close": [
+          122589,
+          5,
+          3
+        ],
+        "before": [
+          129352,
+          3,
+          1
+        ],
+        "compact_scroll_limit": 222,
+        "scanouts_checked": [
+          "atlas",
+          "cleared",
+          "compact",
+          "expanded",
+          "footer",
+          "home",
+          "marked",
+          "refocused",
+          "scrolled"
+        ],
+        "serial": "qt_before_idle_1.serial.log.gz",
+        "status": "passed_offline_viewport",
+        "with_display": [
+          122589,
+          5,
+          3
+        ]
+      },
+      {
+        "after": [
+          129352,
+          3,
+          1
+        ],
+        "after_close": [
+          122589,
+          5,
+          3
+        ],
+        "before": [
+          129352,
+          3,
+          1
+        ],
+        "compact_scroll_limit": 222,
+        "scanouts_checked": [
+          "atlas",
+          "cleared",
+          "compact",
+          "expanded",
+          "footer",
+          "home",
+          "marked",
+          "refocused",
+          "scrolled"
+        ],
+        "serial": "qt_before_idle_2.serial.log.gz",
+        "status": "passed_offline_viewport",
+        "with_display": [
+          122589,
+          5,
+          3
+        ]
+      }
+    ],
+    "runner_sha256": "1beb3c5cd5d9ca5c2c9068e5e3c4d0d37bd3dd04d9760497988b7a2b6e912bbd",
+    "scanouts_checked": [
+      "atlas",
+      "cleared",
+      "compact",
+      "expanded",
+      "footer",
+      "home",
+      "marked",
+      "refocused",
+      "scrolled"
+    ],
+    "status": "failed"
+  },
+  "qt_before_fix": {
+    "close": {
+      "fault_vector": 13,
+      "post_exit_baseline": "not_run",
+      "reclaimed_pages": 31962,
+      "status": "failed"
+    },
+    "elf_sha256": "9cb9b56e978d9768d8f67e4cec75f79445ab5324683dcf6f511d0c2d164e8e94",
+    "runner_sha256": "1beb3c5cd5d9ca5c2c9068e5e3c4d0d37bd3dd04d9760497988b7a2b6e912bbd",
+    "same_elf_repeat": {
+      "after": [
+        129352,
+        3,
+        1
+      ],
+      "after_close": [
+        122589,
+        5,
+        3
+      ],
+      "before": [
+        129352,
+        3,
+        1
+      ],
+      "compact_scroll_limit": 222,
+      "scanouts_checked": [
+        "atlas",
+        "cleared",
+        "compact",
+        "expanded",
+        "footer",
+        "home",
+        "marked",
+        "refocused",
+        "scrolled"
+      ],
+      "serial": "qt_prior_repeat.serial.log.gz",
+      "status": "passed_offline_viewport",
+      "with_display": [
+        122589,
+        5,
+        3
+      ]
+    },
+    "scanouts_checked": [
+      "atlas",
+      "cleared",
+      "compact",
+      "expanded",
+      "footer",
+      "home",
+      "marked",
+      "refocused",
+      "scrolled"
+    ],
+    "status": "failed"
+  },
+  "qt_repeats": [
+    {
+      "after": [
+        129352,
+        3,
+        1
+      ],
+      "after_close": [
+        122589,
+        5,
+        3
+      ],
+      "before": [
+        129352,
+        3,
+        1
+      ],
+      "compact_scroll_limit": 222,
+      "idle_before_close_seconds": 15,
+      "scanouts_checked": [
+        "atlas",
+        "cleared",
+        "compact",
+        "expanded",
+        "footer",
+        "home",
+        "marked",
+        "refocused",
+        "scrolled"
+      ],
+      "serial": "qt_repeat_1.serial.log.gz",
+      "status": "passed_offline_viewport",
+      "with_display": [
+        122589,
+        5,
+        3
+      ]
+    },
+    {
+      "after": [
+        129352,
+        3,
+        1
+      ],
+      "after_close": [
+        122589,
+        5,
+        3
+      ],
+      "before": [
+        129352,
+        3,
+        1
+      ],
+      "compact_scroll_limit": 222,
+      "idle_before_close_seconds": 25,
+      "scanouts_checked": [
+        "atlas",
+        "cleared",
+        "compact",
+        "expanded",
+        "footer",
+        "home",
+        "marked",
+        "refocused",
+        "scrolled"
+      ],
+      "serial": "qt_repeat_2.serial.log.gz",
+      "status": "passed_offline_viewport",
+      "with_display": [
+        122589,
+        5,
+        3
+      ]
+    }
+  ],
+  "qt_thread_diagnostic": {
+    "condition": "establishHandle returned false",
+    "elf_sha256": "eefdfa05a5208955c12395fa9b53b6ecda7626437d0e81b75f3dae0043dca308",
+    "link_change": "abort wrapper logging its return address before calling abort",
+    "return_address": "0x41f4df96",
+    "source": "Source/WTF/wtf/Threading.cpp:281",
+    "status": "diagnostic_only",
+    "symbol": "WTF::Thread::create"
+  },
+  "system": {
+    "build_id": "ee6a216738edaae9",
+    "iso_sha256": "c55b32d5d6e918b68aa4b73701d4defc8d5005e9d75df8218b401b794a79bc9b",
+    "qemu_version": "QEMU emulator version 11.1.2",
+    "system_manifest_sha256": "b17cc2f07a7aef141b6d449291c73cc8dfac5bd5280ac2e89b6c0b17e62eaf4c"
+  }
+}

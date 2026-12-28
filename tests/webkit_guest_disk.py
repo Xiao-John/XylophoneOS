@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Read back the two fixed ClarkE layouts on a fresh create_fat32 work disk."""
+"""Read back ClarkE's fixed probe layouts, including the optional offline font."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -8,11 +8,15 @@ import struct
 
 probe_path = '/PROBE.ELF'
 page_paths = ('/PAGE.ELF', '/PAGE.HTML', '/WRONG.HTML')
+font_path = '/DEJAVU.TTF'
+viewport_path = '/VIEW.HTM'
 short_names = {
     probe_path: b'PROBE   ELF',
     page_paths[0]: b'PAGE    ELF',
     page_paths[1]: b'PAGE~1  HTM',
     page_paths[2]: b'WRONG~1 HTM',
+    font_path: b'DEJAVU  TTF',
+    viewport_path: b'VIEW    HTM',
 }
 
 
@@ -83,7 +87,8 @@ def file_digest(stream, table, first, clusters, cluster, size):
 
 def fat_readback(disk: Path, expected: dict[str, tuple[int, str]]) -> dict[str, str]:
     """Check the ordered guest paths, byte lengths and SHA-256s before boot."""
-    if tuple(expected) not in ((probe_path,), page_paths):
+    if tuple(expected) not in ((probe_path,), page_paths, (probe_path, font_path), (*page_paths, font_path),
+                               (probe_path, font_path, viewport_path)):
         raise ValueError('unexpected ClarkE work disk paths or order')
     observed = {}
     with disk.open('rb') as stream:

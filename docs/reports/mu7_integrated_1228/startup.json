@@ -1,0 +1,2259 @@
+{
+  "controller": "/usr/bin/mobius-session.elf",
+  "cpus": 1,
+  "host_cpus": 10,
+  "qemu": "QEMU emulator version 11.1.2",
+  "samples": [
+    {
+      "after_logout": [
+        {
+          "after_s": 0.0,
+          "ipc": {
+            "at_ns": 213930000000,
+            "backing_pages": 0,
+            "calls": 0,
+            "delivered": 0,
+            "endpoints": 0,
+            "grants": 0,
+            "mapped_pages": 0,
+            "mappings": 0,
+            "notifications": 0,
+            "queued": 0,
+            "wait_sets": 0
+          },
+          "mobius": {
+            "attached": 0,
+            "drawables": 0,
+            "grants": 0,
+            "pending_inputs": 0,
+            "sampled_at_ns": 214050000000,
+            "sessions": 0,
+            "windows": 0
+          },
+          "resources": [
+            122664,
+            4,
+            2
+          ]
+        }
+      ],
+      "after_services": [
+        {
+          "after_s": 0.0,
+          "ipc": {
+            "at_ns": 214380000000,
+            "backing_pages": 0,
+            "calls": 0,
+            "delivered": 0,
+            "endpoints": 0,
+            "grants": 0,
+            "mapped_pages": 0,
+            "mappings": 0,
+            "notifications": 0,
+            "queued": 0,
+            "wait_sets": 0
+          },
+          "resources": [
+            129427,
+            2,
+            0
+          ]
+        }
+      ],
+      "baseline": {
+        "ipc": {
+          "at_ns": 1780000000,
+          "backing_pages": 0,
+          "calls": 0,
+          "delivered": 0,
+          "endpoints": 0,
+          "grants": 0,
+          "mapped_pages": 0,
+          "mappings": 0,
+          "notifications": 0,
+          "queued": 0,
+          "wait_sets": 0
+        },
+        "resources": [
+          129427,
+          2,
+          0
+        ]
+      },
+      "durations_wall_s": {
+        "demo": 51.387,
+        "demo_to_ready": 51.15,
+        "demo_to_start": 48.637,
+        "desktop": 48.219,
+        "desktop_to_ready": 48.084,
+        "desktop_to_start": 42.331,
+        "notes": 59.461,
+        "notes_to_key": 59.611,
+        "notes_to_ready": 59.395,
+        "notes_to_start": 55.227,
+        "reopened": 61.319,
+        "reopened_to_key": 61.448,
+        "reopened_to_ready": 61.257,
+        "reopened_to_start": 57.035,
+        "session_to_logout": 227.445
+      },
+      "editor_dispatch_ns": {
+        "notes": 10000000,
+        "reopened": 0
+      },
+      "elapsed_wall_s": {
+        "demo_opening": 50.432,
+        "demo_ready": 99.987,
+        "demo_scanout": 100.224,
+        "demo_selected": 48.837,
+        "demo_started": 97.474,
+        "desktop_ready": 48.084,
+        "desktop_scanout": 48.219,
+        "desktop_started": 42.331,
+        "logout": 227.445,
+        "notes_input": 160.474,
+        "notes_opening": 102.715,
+        "notes_ready": 160.258,
+        "notes_scanout": 160.324,
+        "notes_selected": 100.863,
+        "notes_started": 156.09,
+        "reopened_input": 224.561,
+        "reopened_opening": 164.868,
+        "reopened_ready": 224.37,
+        "reopened_scanout": 224.432,
+        "reopened_selected": 163.113,
+        "reopened_started": 220.148,
+        "survivor_scanout": 162.51
+      },
+      "host_load": [
+        {
+          "event": "before_disk_check",
+          "load_1m": 14.776,
+          "wall_s": 0.0
+        },
+        {
+          "event": "desktop_started",
+          "load_1m": 17.779,
+          "wall_s": 49.487
+        },
+        {
+          "event": "desktop_ready",
+          "load_1m": 17.566,
+          "wall_s": 55.241
+        },
+        {
+          "event": "desktop_scanout",
+          "load_1m": 17.566,
+          "wall_s": 55.373
+        },
+        {
+          "event": "demo_selected",
+          "load_1m": 17.566,
+          "wall_s": 55.992
+        },
+        {
+          "event": "demo_opening",
+          "load_1m": 17.566,
+          "wall_s": 57.587
+        },
+        {
+          "event": "demo_started",
+          "load_1m": 17.401,
+          "wall_s": 104.628
+        },
+        {
+          "event": "demo_ready",
+          "load_1m": 17.85,
+          "wall_s": 107.142
+        },
+        {
+          "event": "demo_scanout",
+          "load_1m": 17.85,
+          "wall_s": 107.379
+        },
+        {
+          "event": "notes_selected",
+          "load_1m": 17.85,
+          "wall_s": 108.018
+        },
+        {
+          "event": "notes_opening",
+          "load_1m": 17.621,
+          "wall_s": 109.87
+        },
+        {
+          "event": "notes_started",
+          "load_1m": 16.617,
+          "wall_s": 163.245
+        },
+        {
+          "event": "notes_ready",
+          "load_1m": 17.688,
+          "wall_s": 167.413
+        },
+        {
+          "event": "notes_scanout",
+          "load_1m": 17.688,
+          "wall_s": 167.479
+        },
+        {
+          "event": "notes_input",
+          "load_1m": 17.688,
+          "wall_s": 167.629
+        },
+        {
+          "event": "survivor_scanout",
+          "load_1m": 17.713,
+          "wall_s": 169.665
+        },
+        {
+          "event": "reopened_selected",
+          "load_1m": 17.713,
+          "wall_s": 170.268
+        },
+        {
+          "event": "reopened_opening",
+          "load_1m": 17.713,
+          "wall_s": 172.024
+        },
+        {
+          "event": "reopened_started",
+          "load_1m": 18.458,
+          "wall_s": 227.307
+        },
+        {
+          "event": "reopened_ready",
+          "load_1m": 18.021,
+          "wall_s": 231.526
+        },
+        {
+          "event": "reopened_scanout",
+          "load_1m": 18.021,
+          "wall_s": 231.587
+        },
+        {
+          "event": "reopened_input",
+          "load_1m": 18.021,
+          "wall_s": 231.716
+        },
+        {
+          "event": "logout",
+          "load_1m": 18.021,
+          "wall_s": 234.6
+        },
+        {
+          "event": "after_disk_check",
+          "load_1m": 17.138,
+          "wall_s": 237.137
+        }
+      ],
+      "initial_disk_sha256": "60971885930c4e43123e3a120eb9dd35b3cd20d1ec623af21a5bd8fbd4fac2d9",
+      "later_frame_reports": 6,
+      "launches": [
+        {
+          "generation": 1,
+          "id": "friends.qt_demo",
+          "pid": 14
+        },
+        {
+          "generation": 1,
+          "id": "xos.notes",
+          "pid": 15
+        },
+        {
+          "generation": 1,
+          "id": "xos.notes",
+          "pid": 16
+        }
+      ],
+      "online_cpus": 1,
+      "reported_frame_ns": [
+        70000000,
+        70000000,
+        110000000,
+        90000000,
+        30000000,
+        60000000,
+        130000000,
+        20000000,
+        70000000,
+        30000000,
+        80000000,
+        50000000,
+        40000000,
+        60000000,
+        90000000,
+        50000000,
+        120000000,
+        110000000,
+        290000000,
+        170000000,
+        40000000,
+        30000000,
+        230000000,
+        70000000,
+        80000000,
+        30000000,
+        20000000,
+        40000000,
+        20000000,
+        150000000,
+        30000000,
+        40000000,
+        80000000,
+        70000000,
+        40000000,
+        90000000,
+        100000000,
+        130000000,
+        50000000,
+        30000000,
+        160000000,
+        170000000,
+        40000000,
+        30000000
+      ],
+      "reported_rects": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        4,
+        1,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        4,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "reported_stride_bytes": [
+        1280,
+        1440,
+        1280,
+        1440,
+        1440,
+        1440,
+        1280,
+        1280,
+        1280,
+        1440,
+        1280,
+        1280,
+        1280,
+        1280,
+        1440,
+        1440,
+        1440,
+        1440,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        1440,
+        1440,
+        1440,
+        1280,
+        1280,
+        1440,
+        1280,
+        1440,
+        1440,
+        1440,
+        1440,
+        2696,
+        2696,
+        2696,
+        2696
+      ],
+      "sample": "1",
+      "scanouts": [
+        "desktop",
+        "demo",
+        "notes",
+        "survivor",
+        "reopened"
+      ],
+      "status": "passed",
+      "with_graphics": {
+        "ipc": {
+          "at_ns": 2660000000,
+          "backing_pages": 0,
+          "calls": 0,
+          "delivered": 0,
+          "endpoints": 0,
+          "grants": 0,
+          "mapped_pages": 0,
+          "mappings": 0,
+          "notifications": 0,
+          "queued": 0,
+          "wait_sets": 0
+        },
+        "mobius": {
+          "attached": 0,
+          "drawables": 0,
+          "grants": 0,
+          "pending_inputs": 0,
+          "sampled_at_ns": 2790000000,
+          "sessions": 0,
+          "windows": 0
+        },
+        "resources": [
+          122664,
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "after_logout": [
+        {
+          "after_s": 0.0,
+          "ipc": {
+            "at_ns": 228900000000,
+            "backing_pages": 0,
+            "calls": 0,
+            "delivered": 0,
+            "endpoints": 0,
+            "grants": 0,
+            "mapped_pages": 0,
+            "mappings": 0,
+            "notifications": 0,
+            "queued": 0,
+            "wait_sets": 0
+          },
+          "mobius": {
+            "attached": 0,
+            "drawables": 0,
+            "grants": 0,
+            "pending_inputs": 0,
+            "sampled_at_ns": 229030000000,
+            "sessions": 0,
+            "windows": 0
+          },
+          "resources": [
+            122664,
+            4,
+            2
+          ]
+        }
+      ],
+      "after_services": [
+        {
+          "after_s": 0.0,
+          "ipc": {
+            "at_ns": 229380000000,
+            "backing_pages": 0,
+            "calls": 0,
+            "delivered": 0,
+            "endpoints": 0,
+            "grants": 0,
+            "mapped_pages": 0,
+            "mappings": 0,
+            "notifications": 0,
+            "queued": 0,
+            "wait_sets": 0
+          },
+          "resources": [
+            129427,
+            2,
+            0
+          ]
+        }
+      ],
+      "baseline": {
+        "ipc": {
+          "at_ns": 1590000000,
+          "backing_pages": 0,
+          "calls": 0,
+          "delivered": 0,
+          "endpoints": 0,
+          "grants": 0,
+          "mapped_pages": 0,
+          "mappings": 0,
+          "notifications": 0,
+          "queued": 0,
+          "wait_sets": 0
+        },
+        "resources": [
+          129427,
+          2,
+          0
+        ]
+      },
+      "durations_wall_s": {
+        "demo": 61.885,
+        "demo_to_ready": 61.641,
+        "demo_to_start": 59.284,
+        "desktop": 49.454,
+        "desktop_to_ready": 49.323,
+        "desktop_to_start": 41.602,
+        "notes": 78.957,
+        "notes_to_key": 79.085,
+        "notes_to_ready": 78.888,
+        "notes_to_start": 69.543,
+        "reopened": 74.796,
+        "reopened_to_key": 74.932,
+        "reopened_to_ready": 74.733,
+        "reopened_to_start": 70.938,
+        "session_to_logout": 272.936
+      },
+      "editor_dispatch_ns": {
+        "notes": 40000000,
+        "reopened": 20000000
+      },
+      "elapsed_wall_s": {
+        "demo_opening": 51.805,
+        "demo_ready": 111.721,
+        "demo_scanout": 111.965,
+        "demo_selected": 50.08,
+        "demo_started": 109.364,
+        "desktop_ready": 49.323,
+        "desktop_scanout": 49.454,
+        "desktop_started": 41.602,
+        "logout": 272.936,
+        "notes_input": 191.655,
+        "notes_opening": 114.767,
+        "notes_ready": 191.458,
+        "notes_scanout": 191.527,
+        "notes_selected": 112.57,
+        "notes_started": 182.113,
+        "reopened_input": 270.064,
+        "reopened_opening": 197.474,
+        "reopened_ready": 269.865,
+        "reopened_scanout": 269.928,
+        "reopened_selected": 195.132,
+        "reopened_started": 266.07,
+        "survivor_scanout": 194.517
+      },
+      "host_load": [
+        {
+          "event": "before_disk_check",
+          "load_1m": 14.746,
+          "wall_s": 0.0
+        },
+        {
+          "event": "desktop_started",
+          "load_1m": 19.609,
+          "wall_s": 47.993
+        },
+        {
+          "event": "desktop_ready",
+          "load_1m": 20.041,
+          "wall_s": 55.714
+        },
+        {
+          "event": "desktop_scanout",
+          "load_1m": 20.041,
+          "wall_s": 55.845
+        },
+        {
+          "event": "demo_selected",
+          "load_1m": 20.041,
+          "wall_s": 56.472
+        },
+        {
+          "event": "demo_opening",
+          "load_1m": 19.958,
+          "wall_s": 58.195
+        },
+        {
+          "event": "demo_started",
+          "load_1m": 31.324,
+          "wall_s": 115.755
+        },
+        {
+          "event": "demo_ready",
+          "load_1m": 29.375,
+          "wall_s": 118.112
+        },
+        {
+          "event": "demo_scanout",
+          "load_1m": 29.375,
+          "wall_s": 118.357
+        },
+        {
+          "event": "notes_selected",
+          "load_1m": 29.375,
+          "wall_s": 118.96
+        },
+        {
+          "event": "notes_opening",
+          "load_1m": 29.375,
+          "wall_s": 121.157
+        },
+        {
+          "event": "notes_started",
+          "load_1m": 26.43,
+          "wall_s": 188.503
+        },
+        {
+          "event": "notes_ready",
+          "load_1m": 25.483,
+          "wall_s": 197.848
+        },
+        {
+          "event": "notes_scanout",
+          "load_1m": 25.483,
+          "wall_s": 197.917
+        },
+        {
+          "event": "notes_input",
+          "load_1m": 25.483,
+          "wall_s": 198.045
+        },
+        {
+          "event": "survivor_scanout",
+          "load_1m": 25.483,
+          "wall_s": 200.907
+        },
+        {
+          "event": "reopened_selected",
+          "load_1m": 25.483,
+          "wall_s": 201.523
+        },
+        {
+          "event": "reopened_opening",
+          "load_1m": 24.883,
+          "wall_s": 203.865
+        },
+        {
+          "event": "reopened_started",
+          "load_1m": 24.567,
+          "wall_s": 272.46
+        },
+        {
+          "event": "reopened_ready",
+          "load_1m": 24.567,
+          "wall_s": 276.258
+        },
+        {
+          "event": "reopened_scanout",
+          "load_1m": 24.567,
+          "wall_s": 276.318
+        },
+        {
+          "event": "reopened_input",
+          "load_1m": 24.567,
+          "wall_s": 276.455
+        },
+        {
+          "event": "logout",
+          "load_1m": 23.641,
+          "wall_s": 279.327
+        },
+        {
+          "event": "after_disk_check",
+          "load_1m": 23.028,
+          "wall_s": 281.861
+        }
+      ],
+      "initial_disk_sha256": "60971885930c4e43123e3a120eb9dd35b3cd20d1ec623af21a5bd8fbd4fac2d9",
+      "later_frame_reports": 5,
+      "launches": [
+        {
+          "generation": 1,
+          "id": "friends.qt_demo",
+          "pid": 14
+        },
+        {
+          "generation": 1,
+          "id": "xos.notes",
+          "pid": 15
+        },
+        {
+          "generation": 1,
+          "id": "xos.notes",
+          "pid": 16
+        }
+      ],
+      "online_cpus": 1,
+      "reported_frame_ns": [
+        90000000,
+        70000000,
+        70000000,
+        100000000,
+        20000000,
+        70000000,
+        70000000,
+        30000000,
+        70000000,
+        130000000,
+        90000000,
+        190000000,
+        50000000,
+        150000000,
+        110000000,
+        150000000,
+        130000000,
+        40000000,
+        430000000,
+        270000000,
+        50000000,
+        10000000,
+        390000000,
+        90000000,
+        120000000,
+        110000000,
+        50000000,
+        40000000,
+        190000000,
+        60000000,
+        60000000,
+        140000000,
+        70000000,
+        110000000,
+        220000000,
+        90000000,
+        250000000,
+        130000000,
+        150000000,
+        210000000,
+        210000000,
+        70000000,
+        30000000
+      ],
+      "reported_rects": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        4,
+        1,
+        1,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        4,
+        1,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "reported_stride_bytes": [
+        1280,
+        1440,
+        1280,
+        1440,
+        1440,
+        1440,
+        1280,
+        1280,
+        1280,
+        1280,
+        1440,
+        1280,
+        1280,
+        1440,
+        1440,
+        1280,
+        1440,
+        1440,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        1440,
+        1440,
+        1440,
+        1280,
+        1440,
+        1280,
+        1440,
+        1440,
+        1440,
+        1440,
+        1280,
+        2696,
+        2696,
+        2696,
+        2696
+      ],
+      "sample": "2",
+      "scanouts": [
+        "desktop",
+        "demo",
+        "notes",
+        "survivor",
+        "reopened"
+      ],
+      "status": "passed",
+      "with_graphics": {
+        "ipc": {
+          "at_ns": 2550000000,
+          "backing_pages": 0,
+          "calls": 0,
+          "delivered": 0,
+          "endpoints": 0,
+          "grants": 0,
+          "mapped_pages": 0,
+          "mappings": 0,
+          "notifications": 0,
+          "queued": 0,
+          "wait_sets": 0
+        },
+        "mobius": {
+          "attached": 0,
+          "drawables": 0,
+          "grants": 0,
+          "pending_inputs": 0,
+          "sampled_at_ns": 2670000000,
+          "sessions": 0,
+          "windows": 0
+        },
+        "resources": [
+          122664,
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "after_logout": [
+        {
+          "after_s": 0.0,
+          "ipc": {
+            "at_ns": 195280000000,
+            "backing_pages": 0,
+            "calls": 0,
+            "delivered": 0,
+            "endpoints": 0,
+            "grants": 0,
+            "mapped_pages": 0,
+            "mappings": 0,
+            "notifications": 0,
+            "queued": 0,
+            "wait_sets": 0
+          },
+          "mobius": {
+            "attached": 0,
+            "drawables": 0,
+            "grants": 0,
+            "pending_inputs": 0,
+            "sampled_at_ns": 195410000000,
+            "sessions": 0,
+            "windows": 0
+          },
+          "resources": [
+            122664,
+            4,
+            2
+          ]
+        }
+      ],
+      "after_services": [
+        {
+          "after_s": 0.0,
+          "ipc": {
+            "at_ns": 195780000000,
+            "backing_pages": 0,
+            "calls": 0,
+            "delivered": 0,
+            "endpoints": 0,
+            "grants": 0,
+            "mapped_pages": 0,
+            "mappings": 0,
+            "notifications": 0,
+            "queued": 0,
+            "wait_sets": 0
+          },
+          "resources": [
+            129427,
+            2,
+            0
+          ]
+        }
+      ],
+      "baseline": {
+        "ipc": {
+          "at_ns": 2000000000,
+          "backing_pages": 0,
+          "calls": 0,
+          "delivered": 0,
+          "endpoints": 0,
+          "grants": 0,
+          "mapped_pages": 0,
+          "mappings": 0,
+          "notifications": 0,
+          "queued": 0,
+          "wait_sets": 0
+        },
+        "resources": [
+          129427,
+          2,
+          0
+        ]
+      },
+      "durations_wall_s": {
+        "demo": 59.264,
+        "demo_to_ready": 59.196,
+        "demo_to_start": 54.039,
+        "desktop": 43.022,
+        "desktop_to_ready": 42.905,
+        "desktop_to_start": 36.892,
+        "notes": 60.263,
+        "notes_to_key": 60.386,
+        "notes_to_ready": 60.2,
+        "notes_to_start": 52.951,
+        "reopened": 50.353,
+        "reopened_to_key": 50.503,
+        "reopened_to_ready": 50.253,
+        "reopened_to_start": 46.666,
+        "session_to_logout": 220.221
+      },
+      "editor_dispatch_ns": {
+        "notes": 30000000,
+        "reopened": 10000000
+      },
+      "elapsed_wall_s": {
+        "demo_opening": 45.235,
+        "demo_ready": 102.846,
+        "demo_scanout": 102.914,
+        "demo_selected": 43.65,
+        "demo_started": 97.689,
+        "desktop_ready": 42.905,
+        "desktop_scanout": 43.022,
+        "desktop_started": 36.892,
+        "logout": 220.221,
+        "notes_input": 163.905,
+        "notes_opening": 105.752,
+        "notes_ready": 163.719,
+        "notes_scanout": 163.782,
+        "notes_selected": 103.519,
+        "notes_started": 156.47,
+        "reopened_input": 217.332,
+        "reopened_opening": 169.511,
+        "reopened_ready": 217.082,
+        "reopened_scanout": 217.182,
+        "reopened_selected": 166.829,
+        "reopened_started": 213.495,
+        "survivor_scanout": 166.206
+      },
+      "host_load": [
+        {
+          "event": "before_disk_check",
+          "load_1m": 22.866,
+          "wall_s": 0.0
+        },
+        {
+          "event": "desktop_started",
+          "load_1m": 36.91,
+          "wall_s": 43.718
+        },
+        {
+          "event": "desktop_ready",
+          "load_1m": 37.077,
+          "wall_s": 49.731
+        },
+        {
+          "event": "desktop_scanout",
+          "load_1m": 37.077,
+          "wall_s": 49.848
+        },
+        {
+          "event": "demo_selected",
+          "load_1m": 37.077,
+          "wall_s": 50.477
+        },
+        {
+          "event": "demo_opening",
+          "load_1m": 37.631,
+          "wall_s": 52.061
+        },
+        {
+          "event": "demo_started",
+          "load_1m": 61.721,
+          "wall_s": 104.515
+        },
+        {
+          "event": "demo_ready",
+          "load_1m": 63.184,
+          "wall_s": 109.672
+        },
+        {
+          "event": "demo_scanout",
+          "load_1m": 63.184,
+          "wall_s": 109.74
+        },
+        {
+          "event": "notes_selected",
+          "load_1m": 63.184,
+          "wall_s": 110.345
+        },
+        {
+          "event": "notes_opening",
+          "load_1m": 64.851,
+          "wall_s": 112.578
+        },
+        {
+          "event": "notes_started",
+          "load_1m": 60.13,
+          "wall_s": 163.297
+        },
+        {
+          "event": "notes_ready",
+          "load_1m": 57.877,
+          "wall_s": 170.545
+        },
+        {
+          "event": "notes_scanout",
+          "load_1m": 57.877,
+          "wall_s": 170.608
+        },
+        {
+          "event": "notes_input",
+          "load_1m": 57.877,
+          "wall_s": 170.731
+        },
+        {
+          "event": "survivor_scanout",
+          "load_1m": 54.524,
+          "wall_s": 173.032
+        },
+        {
+          "event": "reopened_selected",
+          "load_1m": 54.524,
+          "wall_s": 173.655
+        },
+        {
+          "event": "reopened_opening",
+          "load_1m": 51.759,
+          "wall_s": 176.337
+        },
+        {
+          "event": "reopened_started",
+          "load_1m": 35.101,
+          "wall_s": 220.321
+        },
+        {
+          "event": "reopened_ready",
+          "load_1m": 32.851,
+          "wall_s": 223.913
+        },
+        {
+          "event": "reopened_scanout",
+          "load_1m": 32.851,
+          "wall_s": 224.008
+        },
+        {
+          "event": "reopened_input",
+          "load_1m": 32.851,
+          "wall_s": 224.158
+        },
+        {
+          "event": "logout",
+          "load_1m": 31.021,
+          "wall_s": 227.047
+        },
+        {
+          "event": "after_disk_check",
+          "load_1m": 31.021,
+          "wall_s": 229.603
+        }
+      ],
+      "initial_disk_sha256": "60971885930c4e43123e3a120eb9dd35b3cd20d1ec623af21a5bd8fbd4fac2d9",
+      "later_frame_reports": 5,
+      "launches": [
+        {
+          "generation": 1,
+          "id": "friends.qt_demo",
+          "pid": 14
+        },
+        {
+          "generation": 1,
+          "id": "xos.notes",
+          "pid": 15
+        },
+        {
+          "generation": 1,
+          "id": "xos.notes",
+          "pid": 16
+        }
+      ],
+      "online_cpus": 1,
+      "reported_frame_ns": [
+        100000000,
+        120000000,
+        110000000,
+        60000000,
+        50000000,
+        20000000,
+        120000000,
+        100000000,
+        70000000,
+        50000000,
+        140000000,
+        90000000,
+        70000000,
+        310000000,
+        130000000,
+        150000000,
+        120000000,
+        250000000,
+        240000000,
+        60000000,
+        10000000,
+        350000000,
+        80000000,
+        190000000,
+        130000000,
+        80000000,
+        30000000,
+        50000000,
+        90000000,
+        90000000,
+        70000000,
+        230000000,
+        100000000,
+        200000000,
+        230000000,
+        260000000,
+        240000000,
+        230000000,
+        220000000,
+        80000000,
+        30000000
+      ],
+      "reported_rects": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        4,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        4,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "reported_stride_bytes": [
+        1280,
+        1440,
+        1280,
+        1440,
+        1440,
+        1440,
+        1280,
+        1280,
+        1280,
+        1440,
+        1280,
+        1280,
+        1280,
+        1440,
+        1440,
+        1280,
+        1440,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        1440,
+        1440,
+        1440,
+        1280,
+        1440,
+        1280,
+        1440,
+        1440,
+        1280,
+        2696,
+        2696,
+        2696,
+        2696
+      ],
+      "sample": "3",
+      "scanouts": [
+        "desktop",
+        "demo",
+        "notes",
+        "survivor",
+        "reopened"
+      ],
+      "status": "passed",
+      "with_graphics": {
+        "ipc": {
+          "at_ns": 2870000000,
+          "backing_pages": 0,
+          "calls": 0,
+          "delivered": 0,
+          "endpoints": 0,
+          "grants": 0,
+          "mapped_pages": 0,
+          "mappings": 0,
+          "notifications": 0,
+          "queued": 0,
+          "wait_sets": 0
+        },
+        "mobius": {
+          "attached": 0,
+          "drawables": 0,
+          "grants": 0,
+          "pending_inputs": 0,
+          "sampled_at_ns": 3030000000,
+          "sessions": 0,
+          "windows": 0
+        },
+        "resources": [
+          122664,
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "after_logout": [
+        {
+          "after_s": 0.0,
+          "ipc": {
+            "at_ns": 150350000000,
+            "backing_pages": 0,
+            "calls": 0,
+            "delivered": 0,
+            "endpoints": 0,
+            "grants": 0,
+            "mapped_pages": 0,
+            "mappings": 0,
+            "notifications": 0,
+            "queued": 0,
+            "wait_sets": 0
+          },
+          "mobius": {
+            "attached": 0,
+            "drawables": 0,
+            "grants": 0,
+            "pending_inputs": 0,
+            "sampled_at_ns": 150490000000,
+            "sessions": 0,
+            "windows": 0
+          },
+          "resources": [
+            122664,
+            4,
+            2
+          ]
+        }
+      ],
+      "after_services": [
+        {
+          "after_s": 0.0,
+          "ipc": {
+            "at_ns": 150900000000,
+            "backing_pages": 0,
+            "calls": 0,
+            "delivered": 0,
+            "endpoints": 0,
+            "grants": 0,
+            "mapped_pages": 0,
+            "mappings": 0,
+            "notifications": 0,
+            "queued": 0,
+            "wait_sets": 0
+          },
+          "resources": [
+            129427,
+            2,
+            0
+          ]
+        }
+      ],
+      "baseline": {
+        "ipc": {
+          "at_ns": 1090000000,
+          "backing_pages": 0,
+          "calls": 0,
+          "delivered": 0,
+          "endpoints": 0,
+          "grants": 0,
+          "mapped_pages": 0,
+          "mappings": 0,
+          "notifications": 0,
+          "queued": 0,
+          "wait_sets": 0
+        },
+        "resources": [
+          129427,
+          2,
+          0
+        ]
+      },
+      "durations_wall_s": {
+        "demo": 29.399,
+        "demo_to_ready": 29.339,
+        "demo_to_start": 27.202,
+        "desktop": 23.795,
+        "desktop_to_ready": 23.683,
+        "desktop_to_start": 19.91,
+        "notes": 39.77,
+        "notes_to_key": 39.911,
+        "notes_to_ready": 39.713,
+        "notes_to_start": 36.134,
+        "reopened": 54.257,
+        "reopened_to_key": 54.373,
+        "reopened_to_ready": 54.174,
+        "reopened_to_start": 50.506,
+        "session_to_logout": 154.661
+      },
+      "editor_dispatch_ns": {
+        "notes": 20000000,
+        "reopened": 0
+      },
+      "elapsed_wall_s": {
+        "demo_opening": 26.046,
+        "demo_ready": 53.754,
+        "demo_scanout": 53.814,
+        "demo_selected": 24.415,
+        "demo_started": 51.617,
+        "desktop_ready": 23.683,
+        "desktop_scanout": 23.795,
+        "desktop_started": 19.91,
+        "logout": 154.661,
+        "notes_input": 94.335,
+        "notes_opening": 56.22,
+        "notes_ready": 94.137,
+        "notes_scanout": 94.194,
+        "notes_selected": 54.424,
+        "notes_started": 90.558,
+        "reopened_input": 151.737,
+        "reopened_opening": 99.055,
+        "reopened_ready": 151.538,
+        "reopened_scanout": 151.621,
+        "reopened_selected": 97.364,
+        "reopened_started": 147.87,
+        "survivor_scanout": 96.724
+      },
+      "host_load": [
+        {
+          "event": "before_disk_check",
+          "load_1m": 26.504,
+          "wall_s": 0.0
+        },
+        {
+          "event": "desktop_started",
+          "load_1m": 20.385,
+          "wall_s": 25.047
+        },
+        {
+          "event": "desktop_ready",
+          "load_1m": 20.385,
+          "wall_s": 28.82
+        },
+        {
+          "event": "desktop_scanout",
+          "load_1m": 20.385,
+          "wall_s": 28.932
+        },
+        {
+          "event": "demo_selected",
+          "load_1m": 20.385,
+          "wall_s": 29.552
+        },
+        {
+          "event": "demo_opening",
+          "load_1m": 20.915,
+          "wall_s": 31.183
+        },
+        {
+          "event": "demo_started",
+          "load_1m": 17.102,
+          "wall_s": 56.754
+        },
+        {
+          "event": "demo_ready",
+          "load_1m": 17.102,
+          "wall_s": 58.89
+        },
+        {
+          "event": "demo_scanout",
+          "load_1m": 17.102,
+          "wall_s": 58.951
+        },
+        {
+          "event": "notes_selected",
+          "load_1m": 17.102,
+          "wall_s": 59.561
+        },
+        {
+          "event": "notes_opening",
+          "load_1m": 16.773,
+          "wall_s": 61.357
+        },
+        {
+          "event": "notes_started",
+          "load_1m": 13.058,
+          "wall_s": 95.695
+        },
+        {
+          "event": "notes_ready",
+          "load_1m": 13.058,
+          "wall_s": 99.274
+        },
+        {
+          "event": "notes_scanout",
+          "load_1m": 13.058,
+          "wall_s": 99.332
+        },
+        {
+          "event": "notes_input",
+          "load_1m": 13.058,
+          "wall_s": 99.472
+        },
+        {
+          "event": "survivor_scanout",
+          "load_1m": 12.572,
+          "wall_s": 101.861
+        },
+        {
+          "event": "reopened_selected",
+          "load_1m": 12.572,
+          "wall_s": 102.501
+        },
+        {
+          "event": "reopened_opening",
+          "load_1m": 12.572,
+          "wall_s": 104.194
+        },
+        {
+          "event": "reopened_started",
+          "load_1m": 11.96,
+          "wall_s": 153.008
+        },
+        {
+          "event": "reopened_ready",
+          "load_1m": 11.723,
+          "wall_s": 156.677
+        },
+        {
+          "event": "reopened_scanout",
+          "load_1m": 11.723,
+          "wall_s": 156.758
+        },
+        {
+          "event": "reopened_input",
+          "load_1m": 11.723,
+          "wall_s": 156.874
+        },
+        {
+          "event": "logout",
+          "load_1m": 11.723,
+          "wall_s": 159.798
+        },
+        {
+          "event": "after_disk_check",
+          "load_1m": 11.504,
+          "wall_s": 162.328
+        }
+      ],
+      "initial_disk_sha256": "60971885930c4e43123e3a120eb9dd35b3cd20d1ec623af21a5bd8fbd4fac2d9",
+      "later_frame_reports": 5,
+      "launches": [
+        {
+          "generation": 1,
+          "id": "friends.qt_demo",
+          "pid": 14
+        },
+        {
+          "generation": 1,
+          "id": "xos.notes",
+          "pid": 15
+        },
+        {
+          "generation": 1,
+          "id": "xos.notes",
+          "pid": 16
+        }
+      ],
+      "online_cpus": 1,
+      "reported_frame_ns": [
+        70000000,
+        70000000,
+        60000000,
+        100000000,
+        10000000,
+        70000000,
+        40000000,
+        40000000,
+        60000000,
+        90000000,
+        40000000,
+        120000000,
+        60000000,
+        80000000,
+        130000000,
+        20000000,
+        80000000,
+        40000000,
+        170000000,
+        160000000,
+        70000000,
+        40000000,
+        170000000,
+        70000000,
+        200000000,
+        180000000,
+        40000000,
+        30000000,
+        30000000,
+        60000000,
+        20000000,
+        20000000,
+        70000000,
+        50000000,
+        90000000,
+        40000000,
+        60000000,
+        90000000,
+        30000000,
+        50000000,
+        160000000,
+        170000000,
+        50000000,
+        30000000
+      ],
+      "reported_rects": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        4,
+        1,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        4,
+        1,
+        1,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "reported_stride_bytes": [
+        1280,
+        1440,
+        1280,
+        1440,
+        1440,
+        1280,
+        1440,
+        1280,
+        1280,
+        1280,
+        1440,
+        1280,
+        1280,
+        1280,
+        1440,
+        1440,
+        1440,
+        1440,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        1440,
+        1440,
+        1440,
+        1280,
+        1280,
+        1440,
+        1440,
+        1280,
+        1440,
+        1440,
+        1440,
+        2696,
+        2696,
+        2696,
+        2696
+      ],
+      "sample": "4",
+      "scanouts": [
+        "desktop",
+        "demo",
+        "notes",
+        "survivor",
+        "reopened"
+      ],
+      "status": "passed",
+      "with_graphics": {
+        "ipc": {
+          "at_ns": 1910000000,
+          "backing_pages": 0,
+          "calls": 0,
+          "delivered": 0,
+          "endpoints": 0,
+          "grants": 0,
+          "mapped_pages": 0,
+          "mappings": 0,
+          "notifications": 0,
+          "queued": 0,
+          "wait_sets": 0
+        },
+        "mobius": {
+          "attached": 0,
+          "drawables": 0,
+          "grants": 0,
+          "pending_inputs": 0,
+          "sampled_at_ns": 2040000000,
+          "sessions": 0,
+          "windows": 0
+        },
+        "resources": [
+          122664,
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "after_logout": [
+        {
+          "after_s": 0.0,
+          "ipc": {
+            "at_ns": 178500000000,
+            "backing_pages": 0,
+            "calls": 0,
+            "delivered": 0,
+            "endpoints": 0,
+            "grants": 0,
+            "mapped_pages": 0,
+            "mappings": 0,
+            "notifications": 0,
+            "queued": 0,
+            "wait_sets": 0
+          },
+          "mobius": {
+            "attached": 0,
+            "drawables": 0,
+            "grants": 0,
+            "pending_inputs": 0,
+            "sampled_at_ns": 178620000000,
+            "sessions": 0,
+            "windows": 0
+          },
+          "resources": [
+            122664,
+            4,
+            2
+          ]
+        }
+      ],
+      "after_services": [
+        {
+          "after_s": 0.0,
+          "ipc": {
+            "at_ns": 178960000000,
+            "backing_pages": 0,
+            "calls": 0,
+            "delivered": 0,
+            "endpoints": 0,
+            "grants": 0,
+            "mapped_pages": 0,
+            "mappings": 0,
+            "notifications": 0,
+            "queued": 0,
+            "wait_sets": 0
+          },
+          "resources": [
+            129427,
+            2,
+            0
+          ]
+        }
+      ],
+      "baseline": {
+        "ipc": {
+          "at_ns": 1860000000,
+          "backing_pages": 0,
+          "calls": 0,
+          "delivered": 0,
+          "endpoints": 0,
+          "grants": 0,
+          "mapped_pages": 0,
+          "mappings": 0,
+          "notifications": 0,
+          "queued": 0,
+          "wait_sets": 0
+        },
+        "resources": [
+          129427,
+          2,
+          0
+        ]
+      },
+      "durations_wall_s": {
+        "demo": 39.589,
+        "demo_to_ready": 39.35,
+        "demo_to_start": 37.253,
+        "desktop": 37.247,
+        "desktop_to_ready": 37.132,
+        "desktop_to_start": 33.128,
+        "notes": 45.893,
+        "notes_to_key": 46.031,
+        "notes_to_ready": 45.83,
+        "notes_to_start": 42.207,
+        "reopened": 50.804,
+        "reopened_to_key": 50.929,
+        "reopened_to_ready": 50.738,
+        "reopened_to_start": 46.719,
+        "session_to_logout": 181.65
+      },
+      "editor_dispatch_ns": {
+        "notes": 10000000,
+        "reopened": 10000000
+      },
+      "elapsed_wall_s": {
+        "demo_opening": 39.469,
+        "demo_ready": 77.23,
+        "demo_scanout": 77.469,
+        "demo_selected": 37.88,
+        "demo_started": 75.133,
+        "desktop_ready": 37.132,
+        "desktop_scanout": 37.247,
+        "desktop_started": 33.128,
+        "logout": 181.65,
+        "notes_input": 124.107,
+        "notes_opening": 79.926,
+        "notes_ready": 123.906,
+        "notes_scanout": 123.969,
+        "notes_selected": 78.076,
+        "notes_started": 120.283,
+        "reopened_input": 178.697,
+        "reopened_opening": 129.62,
+        "reopened_ready": 178.506,
+        "reopened_scanout": 178.572,
+        "reopened_selected": 127.768,
+        "reopened_started": 174.487,
+        "survivor_scanout": 127.131
+      },
+      "host_load": [
+        {
+          "event": "before_disk_check",
+          "load_1m": 12.157,
+          "wall_s": 0.0
+        },
+        {
+          "event": "desktop_started",
+          "load_1m": 12.589,
+          "wall_s": 39.272
+        },
+        {
+          "event": "desktop_ready",
+          "load_1m": 12.141,
+          "wall_s": 43.275
+        },
+        {
+          "event": "desktop_scanout",
+          "load_1m": 12.141,
+          "wall_s": 43.39
+        },
+        {
+          "event": "demo_selected",
+          "load_1m": 12.141,
+          "wall_s": 44.024
+        },
+        {
+          "event": "demo_opening",
+          "load_1m": 11.889,
+          "wall_s": 45.612
+        },
+        {
+          "event": "demo_started",
+          "load_1m": 14.351,
+          "wall_s": 81.276
+        },
+        {
+          "event": "demo_ready",
+          "load_1m": 14.351,
+          "wall_s": 83.374
+        },
+        {
+          "event": "demo_scanout",
+          "load_1m": 14.351,
+          "wall_s": 83.613
+        },
+        {
+          "event": "notes_selected",
+          "load_1m": 14.351,
+          "wall_s": 84.22
+        },
+        {
+          "event": "notes_opening",
+          "load_1m": 14.242,
+          "wall_s": 86.069
+        },
+        {
+          "event": "notes_started",
+          "load_1m": 11.284,
+          "wall_s": 126.427
+        },
+        {
+          "event": "notes_ready",
+          "load_1m": 11.341,
+          "wall_s": 130.05
+        },
+        {
+          "event": "notes_scanout",
+          "load_1m": 11.341,
+          "wall_s": 130.112
+        },
+        {
+          "event": "notes_input",
+          "load_1m": 11.341,
+          "wall_s": 130.25
+        },
+        {
+          "event": "survivor_scanout",
+          "load_1m": 11.341,
+          "wall_s": 133.274
+        },
+        {
+          "event": "reopened_selected",
+          "load_1m": 11.341,
+          "wall_s": 133.911
+        },
+        {
+          "event": "reopened_opening",
+          "load_1m": 11.233,
+          "wall_s": 135.764
+        },
+        {
+          "event": "reopened_started",
+          "load_1m": 11.897,
+          "wall_s": 180.63
+        },
+        {
+          "event": "reopened_ready",
+          "load_1m": 11.897,
+          "wall_s": 184.65
+        },
+        {
+          "event": "reopened_scanout",
+          "load_1m": 11.897,
+          "wall_s": 184.716
+        },
+        {
+          "event": "reopened_input",
+          "load_1m": 11.897,
+          "wall_s": 184.84
+        },
+        {
+          "event": "logout",
+          "load_1m": 12.225,
+          "wall_s": 187.793
+        },
+        {
+          "event": "after_disk_check",
+          "load_1m": 11.807,
+          "wall_s": 190.12
+        }
+      ],
+      "initial_disk_sha256": "60971885930c4e43123e3a120eb9dd35b3cd20d1ec623af21a5bd8fbd4fac2d9",
+      "later_frame_reports": 5,
+      "launches": [
+        {
+          "generation": 1,
+          "id": "friends.qt_demo",
+          "pid": 14
+        },
+        {
+          "generation": 1,
+          "id": "xos.notes",
+          "pid": 15
+        },
+        {
+          "generation": 1,
+          "id": "xos.notes",
+          "pid": 16
+        }
+      ],
+      "online_cpus": 1,
+      "reported_frame_ns": [
+        60000000,
+        100000000,
+        80000000,
+        80000000,
+        30000000,
+        30000000,
+        70000000,
+        30000000,
+        50000000,
+        40000000,
+        70000000,
+        60000000,
+        50000000,
+        70000000,
+        110000000,
+        40000000,
+        90000000,
+        50000000,
+        200000000,
+        200000000,
+        50000000,
+        20000000,
+        210000000,
+        50000000,
+        170000000,
+        350000000,
+        60000000,
+        60000000,
+        70000000,
+        110000000,
+        30000000,
+        30000000,
+        90000000,
+        50000000,
+        40000000,
+        150000000,
+        170000000,
+        180000000,
+        70000000,
+        70000000,
+        180000000,
+        210000000,
+        50000000,
+        30000000
+      ],
+      "reported_rects": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        4,
+        1,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        4,
+        1,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "reported_stride_bytes": [
+        1280,
+        1440,
+        1280,
+        1440,
+        1440,
+        1440,
+        1280,
+        1280,
+        1280,
+        1440,
+        1280,
+        1280,
+        1280,
+        1280,
+        1440,
+        1440,
+        1440,
+        1440,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        2696,
+        1440,
+        1440,
+        1440,
+        1280,
+        1280,
+        1440,
+        1440,
+        1280,
+        1440,
+        1440,
+        1440,
+        2696,
+        2696,
+        2696,
+        2696
+      ],
+      "sample": "5",
+      "scanouts": [
+        "desktop",
+        "demo",
+        "notes",
+        "survivor",
+        "reopened"
+      ],
+      "status": "passed",
+      "with_graphics": {
+        "ipc": {
+          "at_ns": 2620000000,
+          "backing_pages": 0,
+          "calls": 0,
+          "delivered": 0,
+          "endpoints": 0,
+          "grants": 0,
+          "mapped_pages": 0,
+          "mappings": 0,
+          "notifications": 0,
+          "queued": 0,
+          "wait_sets": 0
+        },
+        "mobius": {
+          "attached": 0,
+          "drawables": 0,
+          "grants": 0,
+          "pending_inputs": 0,
+          "sampled_at_ns": 2750000000,
+          "sessions": 0,
+          "windows": 0
+        },
+        "resources": [
+          122664,
+          4,
+          2
+        ]
+      }
+    }
+  ],
+  "status": "passed",
+  "summary_wall_s": {
+    "demo": {
+      "max": 61.885,
+      "median": 51.387
+    },
+    "demo_to_ready": {
+      "max": 61.641,
+      "median": 51.15
+    },
+    "demo_to_start": {
+      "max": 59.284,
+      "median": 48.637
+    },
+    "desktop": {
+      "max": 49.454,
+      "median": 43.022
+    },
+    "desktop_to_ready": {
+      "max": 49.323,
+      "median": 42.905
+    },
+    "desktop_to_start": {
+      "max": 42.331,
+      "median": 36.892
+    },
+    "notes": {
+      "max": 78.957,
+      "median": 59.461
+    },
+    "notes_to_key": {
+      "max": 79.085,
+      "median": 59.611
+    },
+    "notes_to_ready": {
+      "max": 78.888,
+      "median": 59.395
+    },
+    "notes_to_start": {
+      "max": 69.543,
+      "median": 52.951
+    },
+    "reopened": {
+      "max": 74.796,
+      "median": 54.257
+    },
+    "reopened_to_key": {
+      "max": 74.932,
+      "median": 54.373
+    },
+    "reopened_to_ready": {
+      "max": 74.733,
+      "median": 54.174
+    },
+    "reopened_to_start": {
+      "max": 70.938,
+      "median": 50.506
+    },
+    "session_to_logout": {
+      "max": 272.936,
+      "median": 220.221
+    }
+  }
+}

@@ -3,6 +3,7 @@
 #define APPLICATIONBROWSER_H
 
 #include <QHash>
+#include <QImage>
 #include <QPixmap>
 #include <QVariantAnimation>
 #include <QWidget>
@@ -26,6 +27,7 @@ public:
 
 signals:
     void applicationLaunched(const QString &appName);
+    void package_requested(const QString &id, const QString &label, const QImage &icon);
     void dismissed();
 
 protected:
@@ -49,10 +51,19 @@ private:
     QString m_configPath;
     QStringList m_applications;
     QHash<QString, QString> m_icons;
+    struct installed_item {
+        QString id, label, status;
+        QImage icon;
+        bool enabled;
+    };
+    QList<installed_item> m_installed;
+    QString m_problem;
+    void add_installed_rows(int &y, int width, const QString &query);
     QLineEdit *m_search = nullptr;
     QScrollArea *m_scrollArea = nullptr;
     QWidget *m_content = nullptr;
     QList<QToolButton *> m_tiles;
+    QList<QToolButton *> m_package_tiles;
     QList<QLabel *> m_headings;
     // Both images are cached for one open session to avoid per-frame blur work.
     QPixmap m_snapshot;

@@ -1,0 +1,9 @@
+{
+  "comparison_method": "Host GCC 16.2.0 -### with guest paths. Include the NUL and compare all objects after objcopy --strip-debug.",
+  "earlier_runner_sha256": "0e4c5f475507816f12f83018ee20cf1d0c82849e21c5ff9e7014b26b29762de8",
+  "earlier_serial_sha256": "b88239b3647f7448de1ff3aaee07545c3a139555324449523f848bd9117e2c00",
+  "earlier_stage_disk_sha256": "a6233bdf506061153fc281f27797f0918a3392fe5042b027fbc44de1f8eb1a5e",
+  "excerpt_lf_trimmed": "xsh> gmake -B-r -f /native/kernel.mk unit_00.o\n[process] event=started pid=10 parent=7\n[process] pid=10 address_space=0x00000000004aa000\n[loader] started pid=10 file=/usr/bin/gmake\n[process] event=wait_blocked parent=7 child=10\nx86_64-elf-g++ -specs=/native/kernel.specs -std=c++20 -ffreestanding -nostdinc++ -fno-exceptions -fno-rtti -fno-stack-protector -fno-threadsafe-statics -fno-use-cxa-atexit -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-omit-frame-pointer -fno-pic -fno-pie -g3 -gdwarf-4 -O2 -Wall -Wextra -Werror -Wconversion -Wshadow -m64 -march=x86-64 -mtune=generic -mcmodel=small -mno-red-zone -mgeneral-regs-only -I/native/resource_include -I/src/kernel/include -I/src/kernel -I/src/shared/include -I/src/kernel/core -I/native -ffile-prefix-map=/src=./src -c /src/kernel/core/boot_info.cpp -o /kernel/unit_00.o\n[process] event=started pid=11 parent=10\n[process] pid=11 address_space=0x00000000007ea000\n[process] event=wait_blocked parent=10 child=0\nx86_64-elf-g++: fatal error: cannot execute '/usr/libexec/gcc/x86_64-elf/16.2.0/cc1plus': posix_spawn: Arg list too long\ncompilation terminated.\n[task] event=reclaimed pid=11 pages=758\ngmake: *** [/native/units.mk:6: unit_00.o] Error 1\n[task] event=reclaimed pid=10 pages=393\n[wait] pid=10 kind=exited code=2\nxsh>",
+  "original_makefile_sha256": "37966339a3d065cc24a80a0ff8d679a0676226fd47f91816142bf8e8ceb8c72b",
+  "status": "earlier full command failed before cc1plus startup"
+}

@@ -9,7 +9,7 @@
 
 ## 槽位与打开文件描述
 
-每实例 256 个槽位和 256 个打开文件描述。关闭释放槽位，复用递增 64 位
+每个进程有 256 个槽位，每实例共用 256 个打开文件描述。关闭释放槽位，复用递增 64 位
 generation。每次独立打开取得新的 32 位身份，二者均拒绝回绕。槽位耗尽
 返回 EMFILE，有空槽但描述池已满返回 ENFILE。所有别名共享打开文件描述中的
 偏移和 O_NONBLOCK，各自保留 FD_CLOEXEC。用于 fstat 的身份是实例内合成值，
@@ -25,7 +25,15 @@ generation。每次独立打开取得新的 32 位身份，二者均拒绝回绕
 
 约定参照 [dup(2)](https://man7.org/linux/man-pages/man2/dup.2.html)
 与 [F_SETFL](https://man7.org/linux/man-pages/man2/F_SETFL.2const.html)。
-这里验证同一进程内的多个线程。fork 继承、exec 关闭及持久化目录仍待验收。
+[fork 继承](mwh_linux_processes.md)覆盖控制台、普通文件、管道、eventfd 及同一实例
+的 AF_UNIX 流式和有序分组 socketpair。
+父子进程独立关闭槽位，最后一个引用释放对象。[execve](mwh_linux_processes.md#execve)
+在新映像提交成功后关闭本进程带 FD_CLOEXEC 的槽位，保留其余别名及共享偏移。
+失败返回原程序时保留全部槽位。持久化目录仍待验收。
+
+[posix_spawn 启动助手](mwh_linux_processes.md#posix_spawn)在同样的继承范围内
+使用独立槽表。支持 glibc 通过 close、dup2、fcntl 与只读 openat 组合文件动作，
+包含同号 dup2 清除 FD_CLOEXEC。助手失败时关闭其自身的全部引用。
 
 ## eventfd 与阻塞 I/O
 
@@ -88,7 +96,8 @@ poll 也可等待已有就绪项的队列。
 
 每实例最多 64 对 AF_UNIX、SOCK_STREAM、protocol 0 的已连接端点。创建可附
 SOCK_NONBLOCK 和 SOCK_CLOEXEC。先预留两个描述和 FD，成功写回两项后一起发布。
-每向独立 2048 字节队列，按实际容量短读写。支持 read、write、地址参数为空的
+每向独立 2048 字节队列，按实际容量短读写。流支持 read、write、最多 16 项的
+readv、writev，以及地址参数为空的
 sendto、recvfrom，调用级 DONTWAIT、发送 NOSIGNAL 及接收 PEEK。跨环边界的
 两段都复制成功才推进队列。若第二段复制失败，先前写到用户缓冲的字节仍可能可见。
 
@@ -106,7 +115,42 @@ poll 和 epoll 可混合监听 eventfd 和本地套接字。读端有数据或�
 [shutdown(2)](https://man7.org/linux/man-pages/man2/shutdown.2.html)、
 [send(2)](https://man7.org/linux/man-pages/man2/send.2.html) 与
 [Linux 6.12 的 Unix 就绪处理](https://github.com/torvalds/linux/blob/v6.12/net/unix/af_unix.c#L3036-L3077)。
-本阶段只覆盖同一实例内的已连接端点。
+socketpair 的两端均属于同一实例。fork 只增加两端各描述的别名，继承端共享双向
+队列、分组边界、关闭方向和在途附件。队列中已有的数据和附件只能被消费一次。
+对端已关闭时仍可继承存活端，读完余下数据后返回 EOF。进程退出会释放其阻塞引用
+和槽位，最后一份端点引用的释放可以唤醒其他进程的读写、poll 和 epoll 等待。
+
+getsockname 和 getpeername 使用 x86-64 Linux 的 2 字节 AF_UNIX family 和
+4 字节 socklen_t。未绑定的本地端及 socketpair 两端只返回 family。未连接的
+端点查询对端返回 ENOTCONN。显示连接保留建连时的名字形式，普通路径以 NUL
+结尾，抽象名以 NUL 开头且无额外尾字节。别名共享同一连接的名字。只复制用户
+容量允许的前缀，成功时写回完整地址长度，零容量不访问地址缓冲区。负容量
+返回 EINVAL，无法读写长度或地址返回 EFAULT。
+
+## 显示连接
+
+显式执行 `interactium-session /bin/mwh --x11 /bin/program [args]` 时，launcher
+采用由父进程委托的 Interactium 会话，通过既有子任务准备回调给原生 broker
+登记普通应用身份。Linux 目标仅在启动环境里取得 `DISPLAY=:0`。默认执行模式的
+socket 和 connect 返回 ENOSYS。
+
+- 显示模式只接受 AF_UNIX、SOCK_STREAM、protocol 0，允许 NONBLOCK 和 CLOEXEC。
+  每个 socket 占一个本地套接字对槽位。连接前读写和 shutdown 返回 ENOTCONN。
+- connect 只识别 `/tmp/.X11-unix/X0` 及其前置 NUL 的抽象地址。普通路径以首个 NUL
+  或传入长度为界，抽象名严格匹配长度。每个 broker 只允许一个活动连接。
+  其他显示地址或第二个连接返回 ECONNREFUSED。连接建立失败可重试。
+- 双向队列、短读写、阻塞引用和就绪等待与本地流共用。支持无附件的
+  sendmsg、recvmsg 和 FIONREAD。发送 SCM_RIGHTS 返回 EOPNOTSUPP，
+  查询 SO_PEERCRED 返回 ENOPROTOOPT。显示套接字从创建起就不能被 fork 继承，
+  包括未连接及其别名。最后一个别名和阻塞引用释放后归还显示会话。
+- broker 每轮各处理一个连续的收发片段。所有线程停驻时，将下一次等待的绝对时限
+  限制在当前单调时间加 10 ms 以内，保留原有较早时限。收到数据和腾出写空间会
+  分别唤醒读写等待及相应的边沿订阅。对端断开后仍能读完队列，随后读返回 EOF，
+  非空写返回 EPIPE。重连使用新 socket。
+
+实现见 [linux_display.hpp](../../src/user/mwh/linux_display.hpp) 和
+[原生桥接口](../../src/user/mwh/x11_bridge.hpp)。这条通道只传输显示字节流，
+通用 Unix 路径服务、跨实例 FD 传递及桌面协议覆盖范围另行验收。
 
 ## 消息、身份与 SCM_RIGHTS
 
@@ -115,8 +159,15 @@ sendmsg、recvmsg 按 x86-64 的 56 字节 msghdr 解码。至多 8 个 iovec，
 4096 字节，仅接受 SOL_SOCKET 的 SCM_RIGHTS。每次合并为一批，至多 8 个
 普通文件、memfd、管道端点或 eventfd 引用，每向至多 4 批待取，满批返回 ENOBUFS。
 流式发送附件需要至少一字节负载。拒绝转送套接字、控制台及 epoll 队列。
-SO_PEERCRED 返回这一实例的虚拟进程身份，PID 1、UID 和 GID 1000。
-启动辅助向量和 getuid 等调用取自同一份配置。
+socketpair 的两端在创建时保存同一份 SO_PEERCRED。fork 后查询仍返回创建进程
+的虚拟 PID，UID 和 GID 均为 1000。启动辅助向量和 getuid 等调用取自同一份配置。
+
+同一实例的进程可以通过继承的端点传递普通文件、管道端点及 eventfd。发送方
+关闭原 FD 后队列继续持有引用。接收方使用自己的空闲槽位，已占用的同号 FD 保持
+原值。memfd 的[共享页](mwh_shared_pages.md)归属于创建它的执行域绑定。任一方向
+排队的附件含 memfd 时，fork 在复制槽位之前返回 EOPNOTSUPP。任一端在其他进程
+仍有别名时，发送含 memfd 的整批附件同样返回 EOPNOTSUPP，先于等待队列空间。
+其他进程归还这对端点的全部引用后可继续本进程内传递。
 
 - 等待前快照消息头和向量，并为发送附件保留独立引用。成功后引用移交队列。
   中断、重新进入、复制失败、接收端关闭及退出都按当前归属释放。

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 
+#include "admission.hpp"
 #include "window_manager.hpp"
 #include <xos/display_abi.hpp>
 
@@ -40,6 +41,11 @@ struct surface_pool {
 
 struct session_token { u64 value = 0; };
 
+// Production keeps the published and pending UTF-8 snapshots outside its stack.
+struct clipboard_storage {
+    u8 bytes[2][clipboard_limit];
+};
+
 // Producer-local observation. Read only from the service's serialized event
 // loop; this is not a client reply or a reservation of any resource.
 struct resource_observation {
@@ -60,12 +66,36 @@ class service {
         session_token token{};
         u64 owner = 0;
         bool launch_activation = false;
+        u32 capabilities = 0;
+        const admission_table* admission = nullptr;
+        admission_ticket ticket{};
         surface_buffer* target = nullptr;
 
         bool staging_for(window_id id) const { return target && target->id == id; }
     };
     session sessions_[max_sessions]{};
     u64 next_session_ = 1;
+    struct appearance_publication {
+        session_token publisher;
+        window_id window;
+        appearance_snapshot snapshot;
+    } appearance_{};
+    u64 next_appearance_revision_ = 1;
+    clipboard_storage* clipboard_ = nullptr;
+    u32 published_slot_ = 0, published_length_ = 0;
+    session_token clipboard_desktop_{};
+    u64 clipboard_clock_ = 0;
+    struct transfer {
+        session_token client, desktop;
+        window_id window;
+        u64 sequence, focus_epoch, started;
+        u32 offset, total;
+        bool writing, delivered;
+    } transfer_{};
+    session_token eligible_desktop(const session& app) const;
+    bool authorized_transfer(session_token token, window_id id, u64 sequence, bool writing) const;
+    void arm_transfer(window_id target, const input_payload& event);
+    void clear_clipboard();
     window_manager manager_{};
     compositor compositor_;
     surface_buffer* surfaces_ = nullptr;
@@ -106,20 +136,24 @@ class service {
     u64 next_sequence_[window_table_capacity]{};
     struct pressed_key { u32 code = 0; window_id target{}; bool used = false; };
     pressed_key pressed_[pressed_key_capacity]{};
+    bool switching_windows_ = false;
+    bool switch_window();
     u32 pressed_next_ = 0;
 
     const session* find(session_token token) const;
     session* find(session_token token);
+    const session* managed_application(session_token desktop, u64 pid, u64 generation) const;
+    void hide_window(window_id id);
     u32 window_slot(window_id id) const;
     u64 assign_sequence(window_id target, u64 preferred);
     void record_loss(window_id target, u32 count);
     queued_input remove_input(u32 offset);
     bool evict_input(u64 owner);
     bool put_input(window_id target, const input_payload& payload);
-    bool enqueue_event(window_id target, const display_event& source);
+    bool enqueue_event(window_id target, const display_event& source, bool first_press = false);
     input_payload make_resync(u32 lost, window_id target);
     void flush_pending_resyncs();
-    void purge_input(window_id target);
+    void purge_input(window_id target, bool keep_close = false);
     void reset_window_state(window_id id);
     void release_window(window_id id, u32 slot);
     window_id note_key_press(window_id target, u32 code);
@@ -132,9 +166,21 @@ public:
     explicit service(surface_pool& pool)
         : compositor_(manager_), surfaces_(pool.fronts), staging_(pool.staging) {}
 
+    void attach_clipboard(clipboard_storage& storage) { clipboard_ = &storage; clear_clipboard(); }
+    bool has_clipboard() const { return clipboard_ != nullptr; }
+    i64 publish_appearance(session_token token, window_id id, const appearance_payload& value);
+    appearance_snapshot appearance_for(session_token token) const;
+    void advance_clock(u64 now);
+    i64 write_clipboard(session_token token, window_id id, const clipboard_part& part, const u8* bytes, u32 length);
+    i64 read_clipboard(session_token token, window_id id, const clipboard_part& request,
+                       clipboard_packet& reply, u32 capacity, u32& length);
     resource_observation observe_resources() const;
 
-    session_token connect(u64 owner, bool launch_activation = true);
+    session_token connect(u64 owner, bool launch_activation = true, u32 capabilities = 0,
+                          const admission_table* admission = nullptr, admission_ticket ticket = {});
+    bool application_windows(session_token desktop, const application_windows_payload& request,
+                             application_windows_reply& reply) const;
+    i64 manage_window(session_token desktop, window_id id, const manage_window_payload& request);
     bool disconnect(session_token token);
     window_id create_window(session_token token, const create_window_payload& request);
     bool destroy_window(session_token token, window_id id);

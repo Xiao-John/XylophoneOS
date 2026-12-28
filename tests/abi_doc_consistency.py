@@ -16,7 +16,7 @@ def main():
              'observation':(ROOT/'src/shared/include/xos/observation_abi.hpp').read_text(),
              'file':(ROOT/'src/shared/include/xos/file_abi.hpp').read_text(),
              'display':(ROOT/'src/shared/include/xos/display_abi.hpp').read_text()}
-    names=['sys_pipe_wait','sys_stream_lease','sys_channel','sys_pio_grant','sys_irq_event','sys_process_guard','sys_random_bytes','sys_clock_realtime','sys_display','sys_display_present','sys_ipc_endpoint','sys_ipc_wait','sys_ipc_name','sys_process_cpu_time','sys_observe','clone_session','anonymous','anonymous_seal','maintenance_acquire','maintenance_release','truncate','cwd_set','cwd_get','resolve_path','read_at','write_at','remove_directory']
+    names=['sys_pipe_wait','sys_stream_lease','sys_channel','sys_pio_grant','sys_irq_event','sys_process_guard','sys_random_bytes','sys_clock_realtime','sys_display','sys_display_present','sys_ipc_endpoint','sys_ipc_wait','sys_ipc_name','sys_process_cpu_time','sys_observe','clone_session','anonymous','anonymous_seal','maintenance_acquire','maintenance_release','truncate','cwd_set','cwd_get','resolve_path','read_at','write_at','remove_directory','rename_noreplace','read_pin_snapshot']
     actual={}
     for name in names:
         source=headers['observation' if name == 'sys_observe' else 'display' if name.startswith('sys_display') else 'process' if name.startswith('sys_') else 'file']
@@ -25,7 +25,7 @@ def main():
         assert documented==[str(value)],(name,value,documented)
         actual[name]=value
     assert len({actual[n] for n in names if n.startswith('sys_')})==15
-    assert len({actual[n] for n in names if not n.startswith('sys_')})==12
+    assert len({actual[n] for n in names if not n.startswith('sys_')})==14
     numbers={}
     for path in (ROOT/'src/shared/include/xos').glob('*abi.hpp'):
         for name,value in re.findall(r'\b(sys_[a-z0-9_]+)\s*=\s*(\d+)',path.read_text()):

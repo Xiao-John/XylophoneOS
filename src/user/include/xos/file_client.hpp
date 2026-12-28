@@ -15,6 +15,11 @@ struct entry {
     bool directory;
 };
 
+class pin_snapshot_source {
+    friend class client;
+    u64 provider_ = 0;
+};
+
 class client {
 public:
     bool init();
@@ -66,6 +71,7 @@ public:
     i64 read(u32 handle, void* data, u32 length);
     i64 write(u32 handle, const void* data, u32 length);
     i64 read_at(u32 handle, void* data, u32 length, u64 offset);
+    i64 read_pin_snapshot(u32 handle, void* data, u32 length, u64 offset, pin_snapshot_source& source);
     i64 write_at(u32 handle, const void* data, u32 length, u64 offset);
     i64 seek(u32 handle, u32 offset);
     i64 seek(u32 handle, i64 offset, u32 origin);
@@ -79,6 +85,8 @@ public:
     i64 remove_directory(const char* path);
     i64 mkdir(const char* path);
     i64 rename(const char* old_path, const char* new_path);
+    // No fallback to rename: old Files services reject this operation.
+    i64 rename_noreplace(const char* old_path, const char* new_path);
     i64 block_bench(u32 length);
     i64 sync();
     i64 maintenance_acquire();
@@ -95,6 +103,7 @@ private:
     u8 metadata_format_ = 0;
     i64 set_path(const char* path, char* target, u32& length);
     i64 call(op operation);
+    i64 rename_impl(op operation, const char* old_path, const char* new_path);
     i64 decode_list(entry* entries, u32 capacity, u32& count, u32& cursor);
     i64 copy_response_path(char* path, u32 capacity);
     u32 send_handle_;

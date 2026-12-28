@@ -72,7 +72,13 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
             assert(page.address == process_user_begin + 4096 * maps);
             if (behavior == mode::map_failed && maps == 3) return process_error_resources;
             ++maps;
-            assert(page.length == 4096 && page.permissions == (map_read | map_execute));
+            assert(page.permissions == (map_read | map_execute));
+            if (page.address - process_user_begin >= image.size()) {
+                // A whole BSS page requests the kernel's zero-filled mapping.
+                assert(page.source == 0 && page.length == 0);
+                return 0;
+            }
+            assert(page.length == 4096 && page.source);
             const auto* bytes = reinterpret_cast<const u8*>(page.source);
             for (u32 i = 0; i < 4096; ++i) {
                 const u64 offset = page.address - process_user_begin + i;

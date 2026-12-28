@@ -15,6 +15,8 @@ import sys
 import tarfile
 import urllib.request
 
+from xypm_format import inspect_elf
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PORT = ROOT / "src/ports/binutils"
@@ -200,7 +202,9 @@ def inspect_tools(install: Path, readelf: str) -> dict[str, dict[str, str]]:
             raise RuntimeError(f"wrong executable format for {path}:\n{header}")
         if "INTERP" in program_headers or "Dynamic section" in dynamic:
             raise RuntimeError(f"tool is dynamically linked: {path}")
-        if (re.search(r"^\s*TLS\s", program_headers, re.MULTILINE)
+        # The SDK linker script always emits PT_TLS. A zero-sized template
+        # allocates no TLS, just as in the static loader and Seed preflight.
+        if (inspect_elf(path)["static_tls"]
                 or re.search(r"^\s*\[\s*\d+\]\s+\.t(?:data|bss)\b",
                              section_headers, re.MULTILINE)):
             raise RuntimeError(f"tool requires unsupported thread-local storage: {path}")
@@ -294,6 +298,7 @@ def build(sdk: Path, expected_sdk_hash: str, jobs: int) -> Path:
     source_record = {
         "source_sha256": source_hash,
         "builder_sha256": sha256(Path(__file__)),
+        "elf_checker_sha256": sha256(ROOT / "scripts/xypm_format.py"),
         "sdk_manifest_sha256": actual_sdk_hash,
         "sdk_inputs": sdk_inputs,
         "build": build_triple,

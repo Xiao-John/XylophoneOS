@@ -1,0 +1,49 @@
+{
+  "status": "failed",
+  "cpus": 4,
+  "build_id": "cb82d125ababd8df",
+  "artifacts": {
+    "xos-install.iso": "d5a64f145945f4349183598c30fbae9fd18dc520c2610bac54d603ff5bd1a064",
+    "kernel.elf": "1d00174a05c3c9a5dbf82a56da70a8645879ad54d6319ed531da07301e70ed8b"
+  },
+  "runner_sha256": "6da805e59527787451b178d3f8a48c623759de6d9acf9eeeb304a0a7af0efe02",
+  "return_pc": "0x14fba3",
+  "top_call_samples": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+  ],
+  "observed_stack_bytes": [
+    448,
+    311,
+    912,
+    912
+  ],
+  "baseline": [
+    129435,
+    2,
+    0
+  ],
+  "children": [
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "final": [
+    129435,
+    2,
+    0
+  ],
+  "error": "dispatch return address absent from CPU stacks [0, 1, 2, 3]"
+}

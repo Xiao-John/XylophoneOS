@@ -1,0 +1,625 @@
+{
+  "inputs": {
+    "original": {
+      "tree": "e84e1fece3f7b8a60f2671eafff4ae0d9d2deb1c",
+      "packages": {
+        "xos.mobius": {
+          "upstream_version": "0.1.0",
+          "revision": 0,
+          "target_profile": "xos-x86_64-glibc-desktop-cxx-1227",
+          "sha256": "456db5cdb05e229af6e616c5e7864aa3a97bbba8ba4e7e688ef087ba9e3d3745"
+        },
+        "xos.notes": {
+          "upstream_version": "0.1.0",
+          "revision": 0,
+          "target_profile": "xos-x86_64-glibc-desktop-cxx-1227",
+          "sha256": "ab7d3c375d66f0ffd1766324b547709485b108bf434c47156ccfe6c7e5bf0d97"
+        },
+        "friends.qt_demo": {
+          "upstream_version": "0.1.0",
+          "revision": 0,
+          "target_profile": "xos-x86_64-glibc-desktop-cxx-1227",
+          "sha256": "3213871802675520d786b72cea3b1a474cadc89c40c861b2a803a92a3059c53d"
+        }
+      },
+      "receipts": {
+        "mobius.receipt.json": {
+          "input_count": 429,
+          "sha256": "5c1ce7f176af067e13690d9033c8add364e3e5fac5bc90e9809bac8325318fee"
+        },
+        "mobius_session.receipt.json": {
+          "input_count": 429,
+          "sha256": "95e302a634155a05c7c983cdea590a8e9c001c31782dae86e04ede67f9376561"
+        },
+        "notes.receipt.json": {
+          "input_count": 429,
+          "sha256": "dfe03c55cf0855705506b0524f57f1bb68f1ff25ede08135288765a8fb5186cb"
+        },
+        "qt_demo.receipt.json": {
+          "input_count": 429,
+          "sha256": "9ac88136dc8deea5599585c5bdbd30874a032eaebf8a1e585c4ae6d7c735e609"
+        }
+      }
+    },
+    "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+    "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+    "widgets_kit_manifest_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343",
+    "catalog_packages": [
+      "ecbfa6bda5f1fa64d06057d73723240fabb3d303cb3b3872295ff7be7c6dc8b2",
+      "0f14425ecefa71ca02bca4aaac049ed69e784834040fb5a2271a6d8e47e961d2"
+    ],
+    "system": {
+      "source_count": 3305,
+      "source_sha256": "49ce5c56e65f86c4895df482b3a8f57e9232338e798c8b44b025825a264f7c62",
+      "tree": "0c5bf128936fadc8020e622a87d7b23337d3427f",
+      "build_id": "49ce5c56e65f86c4",
+      "iso_sha256": "a44a6039322cb65ec7dbb90f488dea79c503c29f1228e752673dc93d79936d55",
+      "manifest_sha256": "b723c918dae52c5e1e5bdcccae27bd5f008bf9ce4e079cc328a5527295d9a0a6"
+    },
+    "replacement": {
+      "tree": "0c5bf128936fadc8020e622a87d7b23337d3427f",
+      "packages": {
+        "xos.mobius": {
+          "upstream_version": "0.1.0",
+          "revision": 0,
+          "target_profile": "xos-x86_64-glibc-desktop-cxx-1227",
+          "sha256": "6654be204c9ced7552da5bfd6200956b455a97d1454756da4cde78a017460794"
+        },
+        "xos.notes": {
+          "upstream_version": "0.1.0",
+          "revision": 0,
+          "target_profile": "xos-x86_64-glibc-desktop-cxx-1227",
+          "sha256": "4239c143852aa76bbe0833aa60a0ad57cc8d5af4d6da4dad9fa8a8f3cd13081c"
+        },
+        "friends.qt_demo": {
+          "upstream_version": "0.1.0",
+          "revision": 0,
+          "target_profile": "xos-x86_64-glibc-desktop-cxx-1227",
+          "sha256": "d47b980afa63d3f86e699b4c0d47c72438e7920812c1f78ff62e17b38e785d18"
+        }
+      },
+      "receipts": {
+        "mobius.receipt.json": {
+          "input_count": 431,
+          "sha256": "9e8e37273b3279e8f8be1b560a6de2eb11b32b50b3fddb690582a3020f33b5e9"
+        },
+        "mobius_session.receipt.json": {
+          "input_count": 431,
+          "sha256": "3314de14871d2fd74e86ec02608f675fffbde7e31015e87aecc1470e805b9631"
+        },
+        "notes.receipt.json": {
+          "input_count": 431,
+          "sha256": "47a6127341a0586197570c3f8e04111eac8d8396133e372aeb4f8f0db559e84e"
+        },
+        "qt_demo.receipt.json": {
+          "input_count": 431,
+          "sha256": "de229ddae374a7b33b58f3c9a1ba3a12ceca0a7548118cb754506cc93e5faa07"
+        }
+      }
+    },
+    "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c"
+  },
+  "offline": {
+    "exporter_sha256": "c1cbf7f20dad8fff0fe6d7a5dd6a036d8ad28b7aaba91d91f83d9e35b27466c5",
+    "install": {
+      "action": "install",
+      "controller_pins": {
+        "demo": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731",
+        "desktop": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+        "notes": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a"
+      },
+      "disk_sha256": "da4af0f6746222f435b993591815477aa71f4f28b2130853d4e94cf4ae4af129",
+      "elfs": {
+        "/usr/bin/mobius-session.elf": "824648cc521dd900b55ecc05d10e307fdc22c310d160520ddc716e49d7310854",
+        "/usr/bin/mobius.elf": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+        "/usr/bin/notes.elf": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a",
+        "/usr/bin/qt_demo.elf": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731"
+      },
+      "inventory": {
+        "files": 157
+      },
+      "packages": {
+        "friends.qt_demo": "3213871802675520d786b72cea3b1a474cadc89c40c861b2a803a92a3059c53d",
+        "xos.mobius": "456db5cdb05e229af6e616c5e7864aa3a97bbba8ba4e7e688ef087ba9e3d3745",
+        "xos.notes": "ab7d3c375d66f0ffd1766324b547709485b108bf434c47156ccfe6c7e5bf0d97"
+      },
+      "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+      "source_disk_sha256": null,
+      "transactions": [
+        {
+          "id": "xos.mobius",
+          "mutations": 86,
+          "verified_files": 53
+        },
+        {
+          "id": "xos.notes",
+          "mutations": 80,
+          "verified_files": 105
+        },
+        {
+          "id": "friends.qt_demo",
+          "mutations": 80,
+          "verified_files": 157
+        }
+      ],
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+    },
+    "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+    "rejected": [
+      "mixed_pins",
+      "wrong_kit",
+      "interrupted_second_package"
+    ],
+    "remove": {
+      "action": "remove",
+      "disk_sha256": "3fb6aa4f626dad26a15f22499b71df8fc2e9b5e197c250891082c0a49fa6588b",
+      "inventory": {
+        "files": 0
+      },
+      "removed_packages": {
+        "friends.qt_demo": "3213871802675520d786b72cea3b1a474cadc89c40c861b2a803a92a3059c53d",
+        "xos.mobius": "456db5cdb05e229af6e616c5e7864aa3a97bbba8ba4e7e688ef087ba9e3d3745",
+        "xos.notes": "ab7d3c375d66f0ffd1766324b547709485b108bf434c47156ccfe6c7e5bf0d97"
+      },
+      "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+      "source_disk_sha256": "a76651c21a815d088e804c92eb19d7ce69a57e8d5ba2331fbd2c13cb03551b2c",
+      "transactions": [
+        {
+          "id": "xos.mobius",
+          "mutations": 81,
+          "verified_files": 104
+        },
+        {
+          "id": "xos.notes",
+          "mutations": 80,
+          "verified_files": 52
+        },
+        {
+          "id": "friends.qt_demo",
+          "mutations": 85,
+          "verified_files": 0
+        }
+      ]
+    },
+    "rollback": {
+      "action": "upgrade",
+      "controller_pins": {
+        "demo": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731",
+        "desktop": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+        "notes": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a"
+      },
+      "disk_sha256": "a76651c21a815d088e804c92eb19d7ce69a57e8d5ba2331fbd2c13cb03551b2c",
+      "elfs": {
+        "/usr/bin/mobius-session.elf": "824648cc521dd900b55ecc05d10e307fdc22c310d160520ddc716e49d7310854",
+        "/usr/bin/mobius.elf": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+        "/usr/bin/notes.elf": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a",
+        "/usr/bin/qt_demo.elf": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731"
+      },
+      "inventory": {
+        "files": 157
+      },
+      "packages": {
+        "friends.qt_demo": "3213871802675520d786b72cea3b1a474cadc89c40c861b2a803a92a3059c53d",
+        "xos.mobius": "456db5cdb05e229af6e616c5e7864aa3a97bbba8ba4e7e688ef087ba9e3d3745",
+        "xos.notes": "ab7d3c375d66f0ffd1766324b547709485b108bf434c47156ccfe6c7e5bf0d97"
+      },
+      "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+      "source_disk_sha256": "8db00d7f81449474e0b5300064e2d8c60cb1cd8a587581e58ddeb1a6caf9deca",
+      "transactions": [
+        {
+          "id": "xos.mobius",
+          "mutations": 110,
+          "verified_files": 157
+        },
+        {
+          "id": "xos.notes",
+          "mutations": 108,
+          "verified_files": 157
+        },
+        {
+          "id": "friends.qt_demo",
+          "mutations": 108,
+          "verified_files": 157
+        }
+      ],
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+    },
+    "runner_sha256": "234690ab10cfe6bfee043a04287d147ffa2373fd967181c483831a53d5ec0b25",
+    "status": "passed",
+    "upgrade": {
+      "action": "upgrade",
+      "controller_pins": {
+        "demo": "f67c3470be1354eccf5f1e98cf00c97897923d6e5ede2a5c5d56102057bf723c",
+        "desktop": "2511cd697f2e8e101437a6b7acc9545ebc98bb565117ed471cfe81fab4c46822",
+        "notes": "9fffedda0525218fb051be8d2f7c8d59bfac8a087e1bc433d088d948c3aa1c19"
+      },
+      "disk_sha256": "8db00d7f81449474e0b5300064e2d8c60cb1cd8a587581e58ddeb1a6caf9deca",
+      "elfs": {
+        "/usr/bin/mobius-session.elf": "ec0af0fc6e4c6476adfe613b07e90ccfe2c7b6b4c1db2884e26c018c68b51bce",
+        "/usr/bin/mobius.elf": "2511cd697f2e8e101437a6b7acc9545ebc98bb565117ed471cfe81fab4c46822",
+        "/usr/bin/notes.elf": "9fffedda0525218fb051be8d2f7c8d59bfac8a087e1bc433d088d948c3aa1c19",
+        "/usr/bin/qt_demo.elf": "f67c3470be1354eccf5f1e98cf00c97897923d6e5ede2a5c5d56102057bf723c"
+      },
+      "inventory": {
+        "files": 157
+      },
+      "packages": {
+        "friends.qt_demo": "d47b980afa63d3f86e699b4c0d47c72438e7920812c1f78ff62e17b38e785d18",
+        "xos.mobius": "6654be204c9ced7552da5bfd6200956b455a97d1454756da4cde78a017460794",
+        "xos.notes": "4239c143852aa76bbe0833aa60a0ad57cc8d5af4d6da4dad9fa8a8f3cd13081c"
+      },
+      "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+      "source_disk_sha256": "801384051ed0db95d495274b8cb775e6930430d8c01746dcdc5c472328fc1882",
+      "transactions": [
+        {
+          "id": "xos.mobius",
+          "mutations": 110,
+          "verified_files": 157
+        },
+        {
+          "id": "xos.notes",
+          "mutations": 108,
+          "verified_files": 157
+        },
+        {
+          "id": "friends.qt_demo",
+          "mutations": 108,
+          "verified_files": 157
+        }
+      ],
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+    },
+    "user_sha256": "aa48337709804591f9e832188a0c7c34b9770c2c98d0f9555cce88ddc51d30c1"
+  },
+  "guest_cycle": {
+    "status": "passed",
+    "system_build_id": "49ce5c56e65f86c4",
+    "iso_sha256": "a44a6039322cb65ec7dbb90f488dea79c503c29f1228e752673dc93d79936d55",
+    "manifest_sha256": "b723c918dae52c5e1e5bdcccae27bd5f008bf9ce4e079cc328a5527295d9a0a6",
+    "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+    "drivers": {
+      "mobius_mu8_profile_rollback.py": "2c9546445300636bcf565cb5833fed9c2360bde272b9e33c0717b41d8b4d2fc3",
+      "mobius_appearance_guest.py": "17a18f8b0c31d3ec87d3c553a9b17208ebd76346618caf59bbdb0a6610583aa5",
+      "mobius_mu1_product_disk.py": "c1cbf7f20dad8fff0fe6d7a5dd6a036d8ad28b7aaba91d91f83d9e35b27466c5",
+      "mobius_mu1_xpk_lifecycle.py": "234690ab10cfe6bfee043a04287d147ffa2373fd967181c483831a53d5ec0b25",
+      "mobius_mu1_qt_guest.py": "e1df7844e5fee4d40c3ce04060e6811e6cbe6bcecfdd7ee304e0521c09bd321a",
+      "mobius_mu2_qt_guest.py": "43748660b4ab85b5cfb8d2b3ed3bda877b0be08f609f7fd9247ad86f8fd86abb",
+      "mobius_guest_frames.py": "790fd7cf92797dbd2e9a29f0d11395566c4d472b5e38997672d791051e0b5847",
+      "xypm_image.py": "0bf5bc7a724c6e79058450e86250c02438f9c58bc41bdac60f4568989789402c",
+      "xypm_format.py": "ff357fdbce0150297904e54a0bd40cec44d057b8bc8b3a3230a4881aa8afcb12",
+      "xypm_sdk_profile.py": "2f9a96148b81eda7f8be5838f9b94ac6f8c32bcf6df6d069051a04eb0068ea3e",
+      "mobius_build_receipt.py": "ededce73713be809e730ae67515bc490718dca1ccfdf6e0126bf7dd942661d61",
+      "boot_smoke.py": "c239ec09e717c33445f7c67c21251309a3e4841972dd0162714848de1dec10bb"
+    },
+    "source_disk_sha256": "da4af0f6746222f435b993591815477aa71f4f28b2130853d4e94cf4ae4af129",
+    "receipts": {
+      "original": {
+        "mobius.receipt.json": "5c1ce7f176af067e13690d9033c8add364e3e5fac5bc90e9809bac8325318fee",
+        "mobius_session.receipt.json": "95e302a634155a05c7c983cdea590a8e9c001c31782dae86e04ede67f9376561",
+        "notes.receipt.json": "dfe03c55cf0855705506b0524f57f1bb68f1ff25ede08135288765a8fb5186cb",
+        "qt_demo.receipt.json": "9ac88136dc8deea5599585c5bdbd30874a032eaebf8a1e585c4ae6d7c735e609"
+      },
+      "replacement": {
+        "mobius.receipt.json": "9e8e37273b3279e8f8be1b560a6de2eb11b32b50b3fddb690582a3020f33b5e9",
+        "mobius_session.receipt.json": "3314de14871d2fd74e86ec02608f675fffbde7e31015e87aecc1470e805b9631",
+        "notes.receipt.json": "47a6127341a0586197570c3f8e04111eac8d8396133e372aeb4f8f0db559e84e",
+        "qt_demo.receipt.json": "de229ddae374a7b33b58f3c9a1ba3a12ceca0a7548118cb754506cc93e5faa07"
+      }
+    },
+    "installed": {
+      "packages": {
+        "xos.mobius": "456db5cdb05e229af6e616c5e7864aa3a97bbba8ba4e7e688ef087ba9e3d3745",
+        "xos.notes": "ab7d3c375d66f0ffd1766324b547709485b108bf434c47156ccfe6c7e5bf0d97",
+        "friends.qt_demo": "3213871802675520d786b72cea3b1a474cadc89c40c861b2a803a92a3059c53d"
+      },
+      "elfs": {
+        "/usr/bin/mobius.elf": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+        "/usr/bin/mobius-session.elf": "824648cc521dd900b55ecc05d10e307fdc22c310d160520ddc716e49d7310854",
+        "/usr/bin/notes.elf": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a",
+        "/usr/bin/qt_demo.elf": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731"
+      },
+      "inventory": {
+        "files": 157
+      },
+      "controller_pins": {
+        "demo": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731",
+        "desktop": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+        "notes": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a"
+      },
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+    },
+    "seed": {
+      "preferences_sha256": "ffd51f59339a28b503f9269ff771bfd894033418e9e74e4c76215c46a642088a",
+      "preferences_bytes": 76,
+      "documents": {
+        "跨版本笔记.txt": {
+          "bytes": 44,
+          "sha256": "2f7b73e356f30361e5c2cc0ac3ee96c889d04049cd48e6f46e6fb1d15b3e2b2c"
+        },
+        "archive.txt": {
+          "bytes": 24,
+          "sha256": "24b5bd96649f4cde096c9ee297e63619ef6e6a73357917bfe9b7f5e13498429f"
+        }
+      }
+    },
+    "upgrade": {
+      "product": {
+        "packages": {
+          "xos.mobius": "6654be204c9ced7552da5bfd6200956b455a97d1454756da4cde78a017460794",
+          "xos.notes": "4239c143852aa76bbe0833aa60a0ad57cc8d5af4d6da4dad9fa8a8f3cd13081c",
+          "friends.qt_demo": "d47b980afa63d3f86e699b4c0d47c72438e7920812c1f78ff62e17b38e785d18"
+        },
+        "elfs": {
+          "/usr/bin/mobius.elf": "2511cd697f2e8e101437a6b7acc9545ebc98bb565117ed471cfe81fab4c46822",
+          "/usr/bin/mobius-session.elf": "ec0af0fc6e4c6476adfe613b07e90ccfe2c7b6b4c1db2884e26c018c68b51bce",
+          "/usr/bin/notes.elf": "9fffedda0525218fb051be8d2f7c8d59bfac8a087e1bc433d088d948c3aa1c19",
+          "/usr/bin/qt_demo.elf": "f67c3470be1354eccf5f1e98cf00c97897923d6e5ede2a5c5d56102057bf723c"
+        },
+        "inventory": {
+          "files": 157
+        },
+        "controller_pins": {
+          "demo": "f67c3470be1354eccf5f1e98cf00c97897923d6e5ede2a5c5d56102057bf723c",
+          "desktop": "2511cd697f2e8e101437a6b7acc9545ebc98bb565117ed471cfe81fab4c46822",
+          "notes": "9fffedda0525218fb051be8d2f7c8d59bfac8a087e1bc433d088d948c3aa1c19"
+        },
+        "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343",
+        "action": "upgrade",
+        "transactions": [
+          {
+            "id": "xos.mobius",
+            "mutations": 110,
+            "verified_files": 157
+          },
+          {
+            "id": "xos.notes",
+            "mutations": 108,
+            "verified_files": 157
+          },
+          {
+            "id": "friends.qt_demo",
+            "mutations": 108,
+            "verified_files": 157
+          }
+        ],
+        "source_disk_sha256": "dd74771857b359ea522e3e1183869cadb1a34a7e346e994d8dc04ad530a0f07a",
+        "disk_sha256": "594b4115c725169658ec945849935d958e4b369e29dd05cbafab79143f7b815a",
+        "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1"
+      },
+      "before": {
+        "preferences_sha256": "ffd51f59339a28b503f9269ff771bfd894033418e9e74e4c76215c46a642088a",
+        "preferences_bytes": 76,
+        "documents": {
+          "跨版本笔记.txt": {
+            "bytes": 44,
+            "sha256": "2f7b73e356f30361e5c2cc0ac3ee96c889d04049cd48e6f46e6fb1d15b3e2b2c"
+          },
+          "archive.txt": {
+            "bytes": 24,
+            "sha256": "24b5bd96649f4cde096c9ee297e63619ef6e6a73357917bfe9b7f5e13498429f"
+          }
+        }
+      },
+      "boot": {
+        "frames": [
+          "desktop",
+          "legacy",
+          "daybreak"
+        ],
+        "qemu": "QEMU emulator version 11.1.2",
+        "baseline": [
+          129427,
+          2,
+          0
+        ],
+        "with_graphics": [
+          122664,
+          4,
+          2
+        ],
+        "after_logout": [
+          122664,
+          4,
+          2
+        ],
+        "graphics": {
+          "grants": 0,
+          "attached": 0,
+          "sessions": 0,
+          "windows": 0,
+          "drawables": 0,
+          "pending_inputs": 0
+        },
+        "after_services": [
+          129427,
+          2,
+          0
+        ]
+      },
+      "after": {
+        "disk_sha256": "83478a6cc8f7735c0d884fc85757238baf3f09ce904b5f4ce00cfcbda263f1ab",
+        "migrated": {
+          "autoHide": true,
+          "date": "yyyy/M/d",
+          "extensions": true,
+          "hour24": true,
+          "icons": "Large",
+          "list": true,
+          "scheme": "Daybreak",
+          "seconds": true,
+          "showDate": true,
+          "sort": "Name",
+          "version": 2,
+          "wallpaper": "Ocean",
+          "weekday": true
+        },
+        "preferences_sha256": "40126682d314183035b9f92c3b485016d7347d0bf90b7c7c968145d7875b6440",
+        "preferences_bytes": 207,
+        "documents": {
+          "跨版本笔记.txt": {
+            "bytes": 44,
+            "sha256": "2f7b73e356f30361e5c2cc0ac3ee96c889d04049cd48e6f46e6fb1d15b3e2b2c"
+          },
+          "archive.txt": {
+            "bytes": 24,
+            "sha256": "24b5bd96649f4cde096c9ee297e63619ef6e6a73357917bfe9b7f5e13498429f"
+          }
+        }
+      }
+    },
+    "rollback": {
+      "product": {
+        "packages": {
+          "xos.mobius": "456db5cdb05e229af6e616c5e7864aa3a97bbba8ba4e7e688ef087ba9e3d3745",
+          "xos.notes": "ab7d3c375d66f0ffd1766324b547709485b108bf434c47156ccfe6c7e5bf0d97",
+          "friends.qt_demo": "3213871802675520d786b72cea3b1a474cadc89c40c861b2a803a92a3059c53d"
+        },
+        "elfs": {
+          "/usr/bin/mobius.elf": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+          "/usr/bin/mobius-session.elf": "824648cc521dd900b55ecc05d10e307fdc22c310d160520ddc716e49d7310854",
+          "/usr/bin/notes.elf": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a",
+          "/usr/bin/qt_demo.elf": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731"
+        },
+        "inventory": {
+          "files": 157
+        },
+        "controller_pins": {
+          "demo": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731",
+          "desktop": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+          "notes": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a"
+        },
+        "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343",
+        "action": "upgrade",
+        "transactions": [
+          {
+            "id": "xos.mobius",
+            "mutations": 110,
+            "verified_files": 157
+          },
+          {
+            "id": "xos.notes",
+            "mutations": 108,
+            "verified_files": 157
+          },
+          {
+            "id": "friends.qt_demo",
+            "mutations": 108,
+            "verified_files": 157
+          }
+        ],
+        "source_disk_sha256": "83478a6cc8f7735c0d884fc85757238baf3f09ce904b5f4ce00cfcbda263f1ab",
+        "disk_sha256": "dba5a5071186b3a98ae928f0286d8c16d45eec03669171c18f1d2144ae09b3e5",
+        "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1"
+      },
+      "before": {
+        "preferences_sha256": "40126682d314183035b9f92c3b485016d7347d0bf90b7c7c968145d7875b6440",
+        "preferences_bytes": 207,
+        "documents": {
+          "跨版本笔记.txt": {
+            "bytes": 44,
+            "sha256": "2f7b73e356f30361e5c2cc0ac3ee96c889d04049cd48e6f46e6fb1d15b3e2b2c"
+          },
+          "archive.txt": {
+            "bytes": 24,
+            "sha256": "24b5bd96649f4cde096c9ee297e63619ef6e6a73357917bfe9b7f5e13498429f"
+          }
+        }
+      },
+      "boot": {
+        "frames": [
+          "desktop",
+          "read_only"
+        ],
+        "qemu": "QEMU emulator version 11.1.2",
+        "baseline": [
+          129427,
+          2,
+          0
+        ],
+        "with_graphics": [
+          122664,
+          4,
+          2
+        ],
+        "after_logout": [
+          122664,
+          4,
+          2
+        ],
+        "graphics": {
+          "grants": 0,
+          "attached": 0,
+          "sessions": 0,
+          "windows": 0,
+          "drawables": 0,
+          "pending_inputs": 0
+        },
+        "after_services": [
+          129427,
+          2,
+          0
+        ]
+      },
+      "after": {
+        "disk_sha256": "f7e9b31d9908fffdfac962936a10142de7aeda302ac186940a96c28f78250b9f",
+        "preferences_sha256": "40126682d314183035b9f92c3b485016d7347d0bf90b7c7c968145d7875b6440",
+        "preferences_bytes": 207,
+        "documents": {
+          "跨版本笔记.txt": {
+            "bytes": 44,
+            "sha256": "2f7b73e356f30361e5c2cc0ac3ee96c889d04049cd48e6f46e6fb1d15b3e2b2c"
+          },
+          "archive.txt": {
+            "bytes": 24,
+            "sha256": "24b5bd96649f4cde096c9ee297e63619ef6e6a73357917bfe9b7f5e13498429f"
+          }
+        }
+      }
+    },
+    "remove": {
+      "removed_packages": {
+        "xos.mobius": "456db5cdb05e229af6e616c5e7864aa3a97bbba8ba4e7e688ef087ba9e3d3745",
+        "xos.notes": "ab7d3c375d66f0ffd1766324b547709485b108bf434c47156ccfe6c7e5bf0d97",
+        "friends.qt_demo": "3213871802675520d786b72cea3b1a474cadc89c40c861b2a803a92a3059c53d"
+      },
+      "inventory": {
+        "files": 0
+      },
+      "action": "remove",
+      "transactions": [
+        {
+          "id": "xos.mobius",
+          "mutations": 81,
+          "verified_files": 104
+        },
+        {
+          "id": "xos.notes",
+          "mutations": 80,
+          "verified_files": 52
+        },
+        {
+          "id": "friends.qt_demo",
+          "mutations": 84,
+          "verified_files": 0
+        }
+      ],
+      "source_disk_sha256": "f7e9b31d9908fffdfac962936a10142de7aeda302ac186940a96c28f78250b9f",
+      "disk_sha256": "a27d103f3be9439c2481fb5889494a7a49052b1e7794d3594bc3a6d0becac299",
+      "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1"
+    },
+    "remaining": {
+      "preferences_sha256": "40126682d314183035b9f92c3b485016d7347d0bf90b7c7c968145d7875b6440",
+      "preferences_bytes": 207,
+      "documents": {
+        "跨版本笔记.txt": {
+          "bytes": 44,
+          "sha256": "2f7b73e356f30361e5c2cc0ac3ee96c889d04049cd48e6f46e6fb1d15b3e2b2c"
+        },
+        "archive.txt": {
+          "bytes": 24,
+          "sha256": "24b5bd96649f4cde096c9ee297e63619ef6e6a73357917bfe9b7f5e13498429f"
+        }
+      }
+    }
+  }
+}

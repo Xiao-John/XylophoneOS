@@ -2,6 +2,15 @@
 #pragma once
 
 // Process-wide strategies for the single-page, offline WebCore fixture.
+#include "offline_platform/page_options.hpp"
+#include <WebCore/EmptyClients.h>
+#include <WebCore/LocalFrameView.h>
+#include <WebCore/Page.h>
+#include <WebCore/PageConfiguration.h>
+#include <WebCore/ProcessWarming.h>
+#include <WebCore/SandboxFlags.h>
+#include <pal/SessionID.h>
+#include <pal/crypto/CryptoDigest.h>
 #include <WebCore/BlobDataFileReference.h>
 #include <WebCore/BlobPart.h>
 #include <WebCore/BlobRegistryImpl.h>
@@ -386,6 +395,46 @@ class offline_platform final : public wc::PlatformStrategies {
 } // namespace clarke::offline_page
 
 namespace clarke {
+
+enum class offline_document { static_page, color_test, atlas };
+
+inline RefPtr<WebCore::Page> create_offline_page(WebCore::IntSize size, offline_document kind,
+    std::span<const char> source)
+{
+    if (kind == offline_document::static_page)
+        return WebCore::createTestPage(offline_options(size));
+
+    // EmptyClients defaults to a fully sandboxed main frame. Opt in to
+    // scripting only for these exact, in-memory local document versions.
+    using digest = PAL::Crypto::CryptoDigest;
+    auto hash = digest::create(digest::Algorithm::SHA_256);
+    if (!hash)
+        return nullptr;
+    hash->addBytes({ reinterpret_cast<const uint8_t*>(source.data()), source.size() });
+    auto actual = hash->toHexString().convertToASCIILowercase();
+    if (kind == offline_document::color_test) {
+        if (actual != "7243fe195cf8fbea40e47970ec34406f70158143ea966591ebed7d28cba5222d"_s)
+            return nullptr;
+    } else if (kind != offline_document::atlas
+        || actual != "23650c9002f79e7299d83be9fb59bdf108298a7e8330b7bb3db26aca4bd28174"_s)
+        return nullptr;
+
+    WebCore::ProcessWarming::prewarmGlobally();
+    auto configuration = WebCore::pageConfigurationWithEmptyClients(std::nullopt, PAL::SessionID::defaultSessionID());
+    using frame_parameters = WebCore::PageConfiguration::LocalMainFrameCreationParameters;
+    auto& main = std::get<frame_parameters>(configuration.mainFrameCreationParameters);
+    main.effectiveSandboxFlags.remove(WebCore::SandboxFlag::Scripts);
+    auto page = WebCore::Page::create(WTF::move(configuration));
+    page->settings().setAcceleratedCompositingEnabled(false);
+    auto options = offline_options(size, true);
+    options.configureSettings(page->settings());
+    RefPtr frame = page->localMainFrame();
+    if (!frame)
+        return nullptr;
+    frame->setView(WebCore::LocalFrameView::create(*frame, size));
+    frame->init();
+    return page;
+}
 
 inline bool install_offline_page_strategy()
 {

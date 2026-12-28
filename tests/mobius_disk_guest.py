@@ -13,12 +13,12 @@ import subprocess
 import sys
 import threading
 import time
-from PIL import Image
 
 GUEST_HOME = PurePosixPath("/Users") / "Developer"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from run_qemu import qemu_command
+from mobius_guest_frames import add_load_timeout, capture, desktop_ready
 
 
 def main():
@@ -27,7 +27,10 @@ def main():
     parser.add_argument('--iso', type=Path, default=ROOT / 'build/xos-install.iso')
     parser.add_argument('--output', type=Path, default=ROOT / 'build/mobius_files_v1/guest')
     parser.add_argument('--verify-only', action='store_true', help='Reboot and inspect persisted Desktop')
+    add_load_timeout(parser)
     args = parser.parse_args()
+    if args.load_timeout <= 0:
+        parser.error('--load-timeout must be positive')
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     with socket.socket() as reservation:
@@ -73,7 +76,7 @@ def main():
         serial('interactium-start')
         expect('[interactium-service] ready')
         serial('interactium-run --background /MOBIUS_DESKTOP.ELF')
-        expect('[mobius] ready', timeout=120)
+        expect('[mobius] ready', timeout=args.load_timeout)
         sock = socket.create_connection(('127.0.0.1', port), timeout=15)
         stream = sock.makefile('rwb', buffering=0)
         json.loads(stream.readline())
@@ -89,12 +92,10 @@ def main():
                 if 'return' in response:
                     return response['return']
         qmp('qmp_capabilities')
-        def snapshot(name):
-            time.sleep(1)
-            qmp('screendump', {'filename': str(out / (name + '.ppm'))})
-            image = Image.open(out / (name + '.ppm')).convert('RGB')
-            image.save(out / (name + '.png'))
-            return image
+        def snapshot(name, condition=None):
+            if condition is None:
+                time.sleep(1)
+            return capture(qmp, out, name, condition)
         def event(kind, data):
             qmp('input-send-event', {'events': [{'type': kind, 'data': data}]})
         def move(x, y):
@@ -118,18 +119,18 @@ def main():
             event('btn', {'button': 'left', 'down': False})
             time.sleep(2)
         expect('[mobius-files] provider=xos.work-disk')
-        time.sleep(2)
-        baseline=snapshot('01-desktop')
+        baseline = snapshot('01-desktop', desktop_ready)
         if not args.verify_only:
             click(316,570)
             expect(f'[mobius-file] directory={GUEST_HOME}')
-            snapshot('02-file-home')
+            snapshot('02-file-home', lambda frame: min(frame.getpixel((250, 170))) > 180)
+            marker = len(output)
             click(105,363)
-            expect('[mobius-file] directory=/')
-            snapshot('03-system-disk')
+            expect('[mobius-file] directory=/\n', marker)
+            snapshot('03-system-disk', lambda frame: min(frame.getpixel((250, 170))) > 180)
             click(316,570)
             serial('interactium-run --background /MOBIUS_DESKTOP.ELF --file-peer')
-            expect('[mobius-file-peer] ready',timeout=120)
+            expect('[mobius-file-peer] ready',timeout=args.load_timeout)
             snapshot('04-independent-peer')
             def drag(start,end):
                 move(*start)
@@ -166,7 +167,7 @@ def main():
             drag((50,50),(590,385))
             expect(f'[mobius-files] move items=1 destination={GUEST_HOME}/Downloads',marker)
             serial('interactium-run --background /MOBIUS_DESKTOP.ELF --notes-peer')
-            expect('[mobius-notes-peer] ready',timeout=120)
+            expect('[mobius-notes-peer] ready',timeout=args.load_timeout)
             snapshot('07-independent-notes')
             marker=len(output)
             drag((500,335),(590,130))

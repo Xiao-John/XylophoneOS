@@ -17,7 +17,8 @@ from xypm_format import canonical
 from xypm_sdk_profile import metadata_snapshot, verify_profile
 
 programs = ("mobius.elf", "mobius_session.elf")
-product_link_flags = link_flags | {"-Wl,--require-defined=xos_file_session_exchange"}
+product_link_flags = link_flags | {"-Wl,--require-defined=xos_file_session_exchange",
+                                   "-Wl,--gc-sections,--strip-all"}
 
 
 def link_plan(build, name, sdk, kit, output):

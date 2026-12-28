@@ -1,0 +1,284 @@
+{
+  "archive_build_exit": 0,
+  "archives": {
+    "libJavaScriptCore.a": {
+      "bytes": 3193634,
+      "members": 649,
+      "ninja_objects_sha256": "f0a1a573bc125b5b74cda5cdecaa5612de4b8ee7285f118ebbe7ca8da31ddad6",
+      "sha256": "24d7a039ab90373f17b10f889ff22e040efab2193d89640373ad3cc1a59a8147",
+      "thin_members_sha256": "f0a1a573bc125b5b74cda5cdecaa5612de4b8ee7285f118ebbe7ca8da31ddad6"
+    },
+    "libPAL.a": {
+      "bytes": 33248,
+      "members": 15,
+      "ninja_objects_sha256": "d0c5d1efd4a5ec470d90af5476244358e453ff4f99978c2bc50125c710987201",
+      "sha256": "80af2c0dad9aaf63d51147e1eeee5b48751f7fa3bc576b57c3d4dbe8a0ce92be",
+      "thin_members_sha256": "d0c5d1efd4a5ec470d90af5476244358e453ff4f99978c2bc50125c710987201"
+    },
+    "libWTF.a": {
+      "bytes": 301858,
+      "members": 173,
+      "ninja_objects_sha256": "dda2784454a7162143cd1b48925f992d1ed3caad6613c74073229addbc327a13",
+      "sha256": "02e913017429b5e62f60d7285c7ce7afbd957447ce6ed0dc6280046bff5d1711",
+      "thin_members_sha256": "dda2784454a7162143cd1b48925f992d1ed3caad6613c74073229addbc327a13"
+    },
+    "libWebCore.a": {
+      "bytes": 23586020,
+      "members": 2227,
+      "ninja_objects_sha256": "dd3357b2bfb049c6c52e316df42ae947cca6e4ef2179ce058725d68b30bfa5a1",
+      "sha256": "53a01076c7e79961dd69c9c57298c15edc40f0f0a0ed5ba7da275c05ae6cd206",
+      "thin_members_sha256": "dd3357b2bfb049c6c52e316df42ae947cca6e4ef2179ce058725d68b30bfa5a1"
+    },
+    "libbmalloc.a": {
+      "bytes": 29108,
+      "members": 168,
+      "ninja_objects_sha256": "d5f4839ca90d0b3e2fe2e1f636f543769c7f8a4f00b5ae5a780dacd575e37fec",
+      "sha256": "da62f8fee4f4ba0d40501d80bd39358fdbd34fd47d1d2112bb8532218a4c0e6d",
+      "thin_members_sha256": "d5f4839ca90d0b3e2fe2e1f636f543769c7f8a4f00b5ae5a780dacd575e37fec"
+    }
+  },
+  "build_ninja_sha256": "70b7dd325bf96e4a458a7800d9761bc964e224f057799133af87b0f7bf0671a1",
+  "builder_sha256": "91a80f98451e8047de5449904f7a5c146634423b9ac10dc2f40da2654a2f997a",
+  "cmake_cache_sha256": "91e063f8cf18f8172ac31d0b76df868218f12ccc84e2e6de93c33d5ac49e1c69",
+  "cmake_config_header_sha256": "2433c5b0b6b76fc0e1abacd1c668211887cc1c5b2ccc9df636cdd40b715c38a1",
+  "compile_commands_sha256": "1e5e8c329459455cf798c3e09b11881ceed3a75c42a10d031d317f796c5af7bb",
+  "compiler_wrapper_sha256": "1c5840196cea4ba49ea48348c3fb29af1f1066d8d2ae95338a66ac6aceaff34d",
+  "config_probe": {
+    "command_sha256": "ffb558d6e7ae40c7fd79f5ea053e344e20f2e41f94ae98a1bde3ad18001c25e6",
+    "diagnostic_bytes": 0,
+    "diagnostic_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exit": 0,
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "log_truncated": false
+  },
+  "config_probe_sha256": "491bd31a35d13ecb274d93547586ddafcbb11439ef887119c62f6a6b96f002d1",
+  "configuration": {
+    "build_type": "Release",
+    "jit": false,
+    "port": "JSCOnly",
+    "skia_encoders": true,
+    "software_webcore": true,
+    "wasm": false,
+    "webgl": false,
+    "webgpu": false
+  },
+  "configure_receipt_sha256": "7581e3bdbdcad1605eec704664d8378fe4d3c769ae2649391929c1d6a87799e1",
+  "generated_unit_count": 2800,
+  "generated_units_sha256": "9bcae547d3ade26604c226f6f4ee99cd91ebcb91e8f2a69aedf6296ebdba65e8",
+  "libraries": {
+    "libcrypto.a": {
+      "bytes": 14678986,
+      "members": 1045,
+      "sha256": "a7104b4e91c5d12bbd5b553fc05abd8f5815dd5119d9e9f30119ac648002c35b"
+    },
+    "libfontconfig.a": {
+      "bytes": 2319164,
+      "members": 28,
+      "sha256": "8f31872d413fb4273c0b0079dd10529c414b48f36fb1c1cde1a61dc5cfb9aa48"
+    },
+    "libfreetype.a": {
+      "bytes": 1348522,
+      "members": 42,
+      "sha256": "03f6b0e6e4d6d7fae5cd77536aa3b35fba7a8455a9dc9235f42cba7d97d3549c"
+    },
+    "libharfbuzz-icu.a": {
+      "bytes": 8380,
+      "members": 1,
+      "sha256": "7a8c20bc587ed631b72a3e281ff6fc7f5c48684ef6edffc1358c635b0b032ccb"
+    },
+    "libharfbuzz.a": {
+      "bytes": 2381702,
+      "members": 1,
+      "sha256": "41313502a568a32a41dde15c0de5ba15771724a2700337562ebdef68683ed9e6"
+    },
+    "libicudata.a": {
+      "bytes": 33559084,
+      "members": 1,
+      "sha256": "2457bc06fd679ca41b0a379f6640b3d0f7e1574f73fa0ba4a9bd6b7840cadabb"
+    },
+    "libicui18n.a": {
+      "bytes": 7265364,
+      "members": 254,
+      "sha256": "e170b69f7427a128ce3818a8a041b49b022355c18179cc5a0740e78c46788deb"
+    },
+    "libicuuc.a": {
+      "bytes": 3583154,
+      "members": 202,
+      "sha256": "775bc1389cd6be3506af021134695a8bcc2f2c70118a92b69f253f9c3a0349c2"
+    },
+    "libjpeg.a": {
+      "bytes": 741196,
+      "members": 101,
+      "sha256": "72f199a71e509042d63ecf895de044581842e1008c7880d5d455709a80984143"
+    },
+    "libpng.a": {
+      "bytes": 335246,
+      "members": 15,
+      "sha256": "1734d9f171debddb8e01fcf268d7e92d70c9aa2ed2e4ae3b6ac2f5382a0021ed"
+    },
+    "libsharpyuv.a": {
+      "bytes": 55320,
+      "members": 7,
+      "sha256": "b15f7e93cf87c8a408e5e729e7dc1aca848a44e40c88ee12f8aeaf6586a81aa9"
+    },
+    "libskia_fontconfig.a": {
+      "bytes": 88736,
+      "members": 1,
+      "sha256": "79e9ccc8cc3c931b4b04fd0f780457106bd82c17821c0a7292a519f2c79770d9"
+    },
+    "libskia_raster.a": {
+      "bytes": 15860070,
+      "members": 524,
+      "sha256": "7312849996390588d3c99886314f5e253c1fcc99c5a4d490c2b2341e4c7006b4"
+    },
+    "libsqlite3.a": {
+      "bytes": 2048950,
+      "members": 1,
+      "sha256": "6d68106d21d0508e0b143142b995b8a010ef8d702a4460aab04cd3b0dd1d896b"
+    },
+    "libwebp.a": {
+      "bytes": 1083842,
+      "members": 112,
+      "sha256": "c4ec0127432b41d897ac7a5618dc2c6a431d7883f9dc7b520eab94067ff21f6c"
+    },
+    "libwebpdemux.a": {
+      "bytes": 17274,
+      "members": 2,
+      "sha256": "40c9ed0ac812de56c0410816cdc05fe2500f85d1241d89e55bc4ba08c331c22f"
+    },
+    "libwebpmux.a": {
+      "bytes": 59618,
+      "members": 4,
+      "sha256": "a3a0f8c93ff90bdae618d16db39fdc72173127e440d63c8cfbcd175b6ae6871c"
+    },
+    "libxml2.a": {
+      "bytes": 2299556,
+      "members": 36,
+      "sha256": "1777a83d0ea1d4c38172dc4a4cc3cfebab09fe97ede2045026b73ddbb358abb4"
+    },
+    "libz.a": {
+      "bytes": 156876,
+      "members": 15,
+      "sha256": "3a3a697bede6a5acaf133e3e56732ae3bca2293b10d80835527ac6d498248938"
+    }
+  },
+  "link_recipe_sha256": "dc9433928e0f7ae1fd18b60ad794a64b9304b64676656216701dd58f9863facf",
+  "local_page_guest": "not_run",
+  "local_page_link": {
+    "status": "not_run"
+  },
+  "ninja_build": {
+    "command_sha256": "736d46a8e35b175488f4c6947615fb769aa3b0502a64cb06e761b176b80e8c76",
+    "diagnostic_bytes": 31801,
+    "diagnostic_sha256": "1292c5cb525fa24d7559202e712a1464e34d853d66962dac98163b64a0f747e6",
+    "exit": 0,
+    "log_sha256": "1292c5cb525fa24d7559202e712a1464e34d853d66962dac98163b64a0f747e6",
+    "log_truncated": false
+  },
+  "ninja_deps_sha256": "6cd1c8e81b07777a8eb2600f714f09ba35ec649087443b04acc786b506e27629",
+  "ninja_dry_run": "no work to do",
+  "ninja_log_sha256": "98f696489fb119fe69ff9db5d0133d5c93da21f8b27731d66b0bad97d844b4a5",
+  "prepared_source_manifest_sha256": "11992253b533670cc748df9579ddca81a2084f94d994331e8d672356c4dc0974",
+  "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+  "sdk_profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+  "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+  "software_source_lock_sha256": "b47ca45c5216af6a01c5bd694a50461c2ce0ac04c8ae8f4d506c2f6d5e8f4459",
+  "source_archive_sha256": "f3284e19e47fcb5ac8c63c2e1c113dbd65b2423eb8a545f5b345707829004f56",
+  "source_witnesses": {
+    "JavaScriptCore/runtime/VM.cpp": {
+      "archive": "libJavaScriptCore.a",
+      "defined_symbol_prefix": "JSC::VM::",
+      "object_sha256": "5e2d05d149879c11b0aa6db72bc668b6cef4c1f479a6239677f0ce61e1003596",
+      "source_sha256": "08fae2ccb9e69008f1f7625d73e91a74332d1e386f48f8dbbc03f87c07e283bd"
+    },
+    "WTF/wtf/Threading.cpp": {
+      "archive": "libWTF.a",
+      "defined_symbol_prefix": "WTF::Thread::",
+      "object_sha256": "168b9038eb031f5049edec3d164e24a11c179f95e25c79748c8064c7636905aa",
+      "source_sha256": "30e8991182bb2eb47c25d6157a73f8ab02f2eaddd2048e02502eaaed535a8ad3"
+    },
+    "WebCore/PAL/pal/crypto/openssl/CryptoDigestOpenSSL.cpp": {
+      "archive": "libPAL.a",
+      "defined_symbol_prefix": "PAL::Crypto::CryptoDigest::",
+      "object_sha256": "963e0c08ca4d6503b35a81bc07800f47fedb8c9a2bfd7bef746f73b61fec3b39",
+      "source_sha256": "55415ecee4ab80813f8235c43dc4e04470a87749d948a314283f3bd406ca2c09"
+    },
+    "WebCore/css/parser/CSSParser.cpp": {
+      "archive": "libWebCore.a",
+      "defined_symbol_prefix": "WebCore::CSSParser::parseValue(",
+      "object_sha256": "1c6e8ef007b2f9753d819a5c39347459032cb6b5fd9b2ddf4166c7d13b238649",
+      "source_sha256": "eed3d3ebcdf5e6452e383f8cb2f30f4379ed30cc712232401d886a029dbade22"
+    },
+    "WebCore/dom/Document.cpp": {
+      "archive": "libWebCore.a",
+      "defined_symbol_prefix": "WebCore::Document::",
+      "object_sha256": "4ab3d122781fd8952159f4b4a79bc7cda87fac92ddb8e8ba06205edebadb5425",
+      "source_sha256": "885c057df95a6968bc131593c71bc368b76415e20b0e4d178dfc306f3cd2d12e"
+    },
+    "WebCore/html/parser/HTMLDocumentParser.cpp": {
+      "archive": "libWebCore.a",
+      "defined_symbol_prefix": "WebCore::HTMLDocumentParser::",
+      "object_sha256": "76d78edc85bb141b2d980189e780e55c5c55357193d8368f44a543a6123a3606",
+      "source_sha256": "8a938e97e36e94672f4bf5131aad0edc10b3e33668f53fa288c747bbf460c726"
+    },
+    "WebCore/page/LocalFrameView.cpp": {
+      "archive": "libWebCore.a",
+      "defined_symbol_prefix": "WebCore::LocalFrameView::paintContents(",
+      "object_sha256": "942d5f72cf6aa32be30b1a1cf487353f6a2476e7bef99a55f979a97a394efaba",
+      "source_sha256": "7463411563c3269d1e73a2a92d245ce44604d1dc0e1f7fa1805227ae9f2a968e"
+    },
+    "WebCore/page/Page.cpp": {
+      "archive": "libWebCore.a",
+      "object_sha256": "d663c08263ec72bcee2d4b2f53a0f185120d7b544da8967da3f71fd34b7f936a",
+      "source_sha256": "581d30a5235530909c0dc356426953ede7ca3eb9a93bb0eef2ecd470e939c393"
+    },
+    "WebCore/platform/graphics/skia/GraphicsContextSkia.cpp": {
+      "archive": "libWebCore.a",
+      "defined_symbol_prefix": "WebCore::GraphicsContextSkia::",
+      "object_sha256": "b63a92d4061dd1cb04e8db07ceeb776225fe1eed05f287236678aefc5db99951",
+      "source_sha256": "0ec79a63a51481425a6f980282d2e7035f23cbb84fdd1bacc8c06fb5bbb8db47"
+    },
+    "WebCore/platform/xos/SharedMemoryXOS.cpp": {
+      "archive": "libWebCore.a",
+      "object_sha256": "012d3fed07c8b07964a6f57ed915a645212d90afaecb1289a6cd6f157f659c72",
+      "source_sha256": "717998c3bde68184bd6bbe91681ae66e97261305c00b3174b77025fb009ea4bf"
+    },
+    "WebCore/rendering/RenderView.cpp": {
+      "archive": "libWebCore.a",
+      "object_sha256": "7db3e784ed381fa240ba6aed36d9dd555f06fd4395f68ecfb34ae1cad4ec893f",
+      "source_sha256": "9e20ceeaef285808bd318a347ba1c2a1a50fad429d3154b9e51442c828490421"
+    },
+    "bmalloc/bmalloc/bmalloc.cpp": {
+      "archive": "libbmalloc.a",
+      "object_sha256": "36367eafc92bc8fea4e56b6da68ae71a1c3753932303a45e40071cae6ea3b766",
+      "source_sha256": "3970ee760a5b35d45bea562d6f4a79ea1868e9e139ff6a296ac8e9921c93a1e7"
+    },
+    "generated/HTMLNames.cpp": {
+      "archive": "libWebCore.a",
+      "object_sha256": "683e776e99b3734b747d7e2e61489c2ea28a123d60beafc961c0cc4a12638320",
+      "source_sha256": "fec7ac9e7dfbb7889b4be8e0e0efde58d59b50a3a36a5cbbbd0d812df870bbfa"
+    },
+    "generated/JSDocument.cpp": {
+      "archive": "libWebCore.a",
+      "object_sha256": "8948d7ff27796be89b834c80eda67d53238bbdac570ffd62ad4a3f91628f2452",
+      "source_sha256": "a9e9a04cdc63ce1cabea3f461835986276834c005ced30263bd733af96579a36"
+    }
+  },
+  "status": "full_static_archive_passed",
+  "target_tools": {
+    "x86_64-elf-ar": "3b91d5228f03db4ac45253a46a5452289593a185c13460da01c408a0fa0844ac",
+    "x86_64-elf-as": "61fd25605f17a290815123ff1eeb4fc6ef78a524f8cd5e95f4ae9767b0d3b05c",
+    "x86_64-elf-g++": "b19620baa8aea69a02136bde577568987a5003f88c231fed16d09990a46c1eb9",
+    "x86_64-elf-gcc": "078530461bdb61bcd19fcb0da101c24d34ab19a924b31c4fc7b54bd5d7607b6f",
+    "x86_64-elf-ld": "d0adfd06bc0e46fbc1c739caf55db5dcc98ca377692697f944f26671135527ab",
+    "x86_64-elf-nm": "a7eebf858a985c75e1ca9ec669cf6b46b4ec5abb616b61e31c245d6ddf08286e",
+    "x86_64-elf-ranlib": "2054d88f7b56719f440acbc17bc65fbc5dd57ffb0ab278863509cc10076b53bc"
+  },
+  "tools": {
+    "cmake": "cmake version 4.4.4",
+    "cmake_sha256": "64c16ba19481b4e8fa5fc51afa37a7609128d5e5c10236eb1492d16d22d029c4",
+    "ninja": "1.13.2",
+    "ninja_sha256": "1474a6ef89624613732e0fc9e6d9fe5338b8885916cf64ab8c1c6097123f3ef6",
+    "target_gcc": "16.2.0"
+  }
+}

@@ -28,6 +28,8 @@ struct window_state {
     u32 flags = 0;
     u32 z_order = 0;
     u64 accepted_frame = 0;
+    bool client_visible = false;
+    bool minimized = false;
     bool visible = false;
     bool focused = false;
 };
@@ -47,6 +49,7 @@ class window_manager {
     u64 next_id_ = 1;
     u32 next_z_ = 1;
     window_id focused_{};
+    u64 focus_epoch_ = 1;
 
     window_state* find_mut(window_id id);
     const window_state* find(window_id id) const;
@@ -58,6 +61,7 @@ public:
     bool destroy(window_id id, u64 owner);
     bool configure(window_id id, u64 owner, const configure_payload& request);
     bool set_visible(window_id id, u64 owner, bool visible);
+    bool set_minimized(window_id id, u64 owner, bool minimized);
     bool raise_and_focus(window_id id, u64 owner);
     bool lower(window_id id, u64 owner);
     bool accept_frame(window_id id, u64 owner, u64 frame_serial);
@@ -66,6 +70,7 @@ public:
     const window_state* at(u32 index) const;
     const window_state* get(window_id id) const { return find(id); }
     window_id focused() const { return focused_; }
+    u64 focus_epoch() const { return focus_epoch_; }
 };
 
 struct composition_item { window_id id{}; u32 z_order = 0; };

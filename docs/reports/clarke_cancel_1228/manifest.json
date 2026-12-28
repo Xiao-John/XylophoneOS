@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "files": {
+    "after_cancel.png": "32549b7fce2aff32f4c959fbc1d090982168f1a97ba1544df16cc8ed34976599",
+    "cancelled.png": "02020e3de22498ce3a07ce6ea79509c4eae8bb0879ddd7856dcf6019bfe587db",
+    "guest.serial.log.gz": "ff0b6072f4e7e31e3e9c51a59db1b9c78d0a70a9b9eff4ddda80ec5adcc04c20",
+    "loading.png": "7979a70626141b09529870d455430445aa1d02f3fc0cefcf4cdb4d2b51a3d7e4",
+    "marked.png": "9619cafa700500a158d85edcf078f5f475c2a36649a3fccd9644cc3f4cb97d50",
+    "report.json": "c901b651408c8b22a0ab1c383795ebbe70eeffcffe65785a6e6d573b7a371a02"
+  }
+}

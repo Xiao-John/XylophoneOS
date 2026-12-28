@@ -1,0 +1,209 @@
+=== guest 1 ===
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+[resources] free=129427 tasks=2 completions=0
+[resources] free=129427 tasks=2 completions=0
+[ipc-resources] at_ns=1780000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[resources] free=122664 tasks=4 completions=2
+[ipc-resources] at_ns=2660000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[mobius-resources] sampled_at_ns=2790000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+xsh> interactium-session /usr/bin/mobius-session.elf --mu1
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+[mobius] ready: Interactium desktop 800x600
+MU2_DOCK id=xos.notes xy=420,571
+MU2_DOCK id=friends.qt_demo xy=462,571
+MU1_APP_STARTED id=friends.qt_demo pid=14 generation=1
+MU5_CARD id=friends.qt_demo request=2 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=106150000000
+MU2_WINDOW app=friends.qt_demo window=counter event=ready x=48 y=72 w=320 h=260 drag_x=207 drag_y=86 resize_x=358 resize_y=322 close_x=348 close_y=86
+MU2_WINDOW app=friends.qt_demo window=quick_note event=ready x=408 y=174 w=360 h=320 drag_x=587 drag_y=188 resize_x=758 resize_y=484 close_x=748 close_y=188
+MU1_APP_STARTED id=xos.notes pid=15 generation=1
+MU5_CARD id=xos.notes request=3 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=161560000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+QT_EDITOR_READY viewport=382x245
+EDITOR_KEY key=16777236 latency_ns=10000000
+MU1_APP_ENDED pid=15 outcome=1 code=0
+MU5_CARD id=xos.notes request=3 phase=3 count=1 rect=458,502,332,40 show=-1,-1 close=769,521 deadline_ns=167650000000
+MU2_EXIT id=xos.notes outcome=1
+MU1_APP_STARTED id=xos.notes pid=16 generation=1
+MU5_CARD id=xos.notes request=4 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=221850000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+QT_EDITOR_READY viewport=382x245
+EDITOR_KEY key=16777236 latency_ns=0
+MU1_SESSION_REAPED children=2
+[resources] free=122664 tasks=4 completions=2
+[ipc-resources] at_ns=213930000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[mobius-resources] sampled_at_ns=214050000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129427 tasks=2 completions=0
+[ipc-resources] at_ns=214380000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+
+=== guest 2 ===
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+[resources] free=129427 tasks=2 completions=0
+[resources] free=129427 tasks=2 completions=0
+[ipc-resources] at_ns=1590000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[resources] free=122664 tasks=4 completions=2
+[ipc-resources] at_ns=2550000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[mobius-resources] sampled_at_ns=2670000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+xsh> interactium-session /usr/bin/mobius-session.elf --mu1
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+[mobius] ready: Interactium desktop 800x600
+MU2_DOCK id=xos.notes xy=420,571
+MU2_DOCK id=friends.qt_demo xy=462,571
+MU1_APP_STARTED id=friends.qt_demo pid=14 generation=1
+MU5_CARD id=friends.qt_demo request=2 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=105350000000
+MU2_WINDOW app=friends.qt_demo window=counter event=ready x=48 y=72 w=320 h=260 drag_x=207 drag_y=86 resize_x=358 resize_y=322 close_x=348 close_y=86
+MU2_WINDOW app=friends.qt_demo window=quick_note event=ready x=408 y=174 w=360 h=320 drag_x=587 drag_y=188 resize_x=758 resize_y=484 close_x=748 close_y=188
+MU1_APP_STARTED id=xos.notes pid=15 generation=1
+MU5_CARD id=xos.notes request=3 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=166950000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+QT_EDITOR_READY viewport=382x245
+EDITOR_KEY key=16777236 latency_ns=40000000
+MU1_APP_ENDED pid=15 outcome=1 code=0
+MU5_CARD id=xos.notes request=3 phase=3 count=1 rect=458,502,332,40 show=-1,-1 close=769,521 deadline_ns=177330000000
+MU2_EXIT id=xos.notes outcome=1
+MU1_APP_STARTED id=xos.notes pid=16 generation=1
+MU5_CARD id=xos.notes request=4 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=237230000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+QT_EDITOR_READY viewport=382x245
+EDITOR_KEY key=16777236 latency_ns=20000000
+MU1_SESSION_REAPED children=2
+[resources] free=122664 tasks=4 completions=2
+[ipc-resources] at_ns=228900000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[mobius-resources] sampled_at_ns=229030000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129427 tasks=2 completions=0
+[ipc-resources] at_ns=229380000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+
+=== guest 3 ===
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+[resources] free=129427 tasks=2 completions=0
+[resources] free=129427 tasks=2 completions=0
+[ipc-resources] at_ns=2000000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[resources] free=122664 tasks=4 completions=2
+[ipc-resources] at_ns=2870000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[mobius-resources] sampled_at_ns=3030000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+xsh> interactium-session /usr/bin/mobius-session.elf --mu1
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+[mobius] ready: Interactium desktop 800x600
+MU2_DOCK id=xos.notes xy=420,571
+MU2_DOCK id=friends.qt_demo xy=462,571
+MU1_APP_STARTED id=friends.qt_demo pid=14 generation=1
+MU5_CARD id=friends.qt_demo request=2 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=100570000000
+MU2_WINDOW app=friends.qt_demo window=counter event=ready x=48 y=72 w=320 h=260 drag_x=207 drag_y=86 resize_x=358 resize_y=322 close_x=348 close_y=86
+MU2_WINDOW app=friends.qt_demo window=quick_note event=ready x=408 y=174 w=360 h=320 drag_x=587 drag_y=188 resize_x=758 resize_y=484 close_x=748 close_y=188
+MU1_APP_STARTED id=xos.notes pid=15 generation=1
+MU5_CARD id=xos.notes request=3 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=151560000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+QT_EDITOR_READY viewport=382x245
+EDITOR_KEY key=16777236 latency_ns=30000000
+MU1_APP_ENDED pid=15 outcome=1 code=0
+MU5_CARD id=xos.notes request=3 phase=3 count=1 rect=458,502,332,40 show=-1,-1 close=769,521 deadline_ns=159770000000
+MU2_EXIT id=xos.notes outcome=1
+MU1_APP_STARTED id=xos.notes pid=16 generation=1
+MU5_CARD id=xos.notes request=4 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=203750000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+QT_EDITOR_READY viewport=382x245
+EDITOR_KEY key=16777236 latency_ns=10000000
+MU1_SESSION_REAPED children=2
+[resources] free=122664 tasks=4 completions=2
+[ipc-resources] at_ns=195280000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[mobius-resources] sampled_at_ns=195410000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129427 tasks=2 completions=0
+[ipc-resources] at_ns=195780000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+
+=== guest 4 ===
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+[resources] free=129427 tasks=2 completions=0
+[resources] free=129427 tasks=2 completions=0
+[ipc-resources] at_ns=1090000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[resources] free=122664 tasks=4 completions=2
+[ipc-resources] at_ns=1910000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[mobius-resources] sampled_at_ns=2040000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+xsh> interactium-session /usr/bin/mobius-session.elf --mu1
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+[mobius] ready: Interactium desktop 800x600
+MU2_DOCK id=xos.notes xy=420,571
+MU2_DOCK id=friends.qt_demo xy=462,571
+MU1_APP_STARTED id=friends.qt_demo pid=14 generation=1
+MU5_CARD id=friends.qt_demo request=2 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=67950000000
+MU2_WINDOW app=friends.qt_demo window=counter event=ready x=48 y=72 w=320 h=260 drag_x=207 drag_y=86 resize_x=358 resize_y=322 close_x=348 close_y=86
+MU2_WINDOW app=friends.qt_demo window=quick_note event=ready x=408 y=174 w=360 h=320 drag_x=587 drag_y=188 resize_x=758 resize_y=484 close_x=748 close_y=188
+MU1_APP_STARTED id=xos.notes pid=15 generation=1
+MU5_CARD id=xos.notes request=3 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=106450000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+QT_EDITOR_READY viewport=382x245
+EDITOR_KEY key=16777236 latency_ns=20000000
+MU1_APP_ENDED pid=15 outcome=1 code=0
+MU5_CARD id=xos.notes request=3 phase=3 count=1 rect=458,502,332,40 show=-1,-1 close=769,521 deadline_ns=112150000000
+MU2_EXIT id=xos.notes outcome=1
+MU1_APP_STARTED id=xos.notes pid=16 generation=1
+MU5_CARD id=xos.notes request=4 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=158850000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+QT_EDITOR_READY viewport=382x245
+EDITOR_KEY key=16777236 latency_ns=0
+MU1_SESSION_REAPED children=2
+[resources] free=122664 tasks=4 completions=2
+[ipc-resources] at_ns=150350000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[mobius-resources] sampled_at_ns=150490000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129427 tasks=2 completions=0
+[ipc-resources] at_ns=150900000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+
+=== guest 5 ===
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+[resources] free=129427 tasks=2 completions=0
+[resources] free=129427 tasks=2 completions=0
+[ipc-resources] at_ns=1860000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[resources] free=122664 tasks=4 completions=2
+[ipc-resources] at_ns=2620000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[mobius-resources] sampled_at_ns=2750000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+xsh> interactium-session /usr/bin/mobius-session.elf --mu1
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+[mobius] ready: Interactium desktop 800x600
+MU2_DOCK id=xos.notes xy=420,571
+MU2_DOCK id=friends.qt_demo xy=462,571
+MU1_APP_STARTED id=friends.qt_demo pid=14 generation=1
+MU5_CARD id=friends.qt_demo request=2 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=90250000000
+MU2_WINDOW app=friends.qt_demo window=counter event=ready x=48 y=72 w=320 h=260 drag_x=207 drag_y=86 resize_x=358 resize_y=322 close_x=348 close_y=86
+MU2_WINDOW app=friends.qt_demo window=quick_note event=ready x=408 y=174 w=360 h=320 drag_x=587 drag_y=188 resize_x=758 resize_y=484 close_x=748 close_y=188
+MU1_APP_STARTED id=xos.notes pid=15 generation=1
+MU5_CARD id=xos.notes request=3 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=134150000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+QT_EDITOR_READY viewport=382x245
+EDITOR_KEY key=16777236 latency_ns=10000000
+MU1_APP_ENDED pid=15 outcome=1 code=0
+MU5_CARD id=xos.notes request=3 phase=3 count=1 rect=458,502,332,40 show=-1,-1 close=769,521 deadline_ns=140550000000
+MU2_EXIT id=xos.notes outcome=1
+MU1_APP_STARTED id=xos.notes pid=16 generation=1
+MU5_CARD id=xos.notes request=4 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=186450000000
+MU2_WINDOW app=xos.notes window=editor event=ready x=114 y=20 w=674 h=480 drag_x=450 drag_y=34 resize_x=778 resize_y=490 close_x=768 close_y=34
+QT_EDITOR_READY viewport=382x245
+EDITOR_KEY key=16777236 latency_ns=10000000
+MU1_SESSION_REAPED children=2
+[resources] free=122664 tasks=4 completions=2
+[ipc-resources] at_ns=178500000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0
+[mobius-resources] sampled_at_ns=178620000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129427 tasks=2 completions=0
+[ipc-resources] at_ns=178960000000 endpoints=0/32 notifications=0/32 wait_sets=0/32 grants=0/16 mappings=0/64 calls=0/32
+[ipc-resources-detail] queued=0 delivered=0 backing_pages=0 mapped_pages=0

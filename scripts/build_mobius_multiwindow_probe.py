@@ -15,7 +15,7 @@ HEADERS = ('src/shared/include/xos/interactium_abi.hpp',
            'src/user/include/xos/interactium_client.hpp', 'src/user/include/xos/interactium_control.hpp',
            'src/user/include/xos/channel_io.hpp', 'src/user/include/xos/sdk.hpp',
            'src/user/include/xos/ipc_v1.hpp', 'src/shared/include/xos/ipc_v1_abi.hpp',
-           'src/shared/include/xos/vm_abi.hpp',
+           'src/shared/include/xos/vm_abi.hpp', 'src/user/include/xos/vm.hpp',
            'src/shared/include/xos/process_abi.hpp', 'src/shared/include/xos/thread_abi.hpp')
 INPUTS = ('tests/fixtures/mobius_multiwindow.cpp', 'scripts/build_mobius_multiwindow_probe.py', *HEADERS)
 

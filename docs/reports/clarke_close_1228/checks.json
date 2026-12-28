@@ -1,0 +1,137 @@
+{
+  "normal": {
+    "after": [
+      129352,
+      3,
+      1
+    ],
+    "after_close": [
+      122589,
+      5,
+      3
+    ],
+    "before": [
+      129352,
+      3,
+      1
+    ],
+    "build_id": "ee6a216738edaae9",
+    "compact_scroll_limit": 222,
+    "disk": {
+      "/DEJAVU.TTF": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954",
+      "/PROBE.ELF": "cdc8685fd9ca7c56702dea63b972c7063dc5b59d5e5ddc5924ca16e95105fc85",
+      "/VIEW.HTM": "23650c9002f79e7299d83be9fb59bdf108298a7e8330b7bb3db26aca4bd28174"
+    },
+    "idle_before_close_seconds": 0,
+    "inputs": {
+      "archive_receipt_sha256": "aa4d5381145867a58303cc63be32c4af78080249f13e5dd206010303ff7f98cb",
+      "compiler_recipe_sha256": "16f729eaa1da2d54e0b79c6d91eccd9f193ca997c6269743052d064421deae7f",
+      "compiler_wrapper_sha256": "1c5840196cea4ba49ea48348c3fb29af1f1066d8d2ae95338a66ac6aceaff34d",
+      "configure_receipt_sha256": "7581e3bdbdcad1605eec704664d8378fe4d3c769ae2649391929c1d6a87799e1",
+      "elf_sha256": "cdc8685fd9ca7c56702dea63b972c7063dc5b59d5e5ddc5924ca16e95105fc85",
+      "html_sha256": "23650c9002f79e7299d83be9fb59bdf108298a7e8330b7bb3db26aca4bd28174",
+      "offline_platform": {
+        "font_sha256": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954",
+        "library": {
+          "bytes": 162718,
+          "members": 7,
+          "sha256": "309fd7906b626762514969b6cd6442c961ad2df0bdab06998ff9a63ad46ffaa5"
+        },
+        "manifest_sha256": "9b9aefcfb2873ddd246ecf704e6c233cea206248c6c0c2f7963aa4987a825f5c"
+      },
+      "qt_font_sha256": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954",
+      "software_lock_sha256": "b47ca45c5216af6a01c5bd694a50461c2ce0ac04c8ae8f4d506c2f6d5e8f4459",
+      "source_lock_sha256": "42998737edd5bb167921e58b3b58de1d336348e94dcf78c97c3c7718c96d7030",
+      "target_manifest_sha256": "54778aa095a1c734c1217189d17b74315857de2f1dc76308e511c616b6f51f29",
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343",
+      "widgets_target_sha256": "1fe9643209b7af3b000eb1b798d810cbf4a1e54439f998e3c25bed5443d92a7a"
+    },
+    "iso_sha256": "c55b32d5d6e918b68aa4b73701d4defc8d5005e9d75df8218b401b794a79bc9b",
+    "qemu_version": "QEMU emulator version 11.1.2",
+    "runner_sha256": "883289fdc267d3e108ed76f92281df5b9c3798d5bb715ba7996016fe2a3c85c7",
+    "serial_sha256": "a4832785211b2e96f59c2361724c4c3fbc112ecb3585350b95573558007c91ad",
+    "serial_truncated": false,
+    "status": "passed_offline_viewport",
+    "system_manifest_sha256": "b17cc2f07a7aef141b6d449291c73cc8dfac5bd5280ac2e89b6c0b17e62eaf4c",
+    "timeout_seconds": 600,
+    "with_display": [
+      122589,
+      5,
+      3
+    ],
+    "checked_frames": [
+      "atlas",
+      "cleared",
+      "compact",
+      "expanded",
+      "footer",
+      "home",
+      "marked",
+      "refocused",
+      "scrolled"
+    ]
+  },
+  "loading": {
+    "after": [
+      129352,
+      3,
+      1
+    ],
+    "after_close": [
+      122589,
+      5,
+      3
+    ],
+    "before": [
+      129352,
+      3,
+      1
+    ],
+    "build_id": "ee6a216738edaae9",
+    "disk": {
+      "/DEJAVU.TTF": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954",
+      "/PROBE.ELF": "cdc8685fd9ca7c56702dea63b972c7063dc5b59d5e5ddc5924ca16e95105fc85",
+      "/VIEW.HTM": "23650c9002f79e7299d83be9fb59bdf108298a7e8330b7bb3db26aca4bd28174"
+    },
+    "idle_before_close_seconds": 0,
+    "inputs": {
+      "archive_receipt_sha256": "aa4d5381145867a58303cc63be32c4af78080249f13e5dd206010303ff7f98cb",
+      "compiler_recipe_sha256": "16f729eaa1da2d54e0b79c6d91eccd9f193ca997c6269743052d064421deae7f",
+      "compiler_wrapper_sha256": "1c5840196cea4ba49ea48348c3fb29af1f1066d8d2ae95338a66ac6aceaff34d",
+      "configure_receipt_sha256": "7581e3bdbdcad1605eec704664d8378fe4d3c769ae2649391929c1d6a87799e1",
+      "elf_sha256": "cdc8685fd9ca7c56702dea63b972c7063dc5b59d5e5ddc5924ca16e95105fc85",
+      "html_sha256": "23650c9002f79e7299d83be9fb59bdf108298a7e8330b7bb3db26aca4bd28174",
+      "offline_platform": {
+        "font_sha256": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954",
+        "library": {
+          "bytes": 162718,
+          "members": 7,
+          "sha256": "309fd7906b626762514969b6cd6442c961ad2df0bdab06998ff9a63ad46ffaa5"
+        },
+        "manifest_sha256": "9b9aefcfb2873ddd246ecf704e6c233cea206248c6c0c2f7963aa4987a825f5c"
+      },
+      "qt_font_sha256": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954",
+      "software_lock_sha256": "b47ca45c5216af6a01c5bd694a50461c2ce0ac04c8ae8f4d506c2f6d5e8f4459",
+      "source_lock_sha256": "42998737edd5bb167921e58b3b58de1d336348e94dcf78c97c3c7718c96d7030",
+      "target_manifest_sha256": "54778aa095a1c734c1217189d17b74315857de2f1dc76308e511c616b6f51f29",
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343",
+      "widgets_target_sha256": "1fe9643209b7af3b000eb1b798d810cbf4a1e54439f998e3c25bed5443d92a7a"
+    },
+    "iso_sha256": "c55b32d5d6e918b68aa4b73701d4defc8d5005e9d75df8218b401b794a79bc9b",
+    "qemu_version": "QEMU emulator version 11.1.2",
+    "runner_sha256": "063d97e7d92b87c4686253f19899c9f4d300e56d0cdced533afd7e0298e07ff8",
+    "serial_sha256": "7669f9ba1efc2284eed900e9cf592021a1b1f76e6b9453e875034ce21e16f877",
+    "serial_truncated": false,
+    "status": "passed_loading_close",
+    "system_manifest_sha256": "b17cc2f07a7aef141b6d449291c73cc8dfac5bd5280ac2e89b6c0b17e62eaf4c",
+    "timeout_seconds": 600,
+    "with_display": [
+      122589,
+      5,
+      3
+    ],
+    "checked_frames": [
+      "preparing"
+    ]
+  }
+}

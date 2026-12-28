@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT AND Apache-2.0
 // Historical MIT base and pre-migration Apache-2.0 grants are retained.
 #include <xos/file_client.hpp>
+#include <xos/ipc_v1.hpp>
 #include <xos/sdk.hpp>
 #include <xos/text.hpp>
 #include <xos/thread_abi.hpp>
@@ -133,6 +134,12 @@ i64 client::call(op operation) {
             }
             if (response_.name_length >= sizeof(response_.name)
                 || response_.status_code > 0 || response_.status_code < -16) {
+                fallback_poisoned = true;
+                return status_value(status::io);
+            }
+            if (operation == op::rename_noreplace && response_.status_code == 0 &&
+                (response_.handle || response_.flags || response_.reserved || response_.value ||
+                 response_.length || response_.name_length)) {
                 fallback_poisoned = true;
                 return status_value(status::io);
             }
@@ -809,6 +816,66 @@ i64 client::seek(u32 handle, u32 offset) {
     return seek(handle, static_cast<i64>(offset), seek_set);
 }
 
+i64 client::read_pin_snapshot(u32 handle, void* data, u32 length, u64 offset, pin_snapshot_source& source) {
+    auto& provider = source.provider_;
+    if (!data || !length || length > pin_snapshot_bytes || offset > fat32_max_file_bytes - length)
+        return status_value(status::invalid);
+    session_guard guard(deadline_);
+    if (guard.result) return guard.result;
+    const auto unavailable = status_value(status::not_supported);
+    const auto error = status_value(status::io);
+    const auto clean = [&] {
+        return !response_.length && !response_.name_length && !response_.flags &&
+               !response_.reserved && !response_.handle;
+    };
+    const auto identifier = [&](u32 bytes) -> u64 {
+        pin_snapshot_reply record{};
+        __builtin_memcpy(&record, response_.data, sizeof(record));
+        return clean() && !response_.value && record.version == 1 && record.bytes == bytes
+            ? record.identifier : 0;
+    };
+    if (!provider) {
+        ipc_v1_feature_query features{};
+        constexpr auto required = static_cast<u64>(ipc_v1_feature::bulk_grant) |
+            static_cast<u64>(ipc_v1_feature::grant_release) |
+            static_cast<u64>(ipc_v1_feature::delegation_consent);
+        if (ipc_v1::query_features(features, false, true, true) ||
+            (features.supported_features & required) != required) return unavailable;
+        request_ = {};
+        request_.handle = handle;
+        const auto result = call(op::read_pin_snapshot);
+        if (result == status_value(status::invalid) || result == unavailable)
+            return clean() && !response_.value ? unavailable : error;
+        if (result) return result;
+        provider = identifier(0);
+        if (!provider) return error;
+    }
+    ipc_v1::grant_receive_state consent;
+    if (consent.authorize(provider, static_cast<u32>(ipc_v1_grant_right::read_mapping))) return unavailable;
+    request_ = {};
+    request_.handle = handle;
+    request_.offset = offset;
+    request_.length = length;
+    const auto result = call(op::read_pin_snapshot);
+    // Recover the kernel receipt even if transport failed after delivery.
+    const auto finished = consent.finish();
+    const auto grant = consent.received_handle();
+    i64 outcome = error;
+    if (!finished && !result && grant && identifier(length) == grant) {
+        constexpr u64 window = 0x1f8000000000ull;
+        u64 mapping = 0, actual = 0;
+        const auto mapped = ipc_v1::grant_map(grant, window, ipc_v1_grant_access::read, mapping, actual);
+        if (mapped) outcome = unavailable;
+        else if (mapping && actual == length) {
+            __builtin_memcpy(data, reinterpret_cast<const void*>(window), length);
+            outcome = length;
+        }
+    } else if (!finished && !grant && result) {
+        outcome = result == unavailable && (!clean() || response_.value) ? error : result;
+    }
+    return consent.discard() ? error : outcome;
+}
+
 i64 client::read_at(u32 handle, void* data, u32 length, u64 offset) {
     session_guard guard(deadline_);
     if (guard.result) return guard.result;
@@ -1033,6 +1100,14 @@ i64 client::mkdir(const char* path) {
 }
 
 i64 client::rename(const char* old_path, const char* new_path) {
+    return rename_impl(op::rename, old_path, new_path);
+}
+
+i64 client::rename_noreplace(const char* old_path, const char* new_path) {
+    return rename_impl(op::rename_noreplace, old_path, new_path);
+}
+
+i64 client::rename_impl(op operation, const char* old_path, const char* new_path) {
     session_guard guard(deadline_);
     if (guard.result) return guard.result;
     request_ = request{};
@@ -1047,7 +1122,7 @@ i64 client::rename(const char* old_path, const char* new_path) {
     }
     request_.length = new_length;
     request_.data[new_length] = 0;
-    return call(op::rename);
+    return call(operation);
 }
 
 i64 client::block_bench(u32 length) {

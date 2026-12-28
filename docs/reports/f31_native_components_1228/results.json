@@ -1,0 +1,563 @@
+{
+  "a_disk_sha256": "8dba9cacc35d9d339c4a8c79e3b1153e91e6875615d7e7372f33cc0ba2e3ba55",
+  "application_sdk": {
+    "glibc_version": "2.44",
+    "profile_file_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+    "profile_id": "xos-x86_64-glibc-desktop-cxx-1227",
+    "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+    "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e"
+  },
+  "b_disk_sha256": "37ad451ad4a5a39fbfc44270a40f592818e50c756fbd00f1bc8e8289065c2f99",
+  "baselines": {
+    "a": [
+      129436,
+      2,
+      0
+    ],
+    "b": [
+      129436,
+      2,
+      0
+    ]
+  },
+  "cases": [
+    {
+      "command": "x86_64-elf-gcc --version",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 2.645
+    },
+    {
+      "command": "x86_64-elf-g++ --version",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 2.368
+    },
+    {
+      "command": "gmake --version",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 1.152
+    },
+    {
+      "command": "x86_64-elf-as --version",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 2.042
+    },
+    {
+      "command": "x86_64-elf-ld --version",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 2.437
+    },
+    {
+      "command": "gmake -B -r -f ${XOS_GUEST_ROOT}/src/rebuild.mk OUT=${XOS_GUEST_ROOT}/out/a wc",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 349.028
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/a/wc ${XOS_GUEST_ROOT}/src/wc.c",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 1.009
+    },
+    {
+      "command": "gmake -B -r -f ${XOS_GUEST_ROOT}/src/rebuild.mk OUT=${XOS_GUEST_ROOT}/out/a xypm",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 1479.197
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/a/xypm --version",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 2.715
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/a/xypm verify ${XOS_GUEST_ROOT}/src/wc_source.xpk 49d5ce305ad17a7cb7fe6c721355c96f7c7ba6439c5765630fd1c4356a5ab5bd",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 2.428
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/a/xypm verify ${XOS_GUEST_ROOT}/src/wc_source.xpk 0000000000000000000000000000000000000000000000000000000000000000",
+      "exit_code": 3,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 2.824
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/a/wc -q",
+      "exit_code": 2,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 1.016
+    },
+    {
+      "command": "maint-run ${XOS_GUEST_ROOT}/out/a/xypm install ${XOS_GUEST_ROOT}/src/wc_source.xpk --sha256 49d5ce305ad17a7cb7fe6c721355c96f7c7ba6439c5765630fd1c4356a5ab5bd",
+      "exit_code": null,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 17.936
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/a/wc ${XOS_GUEST_ROOT}/usr/share/xos.wc_source/wc.c",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 1.054
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/a/xypm info xos.wc_source",
+      "exit_code": 0,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 1.886
+    },
+    {
+      "command": "sync",
+      "exit_code": null,
+      "phase": "a",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 0.025
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/a/xypm info xos.wc_source",
+      "exit_code": 0,
+      "phase": "b",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 1.959
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/a/wc ${XOS_GUEST_ROOT}/usr/share/xos.wc_source/wc.c",
+      "exit_code": 0,
+      "phase": "b",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 1.093
+    },
+    {
+      "command": "gmake -B -r -f ${XOS_GUEST_ROOT}/src/rebuild.mk OUT=${XOS_GUEST_ROOT}/out/b WC_SOURCE=${XOS_GUEST_ROOT}/usr/share/xos.wc_source/wc.c wc",
+      "exit_code": 0,
+      "phase": "b",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 220.207
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/b/wc ${XOS_GUEST_ROOT}/usr/share/xos.wc_source/wc.c",
+      "exit_code": 0,
+      "phase": "b",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 0.696
+    },
+    {
+      "command": "gmake -B -r -f ${XOS_GUEST_ROOT}/src/rebuild.mk OUT=${XOS_GUEST_ROOT}/out/b xypm",
+      "exit_code": 0,
+      "phase": "b",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 937.202
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/b/xypm --version",
+      "exit_code": 0,
+      "phase": "b",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 2.225
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/b/xypm verify ${XOS_GUEST_ROOT}/src/wc_source.xpk 49d5ce305ad17a7cb7fe6c721355c96f7c7ba6439c5765630fd1c4356a5ab5bd",
+      "exit_code": 0,
+      "phase": "b",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 2.144
+    },
+    {
+      "command": "exec-file ${XOS_GUEST_ROOT}/out/b/xypm info xos.wc_source",
+      "exit_code": 0,
+      "phase": "b",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 1.895
+    },
+    {
+      "command": "sync",
+      "exit_code": null,
+      "phase": "b",
+      "resources_after": [
+        129436,
+        2,
+        0
+      ],
+      "seconds": 0.048
+    }
+  ],
+  "donor_receipt_sha256": "32c8cc16e9d695154142b003a9d15b6d32cabdd60b97306a3fad08d9381789b5",
+  "initial_disk_sha256": "b5866d7b7010fc0c2b5883c2ea6d81201ea89831855874cdec5822f635da80cc",
+  "make": {
+    "archive_sha256": "dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3",
+    "receipt_sha256": "2590193dd3fb843e3c27301118208fcf2995c41d67fb13133f4c9e3c7fa24c0a",
+    "signature_sha256": "b0085e6c3f9a7461e739786a8d28dec9aeb090335bb8818e42b497fdeb73b929",
+    "source_verified_signer": "6D4EEB02AD834703510B117680CB727A20C79BB2",
+    "upstream_keyring_sha256": "4ca09b53f83528ed6b73d2e212f03f659fedc7e16da6369f0ae7b6da5c0acf82",
+    "version": "4.4.1"
+  },
+  "outputs": {
+    "a": {
+      "main.o": {
+        "bytes": 195800,
+        "sha256": "5ede8ea43a5c7876943cc5b1d8903cae9bf5f554a16bff2f5693f62d9fbeddac"
+      },
+      "native_console.o": {
+        "bytes": 2680,
+        "sha256": "9ee47f2134e32a62eb3e94bec402fe13eacae4a8b4b6fd995bd9d9bcad27b151"
+      },
+      "native_file_client.o": {
+        "bytes": 70328,
+        "sha256": "627f24d968a2b631f5461f62337ff96c9b4571e725a2793b0ff8df88cfc46df2"
+      },
+      "native_syscall.o": {
+        "bytes": 1256,
+        "sha256": "0e18cd6f9e971a8db84161c6ab757899c750edd3445592ed830b777b962020ff"
+      },
+      "wc": {
+        "bytes": 2955240,
+        "sha256": "8c6a95d6d40a4db76cf38af22c9311b8d1ef300c222a952e7c6e521ae242f87d"
+      },
+      "wc.map": {
+        "bytes": 621819,
+        "load": [
+          "/sysroot/usr/lib/xos_start.o",
+          "/sysroot/usr/lib/crti.o",
+          "/sysroot/usr/lib/crtbegin.o",
+          "/sysroot/usr/lib/xos_start_c.o",
+          "/sysroot/usr/lib/xos_stdio_receiver.o",
+          "/out/a/wc.o",
+          "/sysroot/usr/lib/libstdc++.a",
+          "/sysroot/usr/lib/libsupc++.a",
+          "/sysroot/usr/lib/libc.a",
+          "/sysroot/usr/lib/libm.a",
+          "/sysroot/usr/lib/libxos_terminal.a",
+          "/sysroot/usr/lib/libgcc.a",
+          "/sysroot/usr/lib/crtend.o",
+          "/sysroot/usr/lib/crtn.o"
+        ],
+        "sha256": "0cf775dcb957d8db935b1519e95753c88e330a3c667819cd913373875c71015b"
+      },
+      "wc.o": {
+        "bytes": 4848,
+        "sha256": "80d0ab4ad57d3486b8f409ff8936f601d54649bff5f7df3f9ed155f561201417"
+      },
+      "xypm": {
+        "bytes": 3261328,
+        "sha256": "38eded761c4f43d8971da044a2709cf7f13397d689d2b38f0d572dd0d4bb2919"
+      },
+      "xypm.map": {
+        "bytes": 728236,
+        "load": [
+          "/sysroot/usr/lib/xos_start.o",
+          "/sysroot/usr/lib/crti.o",
+          "/sysroot/usr/lib/crtbegin.o",
+          "/sysroot/usr/lib/xos_start_c.o",
+          "/sysroot/usr/lib/xos_stdio_receiver.o",
+          "/out/a/main.o",
+          "/out/a/xypm_recover.o",
+          "/out/a/native_file_client.o",
+          "/out/a/native_console.o",
+          "/out/a/native_syscall.o",
+          "/sysroot/usr/lib/libstdc++.a",
+          "/sysroot/usr/lib/libm.a",
+          "/sysroot/usr/lib/libstdc++.a",
+          "/sysroot/usr/lib/libsupc++.a",
+          "/sysroot/usr/lib/libc.a",
+          "/sysroot/usr/lib/libm.a",
+          "/sysroot/usr/lib/libxos_terminal.a",
+          "/sysroot/usr/lib/libgcc.a",
+          "/sysroot/usr/lib/crtend.o",
+          "/sysroot/usr/lib/crtn.o"
+        ],
+        "sha256": "250a05c57850369610c1f57624f983c1443c93e3597b5955dcf35fc8b3a18e8a"
+      },
+      "xypm_recover.o": {
+        "bytes": 30416,
+        "sha256": "004d840e93fd013cabb0ff4faedc8e277f9b0f99897fda450f9eb9e2990bc8c5"
+      }
+    },
+    "b": {
+      "main.o": {
+        "bytes": 195800,
+        "sha256": "5ede8ea43a5c7876943cc5b1d8903cae9bf5f554a16bff2f5693f62d9fbeddac"
+      },
+      "native_console.o": {
+        "bytes": 2680,
+        "sha256": "9ee47f2134e32a62eb3e94bec402fe13eacae4a8b4b6fd995bd9d9bcad27b151"
+      },
+      "native_file_client.o": {
+        "bytes": 70328,
+        "sha256": "627f24d968a2b631f5461f62337ff96c9b4571e725a2793b0ff8df88cfc46df2"
+      },
+      "native_syscall.o": {
+        "bytes": 1256,
+        "sha256": "0e18cd6f9e971a8db84161c6ab757899c750edd3445592ed830b777b962020ff"
+      },
+      "wc": {
+        "bytes": 2955240,
+        "sha256": "8c6a95d6d40a4db76cf38af22c9311b8d1ef300c222a952e7c6e521ae242f87d"
+      },
+      "wc.map": {
+        "bytes": 621819,
+        "load": [
+          "/sysroot/usr/lib/xos_start.o",
+          "/sysroot/usr/lib/crti.o",
+          "/sysroot/usr/lib/crtbegin.o",
+          "/sysroot/usr/lib/xos_start_c.o",
+          "/sysroot/usr/lib/xos_stdio_receiver.o",
+          "/out/b/wc.o",
+          "/sysroot/usr/lib/libstdc++.a",
+          "/sysroot/usr/lib/libsupc++.a",
+          "/sysroot/usr/lib/libc.a",
+          "/sysroot/usr/lib/libm.a",
+          "/sysroot/usr/lib/libxos_terminal.a",
+          "/sysroot/usr/lib/libgcc.a",
+          "/sysroot/usr/lib/crtend.o",
+          "/sysroot/usr/lib/crtn.o"
+        ],
+        "sha256": "efe027cb82f3d0dc5d0b23573cff6b6c103dcd340d758d30100b0da94c2436f0"
+      },
+      "wc.o": {
+        "bytes": 4848,
+        "sha256": "80d0ab4ad57d3486b8f409ff8936f601d54649bff5f7df3f9ed155f561201417"
+      },
+      "xypm": {
+        "bytes": 3261328,
+        "sha256": "38eded761c4f43d8971da044a2709cf7f13397d689d2b38f0d572dd0d4bb2919"
+      },
+      "xypm.map": {
+        "bytes": 728236,
+        "load": [
+          "/sysroot/usr/lib/xos_start.o",
+          "/sysroot/usr/lib/crti.o",
+          "/sysroot/usr/lib/crtbegin.o",
+          "/sysroot/usr/lib/xos_start_c.o",
+          "/sysroot/usr/lib/xos_stdio_receiver.o",
+          "/out/b/main.o",
+          "/out/b/xypm_recover.o",
+          "/out/b/native_file_client.o",
+          "/out/b/native_console.o",
+          "/out/b/native_syscall.o",
+          "/sysroot/usr/lib/libstdc++.a",
+          "/sysroot/usr/lib/libm.a",
+          "/sysroot/usr/lib/libstdc++.a",
+          "/sysroot/usr/lib/libsupc++.a",
+          "/sysroot/usr/lib/libc.a",
+          "/sysroot/usr/lib/libm.a",
+          "/sysroot/usr/lib/libxos_terminal.a",
+          "/sysroot/usr/lib/libgcc.a",
+          "/sysroot/usr/lib/crtend.o",
+          "/sysroot/usr/lib/crtn.o"
+        ],
+        "sha256": "44a0fbe0179e1a79bb4a6844acf2567c5addf592f321139df6c0b50e3a0b378f"
+      },
+      "xypm_recover.o": {
+        "bytes": 30416,
+        "sha256": "004d840e93fd013cabb0ff4faedc8e277f9b0f99897fda450f9eb9e2990bc8c5"
+      }
+    }
+  },
+  "qemu": "QEMU emulator version 11.1.2",
+  "runner_sha256": "eaa93cfa7afef679f4a248d929283c30a240b386b79c4991fda68df1615e5be4",
+  "scope": "x86_64_glibc_native_components",
+  "seed": {
+    "files": 1385,
+    "inventory_sha256": "a9cf5ea123692046f3eadf159f2e3397816fc257e607b4646b08c0fff79be5b0",
+    "tools": {
+      "/usr/bin/as": "14c0df6c85d5e563fb72fd4de251e31209b9cdf78faac8bb55b220d88034cece",
+      "/usr/bin/gmake": "519faaf36447ece0e42515b340b80c267615d8ab8500f9ce5ec8d5c3a2626562",
+      "/usr/bin/x86_64-elf-ar": "3ba108e6afc08536c2cf0a377669ef83b96336994054a09a6b4bb5e8dcbf1e6a",
+      "/usr/bin/x86_64-elf-as": "14c0df6c85d5e563fb72fd4de251e31209b9cdf78faac8bb55b220d88034cece",
+      "/usr/bin/x86_64-elf-cpp": "9dd9ee8dbea3e0a7edf307a4d11cbb98d8d87a98723deeed8b209f81ebc8c2ca",
+      "/usr/bin/x86_64-elf-g++": "a1574b29d8891d00f25edae17aefaa91290dc980cd9d7d221e7d302850a8dfcd",
+      "/usr/bin/x86_64-elf-gcc": "29a54a2a69de813ce153e55322a2a09d0fbd8d0a550120bb01c1db0f61b3e35c",
+      "/usr/bin/x86_64-elf-ld": "ca27d758ca2e1c750beaf80455f359370547a1359bf4e30af77c9c70a5822892",
+      "/usr/bin/x86_64-elf-nm": "653530e6fab489261c67189c497c6ae0b875a671378a6226a8038af1f15c6337",
+      "/usr/bin/x86_64-elf-ranlib": "719297ba172a83ef8b1f154d7cbdf1b0129fff43640719cce78e9a584ce5f277",
+      "/usr/bin/x86_64-elf-strip": "76795c63b831e534b305eccdd9dd52e55007653b79724976147540f5510638d9",
+      "/usr/libexec/gcc/x86_64-elf/16.2.0/cc1": "85321572cf4aba927d7c95f0b7ef8008c04bd2798b04531a8f6396764825b12f",
+      "/usr/libexec/gcc/x86_64-elf/16.2.0/cc1plus": "00beda326c502e55ec83309b782e96572113cc0a308430249520e8781c4cb139"
+    }
+  },
+  "sources": {
+    "/src/main.cpp": "0ccc2b407d22e45e6c71ed87ab8b81d50c46e76f503ede67af5c75155184824c",
+    "/src/native_console.cpp": "056e0625628f6d5f03707af32ba20adc2106f9a08837f5edf4629bf20efda66d",
+    "/src/native_file_client.cpp": "f8267df2d8cf52dcdd0835d1e62062776506fd3a32fd824662646786fdb55725",
+    "/src/native_syscall.cpp": "e71ab59cf8f591ac8be1fb6c6f174bdb47e21e7c60f5dde4747132ab99e321e3",
+    "/src/rebuild.mk": "14313dd911cb8c7c77843aeb89230610007e338fbf5e8888840482cd682b8f87",
+    "/src/wc.c": "58660caa1ab83ad3a75f328e1d531937fb66d1dbd3e777de026ddf141bc9a9ba",
+    "/src/wc_source.xpk": "49d5ce305ad17a7cb7fe6c721355c96f7c7ba6439c5765630fd1c4356a5ab5bd",
+    "/src/xos/abi_types.hpp": "498cd9e67dd81cc7919733f4531892a4d74ed7d75745e5263fa1bc448fa5f2e3",
+    "/src/xos/application_file_abi.hpp": "1d2d26a5552bbfdebf8afce586b81665ace36f1a577650a08c816dc45358c898",
+    "/src/xos/device_abi.hpp": "63d2f008bfe4ba43a0067ab931c67f25aebcdce65a54095eca463d7e8bdb5ed5",
+    "/src/xos/elf.hpp": "614f659f6e316c95345a01147bb55de98dfe75a977bcb5e062d679393707479a",
+    "/src/xos/file_abi.hpp": "7bbb3de7512cc1063c0651f91118cbb5048a3b75814bc1021012b5be7a489353",
+    "/src/xos/file_client.hpp": "9164426304f766a0a2fef658f4cc44ecde1da3188bb91e10c39b747e6f660320",
+    "/src/xos/ipc_peer_budget_abi.hpp": "84173cf0706c144dc3246bcfc03c435119d11825405063744a80ae7a87d815b1",
+    "/src/xos/observation_abi.hpp": "4dbdb29840a515da2e792d30b3d28264e384992fa8841c839277131d69f1920e",
+    "/src/xos/pipe_capacity.h": "628165804bc351d5f0fc139ffeb9ee1e8a0a8d36c3186f78b1d5d9308bde927c",
+    "/src/xos/process_abi.hpp": "ff8a0be04948a91305e5ed77c02abef2e0e0e00dca25a5c95afae47674dad993",
+    "/src/xos/process_budget_abi.hpp": "f675a96babf6c081c19e2138864b59b933726fda04e3c5a2302c63373b8bd3b1",
+    "/src/xos/read_chunks.hpp": "07fa4bb4b9c09d6eaceaa42bfbd0c94c40a29e8164dadaa5dbd2746c19529412",
+    "/src/xos/sdk.hpp": "ed8b321228060c2d907d6d0b86e94edbd14ab20cf4f02c856741d04b4aeb7024",
+    "/src/xos/spawn.hpp": "ebb465864013b7661f90e287245190afcf25ec7184cd8d57b8752e59d158c2e8",
+    "/src/xos/text.hpp": "a3f49f5028c1566dda445b1e712ea4210350d85aa93ec09478cf16111823b37f",
+    "/src/xos/thread_abi.hpp": "72b078abf973c9b9c6b2be8433b1340c9bd35622df48f97e562fcf0295719228",
+    "/src/xos/unicode_width_data.hpp": "9e57137d6b1f67774805219b2170d3ef4638b180401ed18ac89fa3610cdb5c11",
+    "/src/xypm_journal.hpp": "e207be271b93b7ef7cde9e267e3d4ccff9872a24d634c52cfef6cdf8e0857363",
+    "/src/xypm_native.hpp": "29e314eb01a685c6c1dd2ff53722764c8bae89c182f0270caff60b776b3c9c65",
+    "/src/xypm_profile.hpp": "7e77d4ea689a76a293aff2c782fd2f16be0a360041bac505801aea4b2460301b",
+    "/src/xypm_recover.cpp": "5d826e8b7e4454002cba9fdbffa9aeed06eb948306020035281a3c5be03e44b6",
+    "/src/xypm_repository.hpp": "6721800cb3ee8e67db5b4e981aa6affb37a7b5eb185c38451b0772fefae0c310",
+    "/src/xypm_repository_io.hpp": "a56fb4be264e24425c706703fb1d6699f07e1b5306e66a65deb709fcfb493d38",
+    "/src/xypm_transaction_impl.hpp": "5959be98973adb98b14651b68c0bc341b40b538f8a199784c3718d475d8f83cb"
+  },
+  "status": "passed_native_component_rebuild",
+  "storage": {
+    "application_volume": {
+      "authority": "authenticated_files_delegation",
+      "block_bytes": 4096,
+      "blocks": 0,
+      "gid": 1,
+      "start_block": 0,
+      "uid": 1
+    },
+    "authority": "legacy_files_block_access",
+    "backend": "ata_primary_master",
+    "dma_remapping": "dma_denied",
+    "max_transfer_sectors": 8,
+    "pci_instance": 0,
+    "sector_bytes": 512
+  },
+  "system": {
+    "build_id": "e1eb5cc5f4089db7",
+    "iso_sha256": "e55d7065fd9af2309a460b616835287a1613f54d2c4493f8a9fd3fa15be0d22b",
+    "sdk_manifest_sha256": "a0630076ec12a172098093f9cb7057ffe8a15c819b5074bc1fe2e9e30a268239",
+    "source_sha256": "e1eb5cc5f4089db76e0a46b4749cb15d027116a836eaf8132560cde5d1787697",
+    "system_manifest_sha256": "e1cd620001526f3cbd895eaa31e621ea6e0cbfebe06fae3e372212b466fafe3b"
+  },
+  "xypm": {
+    "project_sha256": "2a3d923325aa5d94f1bb3928cb1eeaf7dfc4240110e78cb900cba632c6ba8124",
+    "receipt_sha256": "5603c721747dd494b1499cf5c6fe8946b5d08bfcaa1aa5f80e55d8ff6050a7ae",
+    "source_builder_sha256": "12753feab9a4376d9cb88bd74f227e8d518653a4eef70c1283f68203a058eb05",
+    "units": [
+      "src/main.cpp",
+      "src/xypm_recover.cpp",
+      "src/native_file_client.cpp",
+      "src/native_console.cpp",
+      "src/native_syscall.cpp"
+    ]
+  }
+}

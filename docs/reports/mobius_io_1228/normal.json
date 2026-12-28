@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "sanitizers": false,
+  "guest": "not_run_by_this_runner",
+  "output": "VIRTIO_BLOCK_DMA bytes=8192 allocations=1\nVIRTIO_BLOCK_HOST_PASSED assertions=3169702 logical_block_bytes=512,4096 queue_wrap=65536\nVIRTIO_BLOCK_FATFS_PASS mode=readonly assertions=414\nVIRTIO_BLOCK_FATFS_PASS mode=missing assertions=9\nVIRTIO_BLOCK_4K_BACKEND_PASS assertions=336\nVIRTIO_BLOCK_RECOVERY_PASS assertions=949 fresh_claim no_replay quarantine_closed\n",
+  "stderr": "",
+  "sources": {
+    "tests/fixtures/ipc_device/virtio_block_host.cpp": "65aec35e10005a016f0a07800e71da5ecd4ada42f9767b80052081324269460a",
+    "src/user/drivers/virtio_block.cpp": "f383bc67b1bc3fba1d478195b361dfc52ea4e3d90c34c0816ea9ddc0bcde2205",
+    "src/user/services/block_backend.cpp": "f8e69161c8afb58b30dfe39de3be342600d32f5cba489c90c7f6c846500b108d",
+    "src/user/services/fatfs_diskio.cpp": "d46865e7cf6760cb6f2b39bca1d65a04e4158748c7c9d2974b73301b9901d6b8",
+    "src/user/drivers/virtio_block.hpp": "f3ad6b20cdbd2dc9779648b6aeb3b2226de0a544de5cb82a451e927e745d6577",
+    "src/shared/include/xos/device_abi.hpp": "63d2f008bfe4ba43a0067ab931c67f25aebcdce65a54095eca463d7e8bdb5ed5",
+    "src/user/drivers/block_observation.hpp": "a71f8b29b09842489a317561d5c351af4f417b0a58fb83f97c2d4a8f8ef7255a",
+    "src/user/services/block_backend.hpp": "a1fb3b56966e34b0e4e57fc64d12a914c23fcdc6df49338cf8c879cb1b8a36b5",
+    "tests/virtio_block_host.py": "ad2df2aa1bd6d914f39ff76b3453350216a5b3aad255e11988d553a791b9e075",
+    "src/third_party/fatfs/ffconf.h": "17527b046ea09d3fc2e6b1e5f599d2c7b727a331cfa85d86f88f6bd8bc3b422b",
+    "src/shared/include/xos/resource_capacity.h": "b9ae60fa5c7647e0429fcac170752a93d142d0873a9eacb40662d7dd35a60544"
+  }
+}

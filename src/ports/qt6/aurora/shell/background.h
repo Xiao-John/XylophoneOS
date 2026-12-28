@@ -20,6 +20,11 @@ class Background : public QWidget
 public:
     /** Create the configured desktop canvas and its shell components. */
     explicit Background(QWidget *parent = nullptr);
+    void publish_appearance();
+
+signals:
+    void external_application_requested(const QString &name);
+    void package_requested(const QString &id, const QString &label, const QImage &icon);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -49,6 +54,8 @@ private:
     ContextMenu *m_contextMenu = nullptr;
     SettingWindow *m_settingWindow = nullptr;
     bool m_autoHideDock = true;
+    bool m_daybreak = false;
+    bool m_appearance_ready = false;
 };
 
 #endif // BACKGROUND_H

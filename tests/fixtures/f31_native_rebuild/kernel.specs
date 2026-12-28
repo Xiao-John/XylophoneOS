@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+*cc1:
+-nostdinc
+
+*cc1plus:
+-nostdinc++

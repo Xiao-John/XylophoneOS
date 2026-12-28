@@ -11,11 +11,12 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from webkit_guest_disk import fat_readback
+from webkit_guest_disk import fat_readback, font_path, viewport_path
 from webkit_local_page_guest import FIXTURES, PORT, digest
 sys.path.insert(0, str(PORT / 'page'))
 import link_component
 import link_local_page as link
+import build_platform
 from boot_smoke import Guest
 from make_work_disk import create_fat32
 from process_smoke import command, resources
@@ -40,6 +41,8 @@ cases = {
     'font_features': (('', 'XOS_WEBCORE_FONT_FEATURES_PASS'),),
     'local_pasteboard': (('', 'XOS_WEBCORE_LOCAL_PASTEBOARD_PASS'),),
     'clip_reset': (('', 'XOS_WEBCORE_CLIP_RESET_PASS'),),
+    'offline_services': (('', 'XOS_WEBCORE_OFFLINE_SERVICES_PASS certificate suffix challenge layer'),),
+    'offline_viewport': ((viewport_path, 'XOS_WEBCORE_VIEWPORT_PASS flex text png webp jpeg click key focus resize scroll'),),
 }
 guest_path = '/PROBE.ELF'
 
@@ -88,6 +91,9 @@ def verify_graph(args, target, expected):
             info['thin_members_sha256'] = digest_value(recorded['thin_members_sha256'], name)
         require(target['archives'][name] == info, 'component archive differs: ' + name)
     compare(archive['target_tools'], target['target_tools'], 'archive toolchain')
+    platform = build_platform.verify_linked(getattr(args, 'platform_target', None), target, archive)
+    if platform:
+        expected['offline_platform'] = platform
     return link.target_dependencies(active)
 
 
@@ -111,6 +117,8 @@ def verify_sdk(kit, target, expected):
 def verify_order(target, objects, required):
     order = target['link_order']
     before = ['xos_start.o', 'crti.o', 'crtbegin.o', 'xos_start_c.o', *objects, *link.engine_names]
+    if 'offline_platform' in target:
+        before.append(build_platform.library_name)
     runtime = [name for name in link.runtime_names if 'usr/lib/' + name in target['sdk_link_artifacts']]
     after = [*runtime, 'crtend.o', 'crtn.o']
     require(order[:len(before)] == before and order[-len(after):] == after
@@ -145,11 +153,15 @@ def verify_link(args, target, probe):
         'link_recipe_sha256': digest(PORT / 'page/link_local_page.py'),
         'configure_recipe_sha256': digest(PORT / 'page/configure_software.py'),
         'archive_reader_sha256': digest(PORT / 'page/record_archive.py'),
+        'compiler_recipe_sha256': digest(PORT / 'page/compile_webcore.py'),
         'compiler_wrapper_sha256': digest(PORT / 'icu/xos-compiler'),
     }
     for patch_name in ('software_context', 'software_buffers', 'software_graph'):
         expected[patch_name + '_sha256'] = digest(PORT / 'page' / (patch_name + '.patch'))
     objects = [name + '.cpp.o']
+    if name == 'offline_viewport':
+        expected['viewport_html_sha256'] = digest(FIXTURES / 'viewport.html')
+        expected['viewport_header_sha256'] = digest(PORT / 'page/offline_viewport.hpp')
     if name in link_component.test_page_components:
         expected['offline_page_strategy_sha256'] = digest(PORT / 'page/offline_page_strategy.hpp')
         digest_value(target['test_page_sha256'], 'TestPage.cpp')
@@ -210,6 +222,8 @@ def run(args):
     disk_mib = max(512, (size + (1 << 20) - 1) // (1 << 20) + 6)
     require(0 < size and disk_mib <= 2048, 'component does not fit the work disk')
     inputs = verify_link(args, target, probe)
+    if args.component in link_component.platform_components:
+        require('offline_platform' in inputs, 'missing offline platform for ' + args.component)
     # A full system manifest includes every compiler command and may exceed
     # the small SDK metadata limit. Bind the exact bytes parsed here.
     system_data = relative_file(args.system, 'manifest.json').read_bytes()
@@ -229,7 +243,20 @@ def run(args):
             disk = Path(temporary) / 'probe.img'
             create_fat32(disk, disk_mib)
             transfer(disk, 'import', guest_path, probe)
-            staged = fat_readback(disk, {guest_path: (size, inputs['elf_sha256'])})
+            expected = {guest_path: (size, inputs['elf_sha256'])}
+            if 'offline_platform' in inputs and args.component in link_component.test_page_components:
+                font = args.platform_target / build_platform.font_name
+                transfer(disk, 'import', font_path, font)
+                expected[font_path] = (font.stat().st_size, inputs['offline_platform']['font_sha256'])
+            if args.component == 'offline_viewport':
+                article = FIXTURES / 'viewport.html'
+                transfer(disk, 'import', viewport_path, article)
+                expected[viewport_path] = (article.stat().st_size, inputs['viewport_html_sha256'])
+            staged = fat_readback(disk, expected)
+            if font_path in staged:
+                report['fat_font_sha256'] = staged[font_path]
+            if viewport_path in staged:
+                report['fat_viewport_html_sha256'] = staged[viewport_path]
             report['fat_readback_sha256'] = staged[guest_path]
             require(report['fat_readback_sha256'] == inputs['elf_sha256'], 'FAT32 changed the component ELF')
             guest = Guest(image, 'webkit_component', work_disk=disk, log_dir=Path(temporary))
@@ -256,6 +283,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--component', choices=cases, required=True)
+    parser.add_argument('--platform-target', type=Path, help='offline platform used by the linker')
     parser.add_argument('--prepared', type=Path, help='also rehash component sources in a retained prepared tree')
     for name in ('system', 'target', 'sdk-kit', 'archive-receipt', 'configure-receipt', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
@@ -265,7 +293,7 @@ def main():
     if not 120 <= args.timeout <= 600:
         parser.error('--timeout must be between 120 and 600 seconds')
     if any(args.output.resolve().is_relative_to(path.resolve())
-           for path in (args.target, args.sdk_kit, args.system, args.prepared) if path is not None):
+           for path in (args.target, args.sdk_kit, args.system, args.prepared, args.platform_target) if path is not None):
         parser.error('Choose a fresh output outside the linked target, SDK and system')
     print(run(args)['status'])
 

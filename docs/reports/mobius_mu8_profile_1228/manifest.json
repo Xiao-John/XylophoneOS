@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "ce48cc38ff9a50661beff6f728d50188612ca5831f19c3690caf9711bcb714a4",
+    "daybreak.png": "e7eca1cafdadf172c756b0a40f6cab86db67eed162b4a8b1205aba68fbcdcb98",
+    "legacy.png": "6a941a38b08c4f0dfa719ec18c0731415a5083a7d9fc3ade9fd34c7e5e72fc8f",
+    "read_only.png": "0d5fda1878cb8dc03fa57f482c406f6d11b7d755e0eab93468f18eb9c5fa77f5",
+    "rollback.log.gz": "b10ee8433df20b5c174acb00683e1cf7acfab388d7b4047c5da12cff81b53836",
+    "runs.json": "56ebfc9a052244a24483eb79ba493be8d953581052b878f9afa7695d44bbd1db",
+    "upgrade.log.gz": "2611313a539942366a3c001db9f2fdbd573e6008eaf015f8910f924ff795852f"
+  }
+}

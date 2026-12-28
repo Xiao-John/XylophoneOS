@@ -1,0 +1,44 @@
+{
+  "crt0_posix.o": {
+    "original_sha256": "da6fbff7ffdbe9ccbab3042908dc28b176d1e49134336f4e25da96175d31479a",
+    "repeat_sha256": "9cbcbebe94a2b4a21c924c472b51793c8545281fd09325cecc3982d1fc42e033",
+    "stripped_sha256": "72c840708b60511515d924767acfa4a5b6b4bdc214dd82f0693c5840ee1a4974"
+  },
+  "lib/libxos.a.member_manifest.json": {
+    "different_fields": [
+      "generator",
+      "imported_manifest",
+      "imported_manifest_sha256",
+      "members"
+    ],
+    "member_differences": [
+      "command_sha256",
+      "source"
+    ],
+    "members": 17,
+    "original_sha256": "737c0168ca5736f784d961af08d469492391211554d3612c8d4e4f5f2e30e652",
+    "repeat_sha256": "e2d2213d84128079a000afaffb46e0381506a6c1fcdcbe08b11e4fa502e82bf3"
+  },
+  "lib/libxos_loader.a.member_manifest.json": {
+    "different_fields": [
+      "generator",
+      "imported_manifest",
+      "imported_manifest_sha256",
+      "members"
+    ],
+    "member_differences": [
+      "command_sha256",
+      "source"
+    ],
+    "members": 16,
+    "original_sha256": "3b18153b16cbcdadc8aef6d9aecc27217a51d795ade28aea3612a2b32d6cf103",
+    "repeat_sha256": "6f75da9529e18cc909f699d3f2bcf38e0d85ecb451c57d912538b5885293e620"
+  },
+  "manifest.json": {
+    "different_fields": [
+      "archive_provenance"
+    ],
+    "original_sha256": "cb52fe442d4402d897574618166381144ffd0f145b44672465fc03402359dde6",
+    "repeat_sha256": "0dda136d9cf6c2145b2c8f478f9260571d7d05b26760d7dd7cbf4f77ffc62b84"
+  }
+}

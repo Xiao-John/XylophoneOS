@@ -41,6 +41,32 @@ SDK 使用 `available_shared_pages` 验证 sys128 op31 的 v8/192 字节回执�
 建立、共享与释放，bit9 允许 op7 在空槽上直接发布私有 NONE 页。
 旧查询及原 flags=0 的语义保持。详见[共享页契约](contracts/mwh_shared_pages.md)。
 
+## F13-D1 受控进程快照与单次等待
+
+SDK 通过 `available_processes` 校验 sys128 op35 的 v9/208 字节回执。
+控制者用 op1 flags=2 预留空白目标，代理确认后按父进程已交付 token
+调用 op36 逐批复制私有页与用户现场。成功时子进程从原系统调用返回零，
+父 token 保留。op37 以真实子 PID 单次领取 48 字节 `process_status`。
+预算、亲子关系、单主上下文与错误回滚见[受控进程契约](contracts/mwh_controlled_processes.md)。
+
+## F13-D3 受控进程映像替换
+
+SDK 通过 `available_images` 校验 sys128 op38 的 v10/224 字节回执。
+控制者为零标准流的未启动目标映射新程序，用 op1 flags=4 冻结该映像。
+代理确认后，使用单主上下文已交付的系统调用 token、阶段绑定与 24 字节的
+`process_entry` 调用 op39。成功时原子切换映像和用户现场，保留 PID、TID
+与亲子关系并消费原 token。拒绝时旧映像仍可恢复执行。阶段目标的预算、
+提交和撤销条件见[映像契约](contracts/mwh_controlled_images.md)。
+
+## F13-D4 受控进程页视图
+
+SDK 通过 `available_process_views` 校验 sys128 op40 的 v11/240 字节回执。
+控制者按受控进程契约预留空白子目标。代理确认后以父 token、子绑定和
+16 字节对齐的用户栈顶调用 op41。每批至多接入 16 个现驻页，两个页表
+各自持有引用。子从新栈返回零，父 token 留在代理手中，可接入 op28 等待，
+在子换图或退出后由 op25 唤回。页权限、批间撤销及适用范围见
+[页视图契约](contracts/mwh_controlled_process_views.md)。
+
 ## F09 设备认领扩展
 
 `xos/device.hpp` 的 `bootstrap_claim(device_output&)` 映射 sys112 operation 12。
@@ -94,6 +120,8 @@ controller 当前策略决定；执行字节须由加载器独立验证。SDK、
 | `read_at` | 30 |
 | `write_at` | 31 |
 | `remove_directory` | 32 |
+| `rename_noreplace` | 45 |
+| `read_pin_snapshot` | 46 |
 
 ## 谁负责什么
 
@@ -273,6 +301,11 @@ Files 双端点，普通客户端返回 access_denied，旧服务返回 invalid�
 ATA 明示未观测。`files-resources` 显示它，原生和 threading SDK 的 manifest
 登记 `file_storage_observation`；格式与限定范围见
 [块设备观测](contracts/block_backend.md#f27-生产块设备观测)。
+
+Files v2 op45 `file::client::rename_noreplace` 沿用 op16 双路径布局。服务在同一次
+请求中检查目标并移动源对象。目标存在返回 `exists`，旧服务返回 `invalid`，调用方
+须保留源和目标，禁止回退到可覆盖的 op16。原生与线程 SDK 的 `file_identity` 清单
+登记 `rename_noreplace_operation=45`。详见[文件身份契约](contracts/file_identity.md#renameunlink-与原子替换)。
 
 files 统一持有每 inode 的 FIL，独立 open 保留独立偏移；dup/fork 仍共享描述。
 cwd 由服务保留目录引用，spawn 在子进程启动前委派，fork 克隆，同 PID exec 保留。
@@ -543,6 +576,13 @@ Interactium 另外执行[显式桌面准入](contracts/desktop_admission.md)：�
 管理通道和原有子启动权，GUI 子进程不继承二者。普通 exec/Dash 不自动获得桌面准入。
 sys84–86 的成功 exec 撤销和 sys81 控制通道的镜像代次检查共同阻止旧会话继承。
 
+SDK 的 `interactium_client.hpp` 在 hello 时按需协商
+[常驻窗口协议](contracts/mobius_multiwindow.md#resident-desktop-window-control-mu2)。
+bit1 允许已准入的桌面按 PID 与镜像代次列出、管理同一会话应用的普通窗口（op25、26）。
+bit2 允许应用接收并自行处理关闭请求。bit3 的 op27 在轮询自己的窗口时同时返回焦点
+和最多一个输入事件。松键仍交给最初按键的窗口。旧客户端继续使用 op10。
+原生客体入口为 `tests/interactium_shell_windows_guest.py`。
+
 
 ## C2 单线程完整复制fork
 
@@ -668,6 +708,22 @@ sys65=display控制/认证channel/等待，sys66=服务角色对已接收request
 见[display_backend.md](implementation/display.md)。0059整合保留sys0–64（含熵63/墙钟64）、ELF/startup/thread/file布局
 保持不变；新模块追加目录，不改变原image ID。boot_info v1仍64字节，v2为112
 字节，保留reserved的ISO payload语义。旧内核不能消费新v2引导器。
+
+## MU4 会话文本剪贴板
+
+原生客户端在 Interactium hello 申请 bit4。只有同一受管桌面的普通应用窗口
+能在收到对应的 Ctrl+C 或 Ctrl+V 按下事件后，使用其序号调用
+`write_clipboard` 或 `read_clipboard`。操作 28 逐片写入，末片验证并一次发布。
+操作 29 逐片读取，调用方检查各次回复的总长和最终 UTF-8。两者传入同一操作的
+绝对期限。切焦点、下一次按下、输入丢失或到期后须重新取得事件。源应用退出
+保留已提交文本，桌面退出即清空。详见[传输与资格](contracts/mobius_clipboard.md)。
+
+## MU6 会话外观
+
+Interactium 原生客户端同时协商 bit3 和 bit5。具有 bit1 的桌面用自己的桌面
+窗口调用 `publish_appearance`。同一启动者的应用对自己的窗口调用
+`input_appearance`，一次收到焦点、至多一条输入和最新配色快照。零代次表示
+当前没有可用配色，旧版 `input_state` 保留 56 字节回复。见[设置契约](contracts/mobius_appearance.md)。
 
 ## N2 原生网络服务 SDK（2026-11-25）
 

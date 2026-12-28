@@ -1,0 +1,254 @@
+XOS: loading stage_two
+[loader] firmware=bios target=x86_64
+[boot] event=kernel_enter arch=x86_64 build=a869e4fb6ef42133
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[cpu] event=exceptions_ready idt=0x00000000002f3070 vectors=32 double_fault_ist=1
+[dma] isolation=none dma=denied default=deny
+[pci] resources=immutable ownership=verified
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[virtio-gpu] DMA_backend_requires_explicit_trusted_compatibility
+[display] backend=vbe fallback=1
+[mem] event=initialized usable_kib=523775 managed_kib=523136 pages=130784 free_pages=129858 allocated_pages=1
+[mem] event=window low=0x0000000000100000 high=0x000000001ffe0000
+[physical-memory] high_page=skip minimum=0x0000000020000000 reason=no_free_RAM_in_range
+[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x000000000049e000
+[block] event=ready device=ata sectors=1048576
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=ready count=8
+[boot] result=ready stage=E04
+The underscores made it to 64 bits.
+
+  ================================================
+   XOS 0.0.2 | 64-bit | more checks than excuses
+   Guest star: Guo YePeng (did not panic, yet)
+   "It booted on my machine." - everyone, ever
+  ================================================
+   guo = ceremonial greeting    joke = deterministic
+   help = actual work
+xos64> run
+[sched] event=starting
+[input] ps2=ready irq1=enabled irq12=enabled
+[sched] event=start tasks=8
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+Abad length
+bad pointer
+tx
+bad handle rejected
+no send right
+[task] event=fault pid=5 vector=14 rip=0x0000000040000060 cr2=0x0000000000100000 result=killed tid=5
+[task] event=reclaimed pid=5 pages=11
+bye
+[task] event=reclaimed pid=6 pages=11
+Aping
+bad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+AAping
+Abad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+ping
+AAbad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+Abad length
+ping
+bad pointer
+[files] hello.elf present bytes=9624
+
+Welcome to Xshell | XylophoneOS
+help: commands   dash -i: POSIX shell   trace on: diagnostics
+
+Atx
+Aping
+bad length
+bad pointer
+Atx
+AAping
+bad length
+bad pointer
+tx
+ping
+Abad length
+bad pointer
+tx
+AAping
+Abad length
+bad pointer
+tx
+bad length
+bad pointer
+Aping
+xsh> tbad length
+bad pointer
+tx
+raping
+ce on
+xsh: trace on
+xsh> dAbad length
+bad pointer
+tx
+emo quibad length
+bad pointer
+et
+[task] event=killed_by_supervisor pid=1
+[task] event=reclaimed pid=1 pages=11
+ping
+tx
+[task] event=killed_by_supervisor pid=2
+[task] event=reclaimed pid=2 pages=11
+[task] event=killed_by_supervisor pid=3
+[task] event=reclaimed pid=3 pages=11
+[task] event=killed_by_supervisor pid=4
+[task] event=reclaimed pid=4 pages=11
+[sup] demo tasks stopped
+xsh> audio stop
+[task] event=reclaimed pid=9 pages=64
+audio: service stopped
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> gmake --version
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004aa000
+[loader] started pid=10 file=/usr/bin/gmake
+[process] event=wait_blocked parent=7 child=10
+GNU Make 4.4.1
+Built for x86_64-unknown-xos
+Copyright (C) 1988-2023 Free Software Foundation, Inc.
+License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+[task] event=reclaimed pid=10 pages=360
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> x86_64-elf-g++ --version
+[process] event=started pid=11 parent=7
+[process] pid=11 address_space=0x00000000004aa000
+[loader] started pid=11 file=/usr/bin/x86_64-elf-g++
+[process] event=wait_blocked parent=7 child=11
+x86_64-elf-g++ (GCC) 16.2.0
+Copyright (C) 2026 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+[task] event=reclaimed pid=11 pages=756
+[wait] pid=11 kind=exited code=0
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> x86_64-elf-ld --version
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x00000000004aa000
+[loader] started pid=12 file=/usr/bin/x86_64-elf-ld
+[process] event=wait_blocked parent=7 child=12
+GNU ld (GNU Binutils) 2.47.20260726
+Copyright (C) 2026 Free Software Foundation, Inc.
+This program is free software; you may redistribute it under the terms of
+the GNU General Public License version 3 or (at your option) a later version.
+This program has absolutely no warranty.
+[task] event=reclaimed pid=12 pages=700
+[wait] pid=12 kind=exited code=0
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> x86_64-elf-strip --version
+[process] event=started pid=13 parent=7
+[process] pid=13 address_space=0x00000000004aa000
+[loader] started pid=13 file=/usr/bin/x86_64-elf-strip
+[process] event=wait_blocked parent=7 child=13
+GNU strip (GNU Binutils) 2.47.20260726
+Copyright (C) 2026 Free Software Foundation, Inc.
+This program is free software; you may redistribute it under the terms of
+the GNU General Public License version 3 or (at your option) any later version.
+This program has absolutely no warranty.
+[task] event=reclaimed pid=13 pages=385
+[wait] pid=13 kind=exited code=0
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> exec-file /usr/bin/nasm -v
+[process] event=started pid=14 parent=7
+[process] pid=14 address_space=0x00000000004aa000
+[loader] started pid=14 file=/usr/bin/nasm
+[process] event=wait_blocked parent=7 child=14
+NASM version 2.16.03 compiled on Dec 28 2026
+[task] event=reclaimed pid=14 pages=511
+[wait] pid=14 kind=exited code=0
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> gmake -B -r -f /native/kernel.mk assembly
+[process] event=started pid=15 parent=7
+[process] pid=15 address_space=0x00000000004aa000
+[loader] started pid=15 file=/usr/bin/gmake
+[process] event=wait_blocked parent=7 child=15
+nasm -f elf64 -g -F dwarf -Wall -Werror -Wno-reloc-rel-dword /src/kernel/arch/x86_64/entry.asm -o /kernel/entry.o
+[process] event=started pid=16 parent=15
+[process] pid=16 address_space=0x00000000007ea000
+[process] event=wait_blocked parent=15 child=0
+[task] event=reclaimed pid=16 pages=669
+nasm -f elf64 -g -F dwarf -Wall -Werror -Wno-reloc-abs-qword -Wno-reloc-rel-dword /src/kernel/arch/x86_64/interrupts.asm -o /kernel/interrupts.o
+[process] event=started pid=17 parent=15
+[process] pid=17 address_space=0x00000000007ea000
+[process] event=wait_blocked parent=15 child=0
+[task] event=reclaimed pid=17 pages=648
+nasm -f elf64 -g -F dwarf -Wall -Werror /src/kernel/arch/x86_64/ap_trampoline.asm -o /kernel/ap_trampoline.o
+[process] event=started pid=18 parent=15
+[process] pid=18 address_space=0x00000000007ea000
+[process] event=wait_blocked parent=15 child=0
+[task] event=reclaimed pid=18 pages=645
+[task] event=reclaimed pid=15 pages=393
+[wait] pid=15 kind=exited code=0
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> gmake -B -r -f /native/kernel.mk image_tool
+[process] event=started pid=19 parent=7
+[process] pid=19 address_space=0x00000000004aa000
+[loader] started pid=19 file=/usr/bin/gmake
+[process] event=wait_blocked parent=7 child=19
+x86_64-elf-gcc --sysroot=/sysroot -static -std=gnu11 -O2 -fno-builtin -Wall -Wextra -Werror /native/boot_media.c -o /kernel/boot_media
+[process] event=started pid=20 parent=19
+[process] pid=20 address_space=0x00000000007ea000
+[process] event=wait_blocked parent=19 child=0
+[process] event=started pid=21 parent=20
+[process] pid=21 address_space=0x0000000000ae8000
+[process] event=wait_blocked parent=20 child=21
+[task] event=reclaimed pid=21 pages=13054
+[process] event=started pid=22 parent=20
+[process] pid=22 address_space=0x0000000000ae8000
+[process] event=wait_blocked parent=20 child=22
+[task] event=reclaimed pid=22 pages=673
+[process] event=started pid=23 parent=20
+[process] pid=23 address_space=0x0000000000aeb000
+[process] event=wait_blocked parent=20 child=23
+/usr/bin/x86_64-elf-ld: /sysroot/usr/lib/libc.a(abort.o): in function `abort':
+GLIBC_SOURCE/stdlib/abort.c:77:(.text.unlikely+0xe): warning: raise is not implemented and will always fail
+[task] event=reclaimed pid=23 pages=4325
+[task] event=reclaimed pid=20 pages=757
+[task] event=reclaimed pid=19 pages=393
+[wait] pid=19 kind=exited code=0
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> sync
+[files] sync=ok
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh>

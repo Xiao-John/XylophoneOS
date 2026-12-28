@@ -12,7 +12,9 @@ import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(root / 'scripts'))
+port = root / 'src/ports/webkit'
+sys.path[:0] = [str(root / 'scripts'), str(port)]
+from raster.encoder_inputs import encoder_inputs
 from boot_smoke import Guest
 from make_work_disk import create_fat32
 from process_smoke import command, resources
@@ -25,12 +27,42 @@ def digest(path):
         return file_digest(stream, 'sha256').hexdigest()
 
 
+def encoder_probes(args, target):
+    """Admit a matching pair of WebPMux and Skia encoder probes."""
+    if args.webp_target is None and args.sdk_kit is None:
+        return ()
+    if args.webp_target is None or args.sdk_kit is None:
+        raise ValueError('Supply --webp-target and --sdk-kit together')
+    mux = encoder_inputs(args.target, target, args.webp_target,
+                         args.sdk_kit / 'sdk', args.sdk_kit / 'profile.json')
+    fixture = root / 'tests/fixtures/webkit/skia_encoders.cpp'
+    if (target['builder_sha256'] != digest(port / 'raster/build_target.py')
+            or target['artifacts']['project/skia_encoders.cpp'] != digest(fixture)):
+        raise ValueError('Skia encoder recipe or fixture changed')
+    return (
+        ('/mux.elf', args.webp_target / 'webp_mux.elf', mux['probe_sha256'], b'XOS_WEBP_MUX_PASS'),
+        ('/encoders.elf', args.target / 'cmake/skia_encoders_probe', target['artifacts']['cmake/skia_encoders_probe'],
+         b'XOS_SKIA_ENCODERS_PASS png=rgba jpeg=444 webp=lossless-icc empty=rejected'),
+    )
+
+
+def check_encoder_output(output, marker, before, after):
+    exits = re.findall(rb'\[wait\] pid=\d+ kind=(\w+) code=(-?\d+)', output)
+    markers = re.findall(re.escape(marker) + rb'\r?\n', output)
+    if len(markers) != 1 or exits != [(b'exited', b'0')] or before != after:
+        raise AssertionError(f'Unexpected encoder output, exit or resource use: {output[-2000:]!r}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('target', 'system', 'output'):
         parser.add_argument('--' + name, type=lambda value: Path(value).resolve(), required=True)
     parser.add_argument('--font-target', type=lambda value: Path(value).resolve(),
                         help='also exercise the positioned stream and FAT font with the locked font build')
+    parser.add_argument('--webp-target', type=lambda value: Path(value).absolute(),
+                        help='also exercise WebPMux and Skia PNG, JPEG and WebP encoding')
+    parser.add_argument('--sdk-kit', type=lambda value: Path(value).absolute(),
+                        help='verified C/C++ kit for the encoder probes')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     image = args.system / 'xos-install.iso'
@@ -47,6 +79,7 @@ def main():
         if not artifact.is_relative_to(args.target) or digest(artifact) != expected:
             raise ValueError(f'Raster artifact differs from its receipt: {name}')
 
+    probes = encoder_probes(args, target)
     filename = 'cmake/skia_raster_probe'
     if args.font_target:
         font_manifest = args.font_target / 'manifest.json'
@@ -81,6 +114,20 @@ def main():
                     if digest(staged) != expected:
                         raise ValueError(f'FAT stage changed {guest_path}')
                 report['file_stream'] = {'probe_sha256': stream_hash, 'font_sha256': font_hash, 'checks': []}
+            if probes:
+                report['encoding'] = {
+                    'formats': target['encoding_formats'],
+                    'webp_target_manifest_sha256': target['webp_target_manifest_sha256'],
+                    'sdk_manifest_sha256': target['sdk_manifest_sha256'],
+                    'sdk_profile_sha256': digest(args.sdk_kit / 'profile.json'),
+                    'checks': [],
+                }
+                for path, local, expected, _ in probes:
+                    staged = directory / Path(path).name
+                    transfer(disk, 'import', path, local)
+                    transfer(disk, 'export', path, staged)
+                    if digest(staged) != expected:
+                        raise ValueError(f'FAT stage changed {path}')
             guest = Guest(image, 'webkit_skia_raster', work_disk=disk, log_dir=args.output)
             report['qemu_version'] = subprocess.check_output([guest.command[0], '--version'], text=True).splitlines()[0]
             guest.expect(b'xos64> ', timeout=30)
@@ -109,6 +156,12 @@ def main():
                     report['file_stream']['checks'].append({'path': path, 'exit_code': code,
                                                             'markers': [marker.decode() for marker in markers],
                                                             'resources_after': after})
+            for path, _, expected, marker in probes:
+                output = command(guest, 'exec-file ' + path, b'[wait] pid=', timeout=90)
+                after = resources(guest)
+                check_encoder_output(output, marker, report['resources_before'], after)
+                report['encoding']['checks'].append({'path': path, 'probe_sha256': expected, 'exit_code': 0,
+                                                     'marker': marker.decode(), 'resources_after': after})
             report['status'] = 'passed_subset'
             report['sample'] = {'width': 12, 'height': 10, 'background': 'white', 'clipped': 'blue', 'overlap': 'red'}
     finally:

@@ -30,6 +30,7 @@ const window_state* window_manager::find(window_id id) const {
 }
 
 void window_manager::refocus_top() {
+    ++focus_epoch_;
     for (auto& window : windows_) window.focused = false;
     focused_ = {};
     const window_state* best = nullptr;
@@ -66,7 +67,7 @@ window_id window_manager::create(u64 owner, const create_window_payload& request
             window.role = request.role;
             window.z_order = window.role == window_role::desktop ? 0 : next_z_++;
             window.flags = static_cast<u32>(request.role);
-            window.visible = true;
+            window.client_visible = window.visible = true;
             return window.id;
         }
     }
@@ -100,15 +101,24 @@ bool window_manager::configure(window_id id, u64 owner, const configure_payload&
 bool window_manager::set_visible(window_id id, u64 owner, bool visible) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner) return false;
-    window->visible = visible;
+    window->client_visible = visible;
+    window->visible = visible && !window->minimized;
     // Hiding the focused window also hands keyboard input to someone else.
-    if (!visible && focused_ == id) refocus_top();
+    if (!window->visible && focused_ == id) refocus_top();
     return true;
+}
+
+bool window_manager::set_minimized(window_id id, u64 owner, bool minimized) {
+    auto* window = find_mut(id);
+    if (!window || window->owner != owner) return false;
+    window->minimized = minimized;
+    return set_visible(id, owner, window->client_visible);
 }
 
 bool window_manager::raise_and_focus(window_id id, u64 owner) {
     auto* window = find_mut(id);
     if (!window || window->owner != owner || !window->visible) return false;
+    if (focused_ != id) ++focus_epoch_;
     for (auto& candidate : windows_) candidate.focused = false;
     if (window->role != window_role::desktop) window->z_order = next_z_++;
     window->focused = true;

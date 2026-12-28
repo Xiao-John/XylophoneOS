@@ -179,6 +179,10 @@ public:
         if (!address_ || !copy) return -22;
         if (!socket.is_socket()) return -88;
         if (!write_) return receive(table, socket, length_, copy);
+        // Reject binding-local attachments before waiting for queue space
+        // or fetching payload pages from the target.
+        const auto error = socket.check_rights(held_);
+        if (error) return error;
         // Admission uses the entire record size. The socket chooses short
         // writes for streams and reserves complete records for SEQPACKET.
         const auto amount = socket.socket_writable(length_, has_rights());

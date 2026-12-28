@@ -1,0 +1,256 @@
+{
+  "1": {
+    "status": "passed_subset",
+    "system": {
+      "build_id": "62da1bacf467cc82",
+      "source_sha256": "62da1bacf467cc827c9a2fa056b198478ba1160e7c79bf65d839aa9531aaffaa",
+      "system_manifest_sha256": "67d9b5c0b1baab99250fcfab885ad2a551c32e476cb87e33b59a5f4c205751b8",
+      "iso_sha256": "32429aa0bea0838eb6b0fee2059c3c57caab1b0a5c5cfc1c24e450aabb76c5eb",
+      "sdk_manifest_sha256": "da4d9a8fd780ba1d03cca7899c4c10f1c3ffe5996810d68a7992547f7af117d0"
+    },
+    "cpus": 1,
+    "qemu": "QEMU emulator version 11.1.2",
+    "sources": {
+      "tests/mwh_x11_close_guest.py": "3cfcc11a67addd26fcdd09a315b165ffd25b387fc0557491431ca524bbe25ce7",
+      "tests/mwh_x11_guest.py": "61a8ac4a27a88a3140a73701ea2c8f6d0a61a746b5820c5a71e296d1aff3f845",
+      "tests/fixtures/mwh/x11_close_shell.cpp": "d623bbe6f087c04260ba0b07997d3fb27a495d217c99734687c1cac903117afc",
+      "tests/fixtures/mwh/x11_close.c": "bb2f251cff71317024ab2f5d64083006213bc6470b1ebe311a15fb3cd7fb5b29",
+      "scripts/build_mwh.py": "e99aa266fc7b86252a6c60468f4570ce11b2f81a29c590945fb73ed0c9e62b80"
+    },
+    "broker_receipt_sha256": "9f22d1513bcd9d9cc30066bd2c4c94292b4f6f40fb64c26c03de21879804151a",
+    "client_receipt_sha256": "acb92758d750f9a9909cfee3b9f3ff00ed3c52696e7b0951993017f8c9830140",
+    "files": {
+      "/bin/mwh": "1a915528966ccd689d96577168c650e5b68e8de2f5c5959963e36c774e58f765",
+      "/bin/manager": "2dd1e705fb01db878d7e9ee758e77d551c79f1b74f95aec78aa6dcb2f10cc3c9",
+      "/mwh/rootfs/bin/x11_close": "165b249beef26734465f74ff0099f3be92f2c82f9a55bffd238a7e3d4c5ef8ed",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libxcb.so.1": "aabc489094abd96c876d1c989a2da8a8aa6d28f5a676c4a84dd6d0a0c34aec5d",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libXau.so.6": "98343a8324ea62ed75a13c923ed5dea96b7a8ad41aeba9f18126c4cbf7178064",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libXdmcp.so.6": "1dc3ff1269a5ede69ef9a8ec2436d73fccbcd10531055b359292e0bde4e29b46",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libbsd.so.0": "e4ad21c203d8e8b9b7f49071311339af6b438026e1ad236403e3b379b022f23d",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libmd.so.0": "bb376813876bb214535bbbdac70f2c0c4b00baecb81557dab78a79518248df06",
+      "/mwh/rootfs/lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+    },
+    "disk_sha256": "7ef812345cc6d5d62ce8076e504b4bcf702b06f222bc754e0088cbfbc40b9190",
+    "initial": [
+      129432,
+      2,
+      0
+    ],
+    "baseline": [
+      122669,
+      4,
+      2
+    ],
+    "desktop_baseline": {
+      "grants": [
+        0,
+        4
+      ],
+      "attached": [
+        0,
+        4
+      ],
+      "sessions": [
+        0,
+        4
+      ],
+      "windows": [
+        0,
+        32
+      ],
+      "drawables": [
+        0,
+        8
+      ],
+      "pending_inputs": [
+        0,
+        64
+      ]
+    },
+    "frames": [
+      {
+        "frame": "ready",
+        "area": [
+          64,
+          40,
+          280,
+          160
+        ]
+      },
+      {
+        "frame": "cancelled",
+        "area": [
+          88,
+          40,
+          280,
+          160
+        ]
+      }
+    ],
+    "after": [
+      122669,
+      4,
+      2
+    ],
+    "desktop_after": {
+      "grants": [
+        0,
+        4
+      ],
+      "attached": [
+        0,
+        4
+      ],
+      "sessions": [
+        0,
+        4
+      ],
+      "windows": [
+        0,
+        32
+      ],
+      "drawables": [
+        0,
+        8
+      ],
+      "pending_inputs": [
+        0,
+        64
+      ]
+    },
+    "final": [
+      129432,
+      2,
+      0
+    ],
+    "serial_sha256": "086398d808988d7d2e6ae9799d5a313b9d4931970a0b7ac18919574177e231ce"
+  },
+  "4": {
+    "status": "passed_subset",
+    "system": {
+      "build_id": "62da1bacf467cc82",
+      "source_sha256": "62da1bacf467cc827c9a2fa056b198478ba1160e7c79bf65d839aa9531aaffaa",
+      "system_manifest_sha256": "67d9b5c0b1baab99250fcfab885ad2a551c32e476cb87e33b59a5f4c205751b8",
+      "iso_sha256": "32429aa0bea0838eb6b0fee2059c3c57caab1b0a5c5cfc1c24e450aabb76c5eb",
+      "sdk_manifest_sha256": "da4d9a8fd780ba1d03cca7899c4c10f1c3ffe5996810d68a7992547f7af117d0"
+    },
+    "cpus": 4,
+    "qemu": "QEMU emulator version 11.1.2",
+    "sources": {
+      "tests/mwh_x11_close_guest.py": "3cfcc11a67addd26fcdd09a315b165ffd25b387fc0557491431ca524bbe25ce7",
+      "tests/mwh_x11_guest.py": "61a8ac4a27a88a3140a73701ea2c8f6d0a61a746b5820c5a71e296d1aff3f845",
+      "tests/fixtures/mwh/x11_close_shell.cpp": "d623bbe6f087c04260ba0b07997d3fb27a495d217c99734687c1cac903117afc",
+      "tests/fixtures/mwh/x11_close.c": "bb2f251cff71317024ab2f5d64083006213bc6470b1ebe311a15fb3cd7fb5b29",
+      "scripts/build_mwh.py": "e99aa266fc7b86252a6c60468f4570ce11b2f81a29c590945fb73ed0c9e62b80"
+    },
+    "broker_receipt_sha256": "9f22d1513bcd9d9cc30066bd2c4c94292b4f6f40fb64c26c03de21879804151a",
+    "client_receipt_sha256": "acb92758d750f9a9909cfee3b9f3ff00ed3c52696e7b0951993017f8c9830140",
+    "files": {
+      "/bin/mwh": "1a915528966ccd689d96577168c650e5b68e8de2f5c5959963e36c774e58f765",
+      "/bin/manager": "2dd1e705fb01db878d7e9ee758e77d551c79f1b74f95aec78aa6dcb2f10cc3c9",
+      "/mwh/rootfs/bin/x11_close": "165b249beef26734465f74ff0099f3be92f2c82f9a55bffd238a7e3d4c5ef8ed",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libxcb.so.1": "aabc489094abd96c876d1c989a2da8a8aa6d28f5a676c4a84dd6d0a0c34aec5d",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libXau.so.6": "98343a8324ea62ed75a13c923ed5dea96b7a8ad41aeba9f18126c4cbf7178064",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libXdmcp.so.6": "1dc3ff1269a5ede69ef9a8ec2436d73fccbcd10531055b359292e0bde4e29b46",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libbsd.so.0": "e4ad21c203d8e8b9b7f49071311339af6b438026e1ad236403e3b379b022f23d",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libmd.so.0": "bb376813876bb214535bbbdac70f2c0c4b00baecb81557dab78a79518248df06",
+      "/mwh/rootfs/lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "/mwh/rootfs/lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+    },
+    "disk_sha256": "7ef812345cc6d5d62ce8076e504b4bcf702b06f222bc754e0088cbfbc40b9190",
+    "initial": [
+      129431,
+      2,
+      0
+    ],
+    "baseline": [
+      122668,
+      4,
+      2
+    ],
+    "desktop_baseline": {
+      "grants": [
+        0,
+        4
+      ],
+      "attached": [
+        0,
+        4
+      ],
+      "sessions": [
+        0,
+        4
+      ],
+      "windows": [
+        0,
+        32
+      ],
+      "drawables": [
+        0,
+        8
+      ],
+      "pending_inputs": [
+        0,
+        64
+      ]
+    },
+    "frames": [
+      {
+        "frame": "ready",
+        "area": [
+          64,
+          40,
+          280,
+          160
+        ]
+      },
+      {
+        "frame": "cancelled",
+        "area": [
+          88,
+          40,
+          280,
+          160
+        ]
+      }
+    ],
+    "after": [
+      122668,
+      4,
+      2
+    ],
+    "desktop_after": {
+      "grants": [
+        0,
+        4
+      ],
+      "attached": [
+        0,
+        4
+      ],
+      "sessions": [
+        0,
+        4
+      ],
+      "windows": [
+        0,
+        32
+      ],
+      "drawables": [
+        0,
+        8
+      ],
+      "pending_inputs": [
+        0,
+        64
+      ]
+    },
+    "final": [
+      129431,
+      2,
+      0
+    ],
+    "serial_sha256": "4c82f67f56ce96c1b6fa64a91cee2fbb5f2239d5e12bf444caa4142b6c8a23f8"
+  }
+}

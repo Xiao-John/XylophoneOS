@@ -10,7 +10,6 @@ import shutil
 import struct
 import subprocess
 import sys
-import sys
 import tempfile
 
 repo_root = Path(__file__).resolve().parents[1]
@@ -94,8 +93,15 @@ def main():
             sources = [repo_root / path for path in (
                 "tests/fixtures/file_semantics/libc_identity.cpp", "src/user/sdk/file_client.cpp",
                 "src/user/sdk/terminal_client.cpp", "src/user/sdk/text.cpp")]
+            # Darwin requires an explicit undefined-symbol allowance even for
+            # weak hooks. Keep the real native IPC fallback and reject all
+            # other missing symbols at link time.
+            weak_hooks = ["xos_console_read_hook", "xos_file_request_id", "xos_file_session_exchange",
+                          "xos_file_session_exchange_until", "xos_file_session_lock",
+                          "xos_file_session_lock_until", "xos_file_session_unlock"]
+            weak_flags = ["-Wl,-U,_" + name for name in weak_hooks] if IS_DARWIN else []
             run([*runtime_flags, *sources, runtime, service, fatfs, unicode, elf,
-                 *gc_sections_flags(), "-o", libc_test])
+                 *gc_sections_flags(), *weak_flags, "-o", libc_test])
             run([libc_test, image])
 
     paths = ["src/user/services/files.cpp", "src/user/libc/newlib_syscalls.cpp",

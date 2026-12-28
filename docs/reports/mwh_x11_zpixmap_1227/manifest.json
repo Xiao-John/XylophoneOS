@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "4da82e0eb4cd77de816c36e3c9eeaf0d0b629030be6e1a1b5518afdba608fe65",
+    "display_closed.png": "912dab90d58272fefc837d4a334d6848509e8b9cff80d223b1c7c879a2a97f26",
+    "display_green.png": "3b685c3c952c6e0593e291e8d8c3ba33ef7533402627ac75fb5c2901c43ef1e7",
+    "display_image.png": "79a7f1fcddc06a61a031b574655d96301b8dcc1e3761a567c2cee111866d0f36",
+    "display_red.png": "3a88e1ab1362ecaf151bfcc85673e16ec00efef9072fbe4582acb4292ac0b6a8",
+    "linux_1.txt": "1fdce2262aadb7b5e79af62435bbcf74eb78e3c0671c0af37779b743f6409425",
+    "linux_4.txt": "135f493e7c6f5c7553991a3bf1ae2c83c3d89247c8c7299cddff93c41c7b4fd1",
+    "xos_1.txt": "c7cac4880d1992f906b84e52002004bfb8fdd11c1481e5c549715453ad73c14c",
+    "xos_4.txt": "a488cb3408d669b9f9e488b317769d289cefaae2912e11dda32891201f443a42"
+  }
+}

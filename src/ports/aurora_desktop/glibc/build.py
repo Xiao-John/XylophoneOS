@@ -29,6 +29,19 @@ def main():
         parser.add_argument(f"--{name}", type=Path)
     parser.add_argument("--build-mu1-apps", action="store_true",
                         help="build and pin Notes and the independent Aurora Qt demo from this Widgets kit")
+    parser.add_argument("--build-shell", action="store_true",
+                        help="build the independent Mobius desktop shell with the same Widgets kit")
+    parser.add_argument("--resident-shell", action="store_true",
+                        help="use the Dock shell as the pinned MU1 desktop with Notes and Qt Demo")
+    parser.add_argument("--catalog-package", action="append", default=[], type=Path, metavar="XPK",
+                        help="approve an installed application release for the resident shell (up to 16)")
+    parser.add_argument("--session-clipboard", action="store_true",
+                        help="share Ctrl+C and Ctrl+V text between the resident Qt applications")
+    parser.add_argument("--session-appearance", action="store_true",
+                        help="share the saved Midnight or Daybreak scheme with application windows")
+    parser.add_argument("--pinyin-inputs", type=Path, metavar="DIR",
+                        help="verified PinyinIME and Mobius Han resources for Notes and Qt Demo")
+    parser.add_argument("--shell-python", type=Path, help="Python with the matching PySide6 for shell artwork")
     app_names = ("notes", "clarke", "studio", "demo")
     for name in app_names:
         parser.add_argument(f"--mu1-{name}", type=Path, metavar="ELF",
@@ -36,10 +49,27 @@ def main():
     parser.add_argument("--widgets-kit-sha256", help="expected manifest SHA-256 of the relocated Widgets kit")
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
+    if args.session_clipboard and not args.resident_shell:
+        parser.error("--session-clipboard requires --resident-shell")
+    if args.session_appearance and not args.resident_shell:
+        parser.error("--session-appearance requires --resident-shell")
+    if args.pinyin_inputs and not args.resident_shell:
+        parser.error("--pinyin-inputs requires --resident-shell")
+    if args.catalog_package and (not args.resident_shell or len(args.catalog_package) > 16):
+        parser.error("--catalog-package requires --resident-shell and accepts up to 16 XPKs")
+    selections = [path.resolve(strict=True) for path in args.catalog_package]
+    if args.resident_shell:
+        if args.build_shell:
+            parser.error("--resident-shell and --build-shell select different desktop layouts")
+        args.build_shell = args.build_mu1_apps = True
     app_inputs = {name: path.resolve(strict=True) for name in app_names
                   if (path := getattr(args, f"mu1_{name}")) is not None}
     if args.build_mu1_apps and ("notes" in app_inputs or "demo" in app_inputs or not args.widgets_kit):
         parser.error("--build-mu1-apps requires --widgets-kit and builds its own Notes and demo")
+    if args.build_shell and not args.widgets_kit:
+        parser.error("--build-shell requires --widgets-kit")
+    if args.shell_python and not args.build_shell:
+        parser.error("--shell-python requires --build-shell")
     original = (args.qt_build, args.qt_prefix, args.qt_source, args.host_qt)
     if args.widgets_kit is not None:
         if any(path is not None for path in original) or args.widgets_kit_sha256 is None:
@@ -83,6 +113,8 @@ def main():
         kit_digest = verify_kit(kit, args.widgets_kit_sha256, sha(sdk_manifest), sha(args.sdk_profile),
                                 profile_id=binding["profile_id"])
         qt_record = kit / "manifest.json"
+        if args.build_shell and not load_json(qt_record).get("target_receipt_sha256"):
+            parser.error("--build-shell requires a Widgets kit with a target receipt")
     else:
         qt_record = installed_build(qt_build, prefix, qt_source, sdk)
     qt_inputs = installed_inputs(prefix, host)
@@ -113,15 +145,40 @@ def main():
                       *(QT / "aurora/assets" / name for name in ("aurora.bmp", "curvive_wallpaper.bmp"))]
     product_inputs = [PORT / "CMakeLists.txt", PORT / "widgets_kit.py", Path(__file__).resolve(),
                       PORT.parent / "main.cpp", PORT.parent / "session.cpp", PORT.parent / "session_pins.py",
+                      ROOT / "src/user/loader/image_reader.hpp", ROOT / "src/user/loader/read_chunks.hpp",
                       *sorted(PORT.parent.glob("session_*.hpp")), *app_inputs.values()]
+    if selections:
+        from installed_apps import generate
+        approved = output / "mobius_approved.hpp"
+        pins = generate(profile, [(path, sha(path)) for path in selections], approved)
+        product_inputs.extend([PORT / "installed_apps.py", PORT.parent / "session_catalog.cpp",
+                               PORT.parent / "session_catalog_files.cpp", ROOT / "src/user/programs/xypm_native.hpp",
+                               ROOT / "scripts/xypm_format.py", approved, *selections])
     if args.build_mu1_apps:
-        product_inputs.extend([PORT / "mu1_app/CMakeLists.txt", QT / "editor/main.cpp", QT / "editor/safe_file.hpp",
+        product_inputs.extend([PORT / "mu1_app/CMakeLists.txt", QT / "editor/main.cpp",
+                               *sorted((QT / "editor").glob("*.hpp")),
                                QT / "aurora/interactium_showcase.cpp", ROOT / "src/user/ssg/pipe_wire.hpp"])
+    if args.pinyin_inputs:
+        sys.path.insert(0, str(QT))
+        from input_method.prepare_inputs import stage_inputs
+        pinyin = output / "pinyin_inputs"
+        product_inputs.extend(stage_inputs(args.pinyin_inputs.absolute(), pinyin))
+    if args.build_shell:
+        from shell_assets import prepare
+        shell = QT / "aurora/shell"
+        asset_paths, shell_receipt = prepare(shell, output / "shell_assets",
+                                             args.shell_python or sys.executable, version)
+        product_inputs.extend([PORT / "shell/CMakeLists.txt", PORT / "shell_assets.py", QT / "editor/safe_file.hpp",
+                               *sorted(shell.glob("*.h")), *sorted(p for p in shell.glob("*.cpp")
+                                                                  if not p.name.endswith("_test.cpp")),
+                               *asset_paths])
     xos_headers = [path for directory in (ROOT / "src/shared/include", ROOT / "src/user/include")
                    for path in sorted(directory.rglob("*")) if path.suffix in (".h", ".hpp")]
     paths = [sdk_manifest, args.sdk_profile.resolve(), qt_record, font,
              *product_inputs, *qt_port_inputs, *xos_headers, *qt_inputs.values()]
     digests = {str(path): sha(path) for path in paths}
+    if selections and [digests[str(path)] for path in selections] != pins:
+        raise RuntimeError("Catalogue packages changed during selection")
     configure = ["cmake", "-S", str(PORT), "-B", str(output), "-G", "Ninja",
                  "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF",
                  "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF",
@@ -134,6 +191,18 @@ def main():
                  f"-DXOS_GLIBC_AR={tools['ar']['path']}", f"-DXOS_GLIBC_RANLIB={tools['ranlib']['path']}"]
     if args.build_mu1_apps:
         configure.append("-DXOS_BUILD_MU1_APPS=ON")
+    if args.build_shell:
+        configure.append("-DXOS_BUILD_MOBIUS_SHELL=ON")
+    if args.resident_shell:
+        configure.append("-DXOS_RESIDENT_SHELL=ON")
+    if selections:
+        configure.append("-DXOS_INSTALLED_CATALOG=ON")
+    if args.session_clipboard:
+        configure.append("-DXOS_SESSION_CLIPBOARD=ON")
+    if args.session_appearance:
+        configure.append("-DXOS_SESSION_APPEARANCE=ON")
+    if args.pinyin_inputs:
+        configure.append(f"-DXOS_PINYIN_INPUTS={pinyin}")
     configure.extend(f"-DXOS_MU1_{name.upper()}={path}" for name, path in app_inputs.items())
     configure.extend(f"-D{name}_DIR:PATH={packages / name}"
                      for name in ("Qt6", *(f"Qt6{module}" for module in MODULES)))
@@ -161,6 +230,8 @@ def main():
     pinned = {"desktop": output / "mobius.elf", **app_inputs}
     if args.build_mu1_apps:
         pinned.update(notes=output / "notes.elf", demo=output / "qt_demo.elf")
+    if args.build_shell and not args.resident_shell:
+        products.append("mobius_shell")
     for name in products:
         elf = output / f"{name}.elf"
         receipt = {"elf_sha256": sha(elf), "program_headers": verify_elf(elf),
@@ -168,11 +239,15 @@ def main():
                    "sdk_manifest_sha256": sha(sdk_manifest), "sdk_tree_sha256": binding["sdk_tree_sha256"],
                    "target_tools": {name: tool["sha256"] for name, tool in tools.items()},
                    "guest_qualification": "not_run"}
+        if name == "mobius_shell" or (name == "mobius" and args.resident_shell):
+            receipt["shell_assets"] = shell_receipt
         if name == "mobius_session":
             receipt["session_image_sha256"] = {app: sha(path) for app, path in pinned.items()}
             receipt["session_pins_header_sha256"] = sha(output / "mobius_session_pins.hpp")
         if kit_digest is not None:
             receipt["widgets_kit_manifest_sha256"] = kit_digest
+        if selections:
+            receipt["catalog_packages"] = pins
         if requires_target_receipt(binding["profile_id"]):
             receipt["relocation_paths"] = {
                 "source": str(ROOT), "build": str(output), "sdk": str(sdk_build),
@@ -182,6 +257,8 @@ def main():
             for app, path in app_inputs.items():
                 if str(path) not in receipt["relocation_paths"].values():
                     receipt["relocation_paths"][f"mu1_{app}"] = str(path)
+            for index, path in enumerate(selections):
+                receipt["relocation_paths"][f"catalog_{index}"] = str(path)
         elf.with_suffix(".receipt.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
         print(elf)
 

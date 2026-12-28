@@ -14,6 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/ports/webkit'))
 from raster import build_target as raster
 from raster import encoder_inputs as consumer
+import webkit_skia_raster_guest as guest
 
 
 enabled = ('SkEncoder.cpp', 'SkICC.cpp', 'SkJPEGWriteUtility.cpp', 'SkJpegEncoderImpl.cpp',
@@ -127,6 +128,35 @@ class skia_encoder_tests(unittest.TestCase):
         self.assertIsNone(check(plain, None, None))
         with self.assertRaisesRegex(ValueError, 'Unexpected WebPMux'):
             check(plain)
+
+    def test_guest_uses_both_bound_probes_and_the_current_fixture(self):
+        args = SimpleNamespace(target=self.work, webp_target=None, sdk_kit=None)
+        self.assertEqual(guest.encoder_probes(args, {}), ())
+        args.webp_target = self.work / 'webp'
+        with self.assertRaisesRegex(ValueError, 'together'):
+            guest.encoder_probes(args, {})
+        args.sdk_kit = self.work / 'kit'
+        target = {'builder_sha256': guest.digest(guest.port / 'raster/build_target.py'),
+                  'artifacts': {'cmake/skia_encoders_probe': 'elf',
+                                'project/skia_encoders.cpp': guest.digest(guest.root / 'tests/fixtures/webkit/skia_encoders.cpp')}}
+        with patch.object(guest, 'encoder_inputs', return_value={'probe_sha256': 'mux'}) as verify:
+            probes = guest.encoder_probes(args, target)
+            self.assertEqual([(entry[0], entry[2]) for entry in probes], [('/mux.elf', 'mux'), ('/encoders.elf', 'elf')])
+            verify.assert_called_once_with(self.work, target, args.webp_target, args.sdk_kit / 'sdk',
+                                           args.sdk_kit / 'profile.json')
+            target['artifacts']['project/skia_encoders.cpp'] = 'changed'
+            with self.assertRaisesRegex(ValueError, 'fixture changed'):
+                guest.encoder_probes(args, target)
+
+    def test_guest_rejects_missing_duplicate_faulted_or_leaked_encoder_execution(self):
+        marker = b'XOS_WEBP_MUX_PASS'
+        success = marker + b'\r\n[wait] pid=13 kind=exited code=0\r\n'
+        guest.check_encoder_output(success, marker, [1, 2], [1, 2])
+        for output, after in ((success + success, [1, 2]), (success.replace(marker, b''), [1, 2]),
+                              (success.replace(b'exited', b'faulted'), [1, 2]),
+                              (success.replace(b'code=0', b'code=1'), [1, 2]), (success, [1, 3])):
+            with self.subTest(output=output, after=after), self.assertRaises(AssertionError):
+                guest.check_encoder_output(output, marker, [1, 2], after)
 
     def test_webp_without_mux_rejected_before_output(self):
         # Isolate the preceding SDK and font setup, then run the real WebP admission.

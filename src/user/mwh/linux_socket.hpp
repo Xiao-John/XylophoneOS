@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
+#include "linux_identity.hpp"
 #include <xos/abi_types.hpp>
 
 namespace xos::mwh {
 
 using socket_copy = i64 (*)(u64, void*, u64, bool);
 class linux_descriptors;
+class linux_display;
+class linux_socket_pair;
 struct linux_description;
+
+// Owned by the broker, shared by its unconnected display sockets. Only the
+// connected endpoint may release the native display session.
+struct linux_display_link {
+    linux_socket_pair* active = nullptr;
+    void (*close)() = nullptr;
+};
 
 // Ownership passes from a pending send to one queued batch. A peek borrows
 // the batch only for the current serialized broker operation.
@@ -17,6 +27,7 @@ struct linux_rights {
     linux_rights() = default;
     linux_rights(const linux_rights&) = delete;
     linux_rights& operator=(const linux_rights&) = delete;
+    bool has_memory() const;
     void discard();
 
 private:
@@ -40,6 +51,7 @@ private:
 // Each direction belongs to its reader. SHUT_RD and the other endpoint's
 // SHUT_WR close the same direction, leaving already queued bytes readable.
 class linux_socket_pair {
+    friend class linux_display;
     friend struct linux_description;
     friend class linux_descriptors;
     static constexpr u32 capacity = 2048;
@@ -124,6 +136,14 @@ class linux_socket_pair {
 
         i64 transfer(u64 address, u64 count, u32 flags, socket_copy copy, bool to_user,
                      linux_rights* held = nullptr) {
+            const u64 limit = copy && address ? ~u64{0} - address : 0;
+            return transfer_parts(count, flags, [address, copy](u64 offset, void* data, u64 size, bool out) {
+                return copy(address + offset, data, size, out);
+            }, to_user, held, limit);
+        }
+        template<class Copy>
+        i64 transfer_parts(u64 count, u32 flags, Copy copy, bool to_user,
+                           linux_rights* held = nullptr, u64 limit = ~u64{0}) {
             const u32 read_flags = peek | (sequenced ? trunc : 0);
             if (flags & ~(dontwait | (to_user ? read_flags : nosignal)))
                 return -95;
@@ -133,14 +153,13 @@ class linux_socket_pair {
             if (available < 0 || (!available && (!sequenced || (to_user && !packet_count))))
                 return available;
             const u32 amount = static_cast<u32>(available);
+            if (amount > limit) return -14;
             const u32 result = (flags & trunc) ? packets[first_packet].size : amount;
-            if (amount && (!copy || !address || address > ~u64{0} - amount))
-                return -14;
             const u32 start = to_user ? head : (head + used) % capacity;
             const u32 first = amount < capacity - start ? amount : capacity - start;
             const u32 second = amount - first;
-            if ((first && copy(address, bytes + start, first, to_user) != first) ||
-                (second && copy(address + first, bytes, second, to_user) != second))
+            if ((first && copy(0, bytes + start, first, to_user) != first) ||
+                (second && copy(first, bytes, second, to_user) != second))
                 return -14;
             // Writes only touched free storage. Commit either direction once
             // both segments succeeded, preserving the queue on a copy fault.
@@ -166,9 +185,31 @@ class linux_socket_pair {
 
     stream incoming_[2]{};
     u32 endpoints_ = 0;
+    // Both endpoints of a socketpair have the identity of its creator.
+    // A virtual display socket has no Linux peer.
+    linux_credentials creator_{};
     linux_descriptors* table_ = nullptr;
+    linux_display_link* display_ = nullptr;
+    bool connected_ = false;
+    bool abstract_peer_ = false;
+    void disconnect() {
+        if (display_ && display_->active == this) {
+            display_->active = nullptr;
+            display_->close();
+        }
+        incoming_[0].closed = incoming_[1].closed = true;
+    }
 
-    void open(linux_descriptors* table, bool sequenced) {
+    bool inheritable() const {
+        if (!creator_.pid || display_) return false;
+        // A queued memfd still belongs to its original execution binding,
+        // even when the sender has closed every visible descriptor for it.
+        for (const auto& direction : incoming_)
+            for (const auto& batch : direction.batches)
+                if (batch.rights.has_memory()) return false;
+        return true;
+    }
+    void open(linux_descriptors* table, bool sequenced, linux_credentials creator = {}) {
         // Reset metadata only. No byte is exposed until a write commits.
         for (auto& direction : incoming_) {
             direction.head = direction.used = 0;
@@ -178,6 +219,10 @@ class linux_socket_pair {
             direction.closed = false;
         }
         table_ = table;
+        creator_ = creator;
+        display_ = nullptr;
+        abstract_peer_ = false;
+        connected_ = true;
         endpoints_ = 2;
     }
     void release(u32 side) {
@@ -185,10 +230,11 @@ class linux_socket_pair {
         // Only this reader is gone. Its peer may still drain data and rights.
         auto& rx = incoming_[side];
         while (rx.pending) rx.discard_front();
-        incoming_[0].closed = incoming_[1].closed = true;
+        disconnect();
         --endpoints_;
     }
     i64 shutdown(u32 side, u32 how) {
+        if (!connected_) return -107;
         if (how > 2)
             return -22;
         if (how != 1)
@@ -198,6 +244,7 @@ class linux_socket_pair {
         return 0;
     }
     u32 ready(u32 side) const {
+        if (!connected_) return 0x314; // unconnected stream: HUP | OUT | WRNORM | WRBAND
         const auto& rx = incoming_[side];
         const auto& tx = incoming_[side ^ 1];
         u32 mask = 0;

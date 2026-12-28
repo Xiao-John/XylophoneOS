@@ -1,0 +1,98 @@
+{
+  "conversion_rules": [
+    "Replace host glibc debug paths with GLIBC_SOURCE or GLIBC_SDK.",
+    "Convert line endings to LF and trim trailing whitespace.",
+    "Remove ${XOS_GUEST_ROOT} from each guest command to restore literal XOS paths and the raw canonical report."
+  ],
+  "parents": [
+    "a5e2f672a6592357164bef45a8439da275772337",
+    "b2b578c5ae26385a2dd393395c397d55ae99e117"
+  ],
+  "qemu": {
+    "accelerator": "tcg",
+    "boot_vcpus": [
+      1,
+      4
+    ],
+    "compile_vcpus": 1,
+    "cpu": "qemu64,+rdrand",
+    "ram_mib": 512,
+    "transport": "pipe"
+  },
+  "receipt_exports": {
+    "bios.json": {
+      "guest_path_prefixes": 16,
+      "raw_receipt_sha256": "6b67a7f1702422067dd55b6521cbc6f9321f111f9c48f2e914971b8b5dc3a6fd"
+    },
+    "checkpoint.json": {
+      "guest_path_prefixes": 5,
+      "raw_receipt_sha256": "53e47325823425d023491bd77e105945a50e915c9c280c8ad3e75936a92f6a14"
+    }
+  },
+  "serial_exports": {
+    "assemble_serial.txt": {
+      "debug_prefix_replacements": {},
+      "raw_serial_sha256": "642ad096cea358addd4faa45fcdc2b2f7d05d1d7b4043c38d70f9b332f887e1d"
+    },
+    "boot_1_serial.txt": {
+      "debug_prefix_replacements": {},
+      "raw_serial_sha256": "77a9d0dad799f0b523565e7a8d62c1b565fe991f503715f8407d60f8fd2889bf"
+    },
+    "boot_4_serial.txt": {
+      "debug_prefix_replacements": {},
+      "raw_serial_sha256": "e1c5decbb815401241fe248e21f6ece79e72f64837e0c794cb7a49721c373701"
+    },
+    "compile_0_0_serial.txt": {
+      "debug_prefix_replacements": {},
+      "raw_serial_sha256": "aaa0f1b4b12bae711d0f4a8fdced2ee302f84aa1af212880a675fdde83d63aac"
+    },
+    "tools_serial.txt": {
+      "debug_prefix_replacements": {
+        "GLIBC_SOURCE": 1
+      },
+      "raw_serial_sha256": "b96305de215e136d4e15a8053af58225f433649d131f93916fe85a523f2c2740"
+    }
+  },
+  "system_options": [
+    "--quiet-demos-on-launch"
+  ],
+  "system_source": {
+    "base": "45733ff9252b58f76cd9a671b4fb0b02e0e01c46",
+    "build_id": "a869e4fb6ef42133",
+    "overlays": {
+      "scripts/build_binutils.py": {
+        "source_sha256": "7d121cd7582b33fdfe2e0d5d79f51f3961fde02707b5add555d9d54d8f25b375",
+        "tracked_oid": "56aa0d83f98da0edd186b6d695c8931be6fe08ef"
+      },
+      "tests/f31_binutils_elf.py": {
+        "source_sha256": "ed64f84569c26e60f5a69f45ebffcd13aa17a138dd254882aa03348c4a2738d2",
+        "tracked_oid": null
+      },
+      "tests/f31_boot_media_host.py": {
+        "source_sha256": "8cf3be5739cf475aa9a8fb8839d262ff92dd0f7e3cbf737d8aff572ab8d7acc3",
+        "tracked_oid": null
+      },
+      "tests/f31_kernel_inputs.py": {
+        "source_sha256": "2b86d35aaa1f0e48f3fe050b047769ac22311a5a487af332974a3aaffc499b7a",
+        "tracked_oid": null
+      },
+      "tests/f31_kernel_inputs_host.py": {
+        "source_sha256": "85dc7208b0b8fcd06cf95f71eadd9573e2e1662c0bff91a4d7af053d7bde20b7",
+        "tracked_oid": null
+      },
+      "tests/f31_native_inputs_host.py": {
+        "source_sha256": "343e97258d25119910596d1c41c8ac111ce201057bfee76f0f5838a7bbccaac8",
+        "tracked_oid": null
+      },
+      "tests/f31_native_rebuild_guest.py": {
+        "source_sha256": "eaa93cfa7afef679f4a248d929283c30a240b386b79c4991fda68df1615e5be4",
+        "tracked_oid": null
+      },
+      "tests/fixtures/f31_native_rebuild/boot_media.c": {
+        "source_sha256": "77326876961164cade819a1a7dcad44ca9c9594d1bc2b41de6cb23e0147da5d7",
+        "tracked_oid": null
+      }
+    },
+    "sources": 3290
+  }
+}

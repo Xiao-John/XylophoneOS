@@ -1,0 +1,21 @@
+--- a/src/user/loader/load.cpp
++++ b/src/user/loader/load.cpp
+@@ -68,10 +68,14 @@
+         const u64 rounded = (static_cast<u64>(size) + vm_page_size - 1) & ~(vm_page_size - 1);
+         const u64 pages = rounded / vm_page_size;
+         if (pages == 0 || pages > process_max_pages) { return 0; }
+-        process_stats available{};
+-        // The extra copy must leave the budget of a full child address space.
+-        if (syscall(sys_process_stats, reinterpret_cast<u64>(&available)) != 0 ||
+-            available.free_pages <= pages + process_max_pages) { return 0; }
++        // The launcher runs without supervisor privileges. The thread
++        // statistics ABI also reports physical headroom and our own usage.
++        // Leave the full child budget free while retaining the extra copy.
++        thread_stats available{};
++        if (syscall(sys_thread_stats, reinterpret_cast<u64>(&available)) != 0 ||
++            available.header.version != thread_abi_version || available.header.size != sizeof(available) ||
++            available.header.reserved != 0 || available.free_pages <= pages + process_max_pages ||
++            available.process_user_pages > process_max_pages - pages) { return 0; }
+         const i64 address = vm_reserve(0, rounded);
+         if (address <= 0) { return 0; }
+         address_ = static_cast<u64>(address);

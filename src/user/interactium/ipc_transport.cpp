@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "ipc_transport.hpp"
+#include <xos/interactium_control.hpp>
 #include <xos/sdk.hpp>
 
 namespace xos::interactium {
@@ -9,6 +10,13 @@ u64 ipc_session_transport::authenticated_owner() const {
     return channel_.receive != channel_.send &&
         sdk::ipc_endpoint_peer(channel_.receive, receive_peer) == 0 &&
         sdk::ipc_endpoint_peer(channel_.send, send_peer) == 0 && receive_peer == send_peer ? receive_peer : 0;
+}
+
+bool ipc_session_transport::authenticates_image(u64 pid, u64 generation) const {
+    observe_native::snapshot identity{};
+    return pid && generation && authenticated_owner() == pid &&
+        control_detail::observe(observe_native::query::service, channel_.receive, identity, pid) ==
+            observe_native::result::ok && identity.image_generation == generation;
 }
 
 i32 ipc_session_transport::receive(u8* buffer, u32 capacity, u32& size) {

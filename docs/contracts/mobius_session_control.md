@@ -130,8 +130,10 @@ XPK、普通镜像和工作盘；分别记录 xsh 与 Pumpkin 客体结果。运
 Pumpkin 通过 `--pumpkin-mu1-session-elf` 绑定控制器，在登录后启动同一版会话协议。
 图形应用的身份、请求格式和容量与下列 xsh 入口一致。
 
-`interactium-session /usr/bin/mobius-session.elf --mu1` 选择 v1。省略选项或选择
-`--legacy` 使用退出码入口。v1 把桌面身份和可选应用身份固定到控制器构建输入；
+`interactium-session /usr/bin/mobius-session.elf --mu1` 选择 v1。预览构建省略选项
+或选择 `--legacy` 使用退出码入口。`--resident-shell` 产品省略选项时进入 v1，
+拒绝 `--legacy`，以便 [Pumpkin](../work_log/1ee86089_pumpkin_mu2_resident_qt_desktop.md)
+使用相同控制器。v1 把桌面身份和可选应用身份固定到控制器构建输入；
 每项由稳定 ID、安装路径、文件大小和 SHA-256 组成，装载器在同一个 Files 读 pin
 上核对 ELF 和摘要后授予准入。未配置的应用返回 `not_found`。这一阶段的受信输入
 来自构建者指定的 ELF，安装声明与包 profile 的自动解析留给产品接入。

@@ -58,6 +58,20 @@ python3 -B scripts/package_desktop_products.py mobius "$MOBIUS_BUILD/mobius.elf"
   --revision "$REVISION" --output "$MOBIUS_XPK"
 ```
 
+### Run the resident Dock with installed applications
+
+Use `--resident-shell` with the Widgets kit and `--shell-python` pointing to
+the matching PySide6 interpreter. The build includes Notes, Qt Demo and the
+resident controller. Package the four ELFs as shown below. Click a Dock icon
+to launch or switch windows. Right-click for window controls. Click the
+desktop and press Ctrl+Q to sign out.
+
+To authorize an external application, pass `--catalog-package PATH` for each
+reviewed XPK at build time. Up to 16 releases can be selected. Install the
+corresponding package on the work disk with xypm. Open the leftmost Dock icon
+to refresh installed applications. See the [declaration](../../../docs/contracts/mobius_installed_apps.md)
+and [two-release Palette example](../../../docs/reports/mobius_installed_apps_1227/README.md).
+
 ### Start the MU1 resident desktop preview
 
 Pass any installed pilot app images to the glibc builder above with

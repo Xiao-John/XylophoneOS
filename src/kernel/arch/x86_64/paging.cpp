@@ -821,8 +821,9 @@ void publish_user_write_in(u64 space,user_write_page& page) {
     page.replacement=0;
 }
 
-memory_result copy_user_pages_batch(u64 source, u64 destination, u32 page_limit,
-                                    u32* copied_pages, u64* cursor, u32 budget) {
+enum class user_page_transfer : u8 { copy, view };
+static memory_result transfer_user_pages_batch(u64 source, u64 destination, u32 page_limit,
+                                               u32* copied_pages, u64* cursor, u32 budget, user_page_transfer mode) {
     constexpr u64 end=u64{1}<<47;
     if (!copied_pages || !cursor || !source || !destination || source==destination ||
         source%page_size || destination%page_size || source>=max_managed_phys ||
@@ -852,11 +853,20 @@ memory_result copy_user_pages_batch(u64 source, u64 destination, u32 page_limit,
             !user_page_references(leaf & address_mask)) return memory_result::invalid;
         if (*copied_pages>=page_limit) return memory_result::out_of_memory;
         u64 physical=0;
-        const auto allocated=allocate_user_page(&physical);
-        if (allocated!=memory_result::none) return allocated;
-        auto* output=static_cast<u64*>(physical_pointer(physical));
-        const auto* input=static_cast<const u64*>(physical_pointer(leaf & address_mask));
-        for (u32 word=0;word<page_size/sizeof(u64);++word) output[word]=input[word];
+        if (mode==user_page_transfer::view) {
+            // A private COW intent would detach on first write. Publishing
+            // such a page as a shared view would lose writes to its peer.
+            if (leaf & cow_private) return memory_result::invalid;
+            physical=leaf & address_mask;
+            const auto retained=retain_user_page(physical);
+            if (retained!=memory_result::none) return retained;
+        } else {
+            const auto allocated=allocate_user_page(&physical);
+            if (allocated!=memory_result::none) return allocated;
+            auto* output=static_cast<u64*>(physical_pointer(physical));
+            const auto* input=static_cast<const u64*>(physical_pointer(leaf & address_mask));
+            for (u32 word=0;word<page_size/sizeof(u64);++word) output[word]=input[word];
+        }
         memory_result mapped;
         if (hidden) {
             mapped=vm_prepare_page_in(destination,address);
@@ -875,6 +885,16 @@ memory_result copy_user_pages_batch(u64 source, u64 destination, u32 page_limit,
         ++*copied_pages; *cursor+=page_size;
     }
     return memory_result::none;
+}
+memory_result copy_user_pages_batch(u64 source, u64 destination, u32 page_limit,
+                                    u32* copied_pages, u64* cursor, u32 budget) {
+    return transfer_user_pages_batch(source, destination, page_limit, copied_pages, cursor, budget,
+                                     user_page_transfer::copy);
+}
+memory_result view_user_pages_batch(u64 source, u64 destination, u32 page_limit,
+                                    u32* mapped_pages, u64* cursor, u32 budget) {
+    return transfer_user_pages_batch(source, destination, page_limit, mapped_pages, cursor, budget,
+                                     user_page_transfer::view);
 }
 memory_result copy_user_pages_in(u64 source, u64 destination, u32 page_limit,
                                  u32* copied_pages) {

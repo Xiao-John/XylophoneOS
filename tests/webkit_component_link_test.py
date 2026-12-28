@@ -71,6 +71,7 @@ class component_link_tests(unittest.TestCase):
             'keyed_coding', 'system_fonts', 'offline_page_strategy', 'pal_services',
             'keyboard_events', 'mime_registry', 'screen_properties', 'text_breaks', 'local_accessibility',
             'image_resources', 'network_state', 'font_features', 'local_pasteboard', 'clip_reset',
+            'offline_services', 'offline_viewport',
         })
         for name in component.components:
             with self.subTest(name=name):
@@ -82,7 +83,9 @@ class component_link_tests(unittest.TestCase):
                 self.assertEqual(selected['sha256'], link.sha(link.webkit / selected['path']))
                 self.assertEqual(receipt['page_owner_sha256'], link.sha(link.webkit / 'threading/page_owner.hpp'))
                 self.assertNotIn('html_sha256', receipt)
-                offline = name in ('offline_page_strategy', 'local_accessibility')
+                offline = name in ('offline_page_strategy', 'local_accessibility', 'offline_viewport')
+                self.assertEqual('viewport_html_sha256' in receipt, name == 'offline_viewport')
+                self.assertEqual('viewport_header_sha256' in receipt, name == 'offline_viewport')
                 self.assertEqual(test_page, self.test_page if offline else None)
                 self.assertEqual('test_page_sha256' in receipt, offline)
                 self.assertEqual('offline_page_strategy_sha256' in receipt, offline)
@@ -105,7 +108,7 @@ class component_link_tests(unittest.TestCase):
         listing.write_text(''.join(str(path) + '\n' for path in paths))
 
         def check():
-            return component.archive_inputs(self.args, expected, libraries, link.input_set(), {})
+            return link.archive_inputs(self.args, expected, libraries, link.input_set(), {})
 
         self.assertEqual(check()[1], paths)
         expected['compile_commands_sha256'] = '0' * 64
@@ -123,7 +126,7 @@ class component_link_tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'recorded digest'):
             check()
 
-    def test_compile_configuration_rejects_changed_graph(self):
+    def prepare_configuration(self):
         upstream = json.loads((link.webkit / 'source_lock.json').read_bytes())
         software = json.loads((link.page / 'source_lock.json').read_bytes())
         patches = [{'path': key, 'sha256': value} for key, value in sorted(upstream['patches'].items())]
@@ -154,7 +157,12 @@ class component_link_tests(unittest.TestCase):
             'libraries': {},
         }
         (self.drivers / 'configure.json').write_text(json.dumps(config))
-        source, expected, _ = component.configuration(self.args, link.input_set(), {})
+        return config
+
+    def test_compile_configuration_rejects_changed_graph(self):
+        config = self.prepare_configuration()
+        build = self.args.build
+        source, expected, _ = link.configured_graph(self.args, link.input_set(), {})
         self.assertEqual(source, self.source)
         self.assertEqual(expected['software_source_lock_sha256'], config['software_lock_sha256'])
         for name in config['graph']:
@@ -162,8 +170,34 @@ class component_link_tests(unittest.TestCase):
                 original = (build / name).read_bytes()
                 (build / name).write_bytes(b'changed')
                 with self.assertRaisesRegex(ValueError, 'recorded digest'):
-                    component.configuration(self.args, link.input_set(), {})
+                    link.configured_graph(self.args, link.input_set(), {})
                 (build / name).write_bytes(original)
+
+    def test_page_compile_only_checks_both_units_without_archives(self):
+        config = self.prepare_configuration()
+        self.args.output.mkdir()
+        self.args.compile_only = True
+        (self.work / 'local_page.cpp').write_text('static_assert(VALUE == 42);\n')
+        (self.work / 'local_page.html').write_text('<html></html>')
+        receipt = {'sdk_tree_sha256': config['sdk_tree_sha256']}
+        with (patch.object(link, 'fixtures', self.work),
+              patch.object(link, 'bind_sdk', return_value=(self.binding, self.tools)),
+              patch.object(link, 'run_link', side_effect=AssertionError('unexpected link'))):
+            with self.assertRaisesRegex(ValueError, 'Configured SDK tree'):
+                link.build_page(self.args, {'sdk_tree_sha256': 'other'})
+            link.build_page(self.args, receipt)
+            self.assertEqual(receipt['status'], 'compiled_only')
+            self.assertEqual(receipt['test_page_sha256'], link.sha(self.test_page))
+            self.assertEqual(receipt['html_sha256'], link.sha(self.work / 'local_page.html'))
+            self.assertEqual(receipt['cmake_config_header_sha256'], config['graph']['cmakeconfig.h'])
+            self.assertEqual(set(receipt['objects']), {'local_page.cpp.o', 'TestPage.cpp.o'})
+            self.assertFalse({'link_exit', 'archives', 'archive_receipt_sha256', 'elf_sha256'} & receipt.keys())
+            self.test_page.write_text('#error invalid upstream API\n')
+            rejected = {'sdk_tree_sha256': config['sdk_tree_sha256']}
+            with self.assertRaisesRegex(RuntimeError, 'Compiling TestPage.cpp failed'):
+                link.build_page(self.args, rejected)
+            self.assertEqual(rejected['status'], 'compile_failed')
+            self.assertFalse(list(self.args.output.glob('*.elf')))
 
     def test_compile_only_without_archive_or_test_page(self):
         self.test_page.unlink()

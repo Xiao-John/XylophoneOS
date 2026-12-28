@@ -38,6 +38,8 @@ class protocol_dispatcher {
     session_token session_{};
     u64 last_sequence_ = 0;
     bool launch_activation_ = true;
+    const admission_table* admission_ = nullptr;
+    admission_ticket ticket_{};
     shared_buffer_backend* shared_ = nullptr;
     u32 capabilities_ = 0;
     u64 shared_token_ = 0;
@@ -53,7 +55,10 @@ class protocol_dispatcher {
 public:
     protocol_dispatcher(service& service, u64 authenticated_owner, shared_buffer_backend* shared = nullptr)
         : service_(&service), owner_(authenticated_owner), shared_(shared) {}
-    void bind(service& service, u64 authenticated_owner, bool launch_activation = true) {
+    void bind(service& service, u64 authenticated_owner, bool launch_activation = true,
+              const admission_table* admission = nullptr, admission_ticket ticket = {}) {
+        admission_ = admission;
+        ticket_ = ticket;
         service_ = &service;
         owner_ = authenticated_owner;
         session_ = {};

@@ -2,7 +2,22 @@
 # Mobius 桌面升级计划
 
 2026-12-09。P 类实施方案；核对基线为主线 `4c5ff4ee`。阶段 MU0 完成本文设计，
-MU1 已实现 xsh 与 Pumpkin 的常驻入口，Preview 4 已通过相同 XPK 安装盘的双入口 Qt 共存验证。MU2–MU8 处于计划阶段。各阶段通过独立 PR 交付，以实际源码、SDK、包、镜像和
+MU1 已实现 xsh 与 Pumpkin 的常驻入口，Preview 4 已通过相同 XPK 安装盘的双入口 Qt 共存验证。
+2026-12-27 已用原 MU1 产品完成单会话连续 20 轮 Notes 开关。MU2 的常驻 Dock、
+三窗切换、移动、缩放、最小化、恢复与可取消关闭已在第二组实际产品上通过，
+详见[两组回执](../reports/mobius_resident_1227/README.md)。MU3 的外部 XPK 在常驻桌面
+完成两版安装、启动和卸载，[客体记录](../reports/mobius_installed_apps_1227/README.md)
+同时覆盖映像、声明和图标三类改动。
+2026-12-28，MU4 [文本剪贴板](../work_log/84c57feb_mobius_mu4_session_text_clipboard.md)、
+MU5 [文件选择器](../reports/mobius_picker_focus_1228/README.md)与
+[会话通知](../work_log/8c01e743_mobius_mu5_session_notifications.md)已有分项实测。
+MU6 验证[中文输入及保存](../reports/mobius_input_daybreak_1228/README.md)
+和[运行中配色切换](../reports/mobius_appearance_1228/README.md)。
+MU7 在[共享上传](../reports/mobius_qpa_1227/checks.json)和
+[连续装载](../work_log/ea573233_loader_stream_and_files_sweep.md)基础上完成
+[五轮计时](../work_log/5e21de60_mu7_integrated_startup.md)，启动延迟仍需改进。
+MU8 完成[整套更新及回退](../reports/mobius_mu8_profile_1228/README.md)，
+自动选版另验。各阶段通过独立 PR 交付，以实际源码、SDK、包、镜像和
 客体回执登记完成情况。本文为产品与实施路线；新增协议在对应专项契约中冻结。
 
 ## 目标与首个可玩里程碑
@@ -23,7 +38,7 @@ Qt 小游戏，移动和切换两个应用窗口，关闭或故障一个应用�
 | MU0 正式会话基线 | `session.cpp` 启动桌面并阻塞等待；桌面以退出码请求启动固定应用，父进程等待应用结束后重建桌面。`main.cpp` 标识 Single-app session | [兼容入口实现](../../src/ports/aurora_desktop/session_legacy.hpp)、[桌面源码](../../src/ports/aurora_desktop/main.cpp) |
 | 多窗口与准入 | Interactium 已有认证的桌面/应用准入、焦点、按键归属、拖动捕获、移动/缩放、帧提交和退出清理 | [准入契约](../contracts/desktop_admission.md)、[多窗口契约](../contracts/mobius_multiwindow.md)；已有协议消费者资格与正式产品组合资格分别登记 |
 | 容量 | 四个会话槽为桌面一份、应用三份；八个全局 drawable，各槽保留首个 drawable；每会话八条窗口记录；当前尺寸上限 800×600 | 同上；桌面、弹出窗口和应用都须纳入预算，窗口记录与 drawable 分开计算 |
-| 图形数据通路 | 原复制路径可用；F29 可协商 64 KiB 连接级共享上传，服务读取私有快照；begin/commit 已按实际窗口范围复制，并有循环公平性处理 | [F29 契约](../contracts/mobius_multiwindow.md#shared-upload-buffer-f29)；当前 Qt QPA 仍用复制 tile，接入共享上传需新组合证据 |
+| 图形数据通路 | 原复制路径可用；F29 可协商 64 KiB 连接级共享上传，服务读取私有快照；begin/commit 已按实际窗口范围复制，并有循环公平性处理 | [F29 契约](../contracts/mobius_multiwindow.md#shared-upload-buffer-f29)；Qt Widgets QPA 已按能力协商共享上传，复制与共享两档均有[组合证据](../work_log/06b4381e_qt_shared_interactium.md) |
 | 观测 | F20 已有窗口、drawable、准入、输入等服务侧计数与受认证 owner 查询 | [资源观测](../contracts/mobius_multiwindow.md#producer-local-f20-resource-observation)、[全局状态](../state.md) |
 | 构建与安装 | Widgets v2 有独立接收、XPK 安装/升级/卸载和冷启；同修订 XPK 可重现，修改 QtGui 后实际复链运行已验 | [Widgets v2](../work_log/74efcc27_mobius_widgets_v2.md)、[包重现](../work_log/af0f64ef_mobius_v2_xpk.md)、[QtGui 替换](../work_log/05dfb2b9_mobius_qt_v2.md) |
 | 桌面协作 | 设置为会话/进程内状态；应用列表固定；缺少跨应用剪贴板、正式文件选择服务及完整输入法接入 | [产品范围](../../src/ports/aurora_desktop/README.md)、[QPA 实现](../../src/ports/qt6/qpa/qxos.cpp)；Widgets v2 的 FileDialog=OFF |
@@ -106,10 +121,9 @@ close_request 的销毁语义，为可取消关闭选择独立版本化消息。
 
 ### MU3：安装后可发现的应用
 
-先选定一个有界、版本化的应用描述格式，记录稳定应用 ID、显示名、图标资源、
-已安装可执行文件及结构化 argv；元数据路径在实现 PR 冻结。读取 xypm 纳管文件
-身份与 profile，更新目录时只发布完整的已提交状态。首版显式刷新，后续按已验
-事件机制接入。已安装状态与可启动权限分别向用户显示。
+[应用声明 v1](../contracts/mobius_installed_apps.md) 固定包内路径、稳定应用 ID、
+显示名、图标、可执行文件及结构化 argv。每次打开目录时读取 xypm 纳管文件身份与
+profile，只发布完整的已提交状态。已安装状态与可启动权限分别向用户显示。
 
 覆盖同名、缺失图标、无效 UTF-8、路径越界、argv 超限、旧 profile、升级中断和
 本地修改。声明按普通数据解析，构造权限由控制器持有。使用仓库外构建包完成

@@ -1,0 +1,493 @@
+{
+  "bootstrap_media": {
+    "bootstrap_loader_byte_swaps": [
+      {
+        "bootstrap": "6766",
+        "offset": 1299,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1309,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1319,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1329,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1334,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1343,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1347,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1352,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1357,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1366,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1370,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1455,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1459,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1467,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1472,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1496,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1510,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1521,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1610,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1617,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1621,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1626,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1631,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1650,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1655,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1684,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1689,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1703,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1707,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1716,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "6766",
+        "offset": 1721,
+        "replay_and_guest": "6667"
+      },
+      {
+        "bootstrap": "66f3",
+        "offset": 5677,
+        "replay_and_guest": "f366"
+      }
+    ],
+    "matching_guest_sha256": {
+      "boot_sector_iso.bin": "f2c4aa1f41676883082c46854b19b830a88338afe549b455e099e45c1743f910",
+      "kernel_layout.inc": "f3051613889db1ce63bf13f987eb7fe98e1678054ca99048cc6735fc56422781",
+      "kernel_loader_iso_file.bin": "7d798be37cabcc7eed410215b3ee7bff1d3feea87ce669e3da37f30efe4dcb26"
+    }
+  },
+  "checkpoint": "compile_0_0",
+  "disk_sha256": "7e93825563efa3dfdd340e612c49b7e48730815f8e3b474d17535ce18736c78c",
+  "driver_comparison": {
+    "/src/kernel/arch/x86_64/boot_device_map.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "7079d32f0e577a72b3cdca36ab7475eea98e06f64eca7d22bf94ce536c4c729e"
+    },
+    "/src/kernel/arch/x86_64/cpu.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "5f4ed9d7b8ba28774f17aed876c74c4bd0baf238a9d7bd988413d590cb9f9c88"
+    },
+    "/src/kernel/arch/x86_64/cpu_time.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "95df8ffe3a8592f42597cb11da0b58258dad1248f855baed97fba111f6d9c9ba"
+    },
+    "/src/kernel/arch/x86_64/exceptions.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "ae6f2c282414587f71260558f32fdc99fbe85b4ecf9c1fb68b08803eb006e4c3"
+    },
+    "/src/kernel/arch/x86_64/paging.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "9db9e024f84daed8d3207c1b8fff0582066458e83b60edbf0bcc32ad12e5fdcc"
+    },
+    "/src/kernel/arch/x86_64/smp.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "8caebf95269757eba52233a902c8734429fb85de71fd44745df7dea345f6cad5"
+    },
+    "/src/kernel/core/boot_info.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 695,
+      "matching_stripped_sha256": "e71c48f8e52be55d5a4adfc4fde18025584244c2d21ede1392da327cf893d861"
+    },
+    "/src/kernel/core/clock.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 695,
+      "matching_stripped_sha256": "3da336e08d0a36a1057c9777861576c8aa4ce2d29c7d321856b369a78b27a61b"
+    },
+    "/src/kernel/core/console.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 695,
+      "matching_stripped_sha256": "f8262ee2d937a418772a4e4df1a93139f82e3879c59a10a7089f082e0d066dfe"
+    },
+    "/src/kernel/core/cow1_self_check.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 695,
+      "matching_stripped_sha256": "14f9a69d655dd6db2a911657fcc5a5c461eaa83e9c94fa76c365e6d8fd777b18"
+    },
+    "/src/kernel/core/kernel_main.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 695,
+      "matching_stripped_sha256": "fff0d174385fefd35efd829ec75d15a7fad08a2570e86319589203a34038c168"
+    },
+    "/src/kernel/core/memory.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 695,
+      "matching_stripped_sha256": "9b3002643066a43f0339ce6f969b5fa86da7b692e7dcdb31c94fefe922c2d596"
+    },
+    "/src/kernel/core/panic.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 695,
+      "matching_stripped_sha256": "5779647840dda6c4dda196e7750163a2bd47e6d4af7b3f6734f91c2608ca53de"
+    },
+    "/src/kernel/core/self_check.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 695,
+      "matching_stripped_sha256": "9f83614b40b318a2c5003704c76d892bd9a874b426b1e6db0de4c46253c1a8a5"
+    },
+    "/src/kernel/platform/pc/ata.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "0c010a72b4e82d1daa95cba24cdee011044f31f3dd6b981dce675b0cc6277708"
+    },
+    "/src/kernel/platform/pc/boot.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "1ca12940ffdba35b6505ab3cbb2729158ba4bb6c15531a447d0722a63dc18671"
+    },
+    "/src/kernel/platform/pc/debug_console.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "83ccac142fc9258d59a657b6ea06d74d07bb3b1b65cdacd254dac480875aa87d"
+    },
+    "/src/kernel/platform/pc/display.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "3a1f03e297a39a6862ca3378edca91c6f21367ab262af7b1677c7785640f7a25"
+    },
+    "/src/kernel/platform/pc/dma_isolation.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "d50d8a21da961dc8a61c788b0437b898ea343f0cd3632e989991d0df54b26bb0"
+    },
+    "/src/kernel/platform/pc/interrupts.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "ea56a888067898813eedc01c5887dd43ad721198afce1f8e2d3e093b9caf882d"
+    },
+    "/src/kernel/platform/pc/pci.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "1d491516a6baa3f9605453701ed33f255db39c228309eb1a15a55c98b586eb86"
+    },
+    "/src/kernel/platform/pc/ps2.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "25760cc97c8b222a419c6f449b88f9bb5faea11d15779206c49c0e9d48245bac"
+    },
+    "/src/kernel/platform/pc/rtc.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "baffcc94217cda4e2c14be2ac7b77fe1b23160d60f4e1945fb4a39428c034dec"
+    },
+    "/src/kernel/platform/pc/speaker.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 702,
+      "matching_stripped_sha256": "596724dbbc533da5743b2e42cafa72ba3fb2dc012b315dd482d57f304c16e3ca"
+    },
+    "/src/kernel/platform/pc/virtio_gpu.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 773,
+      "matching_stripped_sha256": "675a4a1fc844792177dc91ebc1f95a6c29e92cd8945b6ea96e79ab2e10af7a8f"
+    },
+    "/src/kernel/runtime/tasks.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 757,
+      "matching_stripped_sha256": "8f85d33ce80d4106aeadcd8f094bbb434a5448bf54ab61fca9d9e61466fb6dc8"
+    },
+    "/src/shared/runtime/memory.cpp": {
+      "compact_collect_gcc_options_bytes": 157,
+      "full_collect_gcc_options_bytes": 698,
+      "matching_stripped_sha256": "06f32f90dc6dcd54aae959f71fb6b30c77049a57af0236182f3e13f23861c471"
+    }
+  },
+  "host_recipe": {
+    "changed_text_detected": true,
+    "comparison": {
+      "embedded_modules": 26,
+      "equal_with_native_id": true,
+      "segments": [
+        {
+          "equal_with_native_id": true,
+          "host_address": 1048576,
+          "host_file_bytes": 326345,
+          "host_flags": 5,
+          "host_memory_bytes": 326345,
+          "host_sha256": "67178226d1b50bdf98317f3f3c81b07779dbfabfcbdb1b82e5fb007ace9f6f55",
+          "host_with_native_id_sha256": "67178226d1b50bdf98317f3f3c81b07779dbfabfcbdb1b82e5fb007ace9f6f55",
+          "id_offsets": [],
+          "native_address": 1048576,
+          "native_file_bytes": 326345,
+          "native_flags": 5,
+          "native_memory_bytes": 326345,
+          "native_sha256": "67178226d1b50bdf98317f3f3c81b07779dbfabfcbdb1b82e5fb007ace9f6f55"
+        },
+        {
+          "equal_with_native_id": true,
+          "host_address": 1376256,
+          "host_file_bytes": 892318,
+          "host_flags": 4,
+          "host_memory_bytes": 892318,
+          "host_sha256": "c7b4efb8fad96d2728b196a99b8b92b40b33172114071d6d610a46a175c82ccf",
+          "host_with_native_id_sha256": "8b9be65c03bcb5b433d3b76e285305ffc457bd237e7c4caf4d3989809ff96e18",
+          "id_offsets": [
+            404,
+            3929
+          ],
+          "native_address": 1376256,
+          "native_file_bytes": 892318,
+          "native_flags": 4,
+          "native_memory_bytes": 892318,
+          "native_sha256": "8b9be65c03bcb5b433d3b76e285305ffc457bd237e7c4caf4d3989809ff96e18"
+        },
+        {
+          "equal_with_native_id": true,
+          "host_address": 2269184,
+          "host_file_bytes": 26280,
+          "host_flags": 6,
+          "host_memory_bytes": 2011136,
+          "host_sha256": "bcb98c396b449fd873a22db0d74465e75c8da7fb5a629afb706817e2457e3871",
+          "host_with_native_id_sha256": "bcb98c396b449fd873a22db0d74465e75c8da7fb5a629afb706817e2457e3871",
+          "id_offsets": [],
+          "native_address": 2269184,
+          "native_file_bytes": 26280,
+          "native_flags": 6,
+          "native_memory_bytes": 2011136,
+          "native_sha256": "bcb98c396b449fd873a22db0d74465e75c8da7fb5a629afb706817e2457e3871"
+        }
+      ]
+    },
+    "host_nasm": "NASM version 2.16.03 compiled on Dec 27 2026",
+    "iso_sha256": "116f94e332c4c4b5e032c45e7128b59888261a6bdec86d1a1688832da8392796",
+    "layout": {
+      "iso_file_max_bytes": 4294965248,
+      "kernel_bootstrap_tables": 4263936,
+      "kernel_data_start": 2269184,
+      "kernel_disk_sectors": 2436,
+      "kernel_elf_bytes": 1308792,
+      "kernel_file_bytes": 1246888,
+      "kernel_load_address": 1048576,
+      "kernel_memory_end": 4280320,
+      "kernel_rodata_start": 1376256
+    },
+    "objects": 30
+  },
+  "native_id": "1efa64cbdd8b6ce1",
+  "objects": {
+    "ap_trampoline.o": {
+      "guest": {
+        "bytes": 2256,
+        "sha256": "28a53d4e39c5f169034623502ba88c8adbd3f0440cc63805c1a8c92a0ecfafc9",
+        "stripped_bytes": 1264,
+        "stripped_sha256": "1629e0f36a58d976adc6a826b9f4f0e611d9c8f40d399eed50c9a7204a436b9e"
+      },
+      "host_recipe": {
+        "bytes": 2336,
+        "sha256": "16b61a3ebdf703f2bf97f0c25602e8c4d31f03bff71541236106a153f04a255a",
+        "stripped_bytes": 1264,
+        "stripped_sha256": "1629e0f36a58d976adc6a826b9f4f0e611d9c8f40d399eed50c9a7204a436b9e"
+      }
+    },
+    "entry.o": {
+      "guest": {
+        "bytes": 1920,
+        "sha256": "fc5d01714d910a72ca47aa4a477baaf74a5030e3c69791133936398401f37ae3",
+        "stripped_bytes": 936,
+        "stripped_sha256": "62972cb138ad5c53047aafd87bf17d8b6c28e8b9e77b75325c181d09886d5e33"
+      },
+      "host_recipe": {
+        "bytes": 2000,
+        "sha256": "bbe666bb5e9a9ac637990f0ed069c55de2909f865b7c247b574111c5fe42f83b",
+        "stripped_bytes": 936,
+        "stripped_sha256": "62972cb138ad5c53047aafd87bf17d8b6c28e8b9e77b75325c181d09886d5e33"
+      }
+    },
+    "interrupts.o": {
+      "guest": {
+        "bytes": 7808,
+        "sha256": "74a1b156612cdda9b5b494c8e705ae803a465ed1e24e20a9a52c25798ad91315",
+        "stripped_bytes": 6000,
+        "stripped_sha256": "06a969ea4c11d09a7b0d81b1c1b4152972eff4fa9af2e7a0d9c21b000f04cf1b"
+      },
+      "host_recipe": {
+        "bytes": 8144,
+        "sha256": "ea59625c41cef9843ad17b388dea0abe4bd0d594a9607866c8e0ed049c9bbc24",
+        "stripped_bytes": 6000,
+        "stripped_sha256": "06a969ea4c11d09a7b0d81b1c1b4152972eff4fa9af2e7a0d9c21b000f04cf1b"
+      }
+    },
+    "unit_00.o": {
+      "guest": {
+        "bytes": 39832,
+        "sha256": "036af898f774f8d7f92d85ebd86db263abf3dcf3b189408ddd97cde0e2af926c",
+        "stripped_bytes": 2136,
+        "stripped_sha256": "e71c48f8e52be55d5a4adfc4fde18025584244c2d21ede1392da327cf893d861"
+      },
+      "host_recipe": {
+        "bytes": 39928,
+        "sha256": "76d7dd818aaa23443da07ccc3ccdfea64f019369dbb776c9ff1a8cc334c13b9b",
+        "stripped_bytes": 2136,
+        "stripped_sha256": "e71c48f8e52be55d5a4adfc4fde18025584244c2d21ede1392da327cf893d861"
+      }
+    },
+    "unit_01.o": {
+      "guest": {
+        "bytes": 31240,
+        "sha256": "df4651770978e34e18153407a7690b6895ee4079f2ac1d0d5a828f1b33468562",
+        "stripped_bytes": 1192,
+        "stripped_sha256": "3da336e08d0a36a1057c9777861576c8aa4ce2d29c7d321856b369a78b27a61b"
+      },
+      "host_recipe": {
+        "bytes": 31336,
+        "sha256": "120fd41870cd510531a6cdbebe924d252344488c9cb11721da6b2529e406ed84",
+        "stripped_bytes": 1192,
+        "stripped_sha256": "3da336e08d0a36a1057c9777861576c8aa4ce2d29c7d321856b369a78b27a61b"
+      }
+    }
+  },
+  "resume_rejections": [
+    {
+      "case": "unknown_stage",
+      "diagnostic": "stop-after must name an intermediate stage: tools, compile_0_0, compile_0_1, compile_0_2, compile_0_3, compile_1_0, compile_2_0, compile_2_1, compile_2_2, compile_3_0, compile_3_1, compile_3_2, compile_3_3, compile_3_4, compile_3_5, compile_4_0, link"
+    },
+    {
+      "case": "repeated_stage",
+      "diagnostic": "requested checkpoint already completed"
+    },
+    {
+      "case": "changed_runner",
+      "diagnostic": "cannot resume a different or completed build"
+    },
+    {
+      "case": "changed_input",
+      "diagnostic": "cannot resume a different or completed build"
+    },
+    {
+      "case": "completed_build",
+      "diagnostic": "cannot resume a different or completed build"
+    },
+    {
+      "case": "changed_order",
+      "diagnostic": "checkpoint order differs"
+    },
+    {
+      "case": "truncated_disk",
+      "diagnostic": "checkpoint disk differs"
+    }
+  ],
+  "runner_sha256": "74236255b01f3e637c88336a0c3af19445749e4d8c91938f0b2c938ed694eb7a",
+  "status": "passed",
+  "system": {
+    "build_id": "a869e4fb6ef42133",
+    "iso_sha256": "4f3b8fc0988b55bd6046062ab45ce113a6c413a334023a3243ccae61450ea557",
+    "sdk_manifest_sha256": "cb52fe442d4402d897574618166381144ffd0f145b44672465fc03402359dde6",
+    "source_sha256": "a869e4fb6ef42133c3afde23dbc0c36a15ff691c14ef1209fd2ce873d87775ce",
+    "system_manifest_sha256": "76fe0bbd36b97b38a3fdf928081306d91e793b6d53e3782418beed77bf73411e"
+  }
+}

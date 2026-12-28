@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "service.hpp"
+#include <xos/text.hpp>
 
 namespace xos::interactium {
 
@@ -89,12 +90,16 @@ resource_observation service::observe_resources() const {
     return observation;
 }
 
-session_token service::connect(u64 owner, bool launch_activation) {
+session_token service::connect(u64 owner, bool launch_activation, u32 capabilities,
+                               const admission_table* admission, admission_ticket ticket) {
     if (owner == 0) return {};
     for (const auto& item : sessions_) if (item.owner == owner) return {};
     for (auto& item : sessions_) {
         if (item.token.value == 0) {
             item.owner = owner;
+            item.capabilities = capabilities;
+            item.admission = admission;
+            item.ticket = ticket;
             item.launch_activation = launch_activation;
             item.token = {next_session_++};
             if (item.token.value == 0) item.token = {next_session_++};
@@ -108,6 +113,9 @@ session_token service::connect(u64 owner, bool launch_activation) {
 bool service::disconnect(session_token token) {
     auto* item = find(token);
     if (!item) return false;
+    if (clipboard_desktop_.value == token.value) clear_clipboard();
+    if (appearance_.publisher.value == token.value) appearance_ = {};
+    if (transfer_.client.value == token.value || transfer_.desktop.value == token.value) transfer_ = {};
     for (u32 i = 0; i < window_table_capacity; ++i) {
         const auto* window = manager_.at(i);
         if (window && window->id.valid() && window->owner == item->owner) {
@@ -219,18 +227,114 @@ bool service::configure_window(session_token token, window_id id, const configur
                         surfaces_[i].pixels[y * surface_stride + x] = 0xff101820;
         }
     }
-    if ((request.flags & flag_visible) == 0 && (drag_.source == id || drag_.target == id)) drag_ = {};
-    // A hidden window cannot receive the event that proves the pointer left it.
-    if ((request.flags & flag_visible) == 0) {
-        if (pointer_target_ == id) pointer_target_ = {};
-        if (pointer_capture_ == id) {
-            pointer_capture_ = {};
-            pointer_suppressed_ = mouse_buttons_ != 0;
-        }
-        purge_input(id);
-    }
+    if (!window->visible) hide_window(id);
     invalidate(previous);
     invalidate(*manager_.get(id));
+    return true;
+}
+
+void service::hide_window(window_id id) {
+    if (drag_.source == id || drag_.target == id) drag_ = {};
+    if (pointer_target_ == id) pointer_target_ = {};
+    if (pointer_capture_ == id) {
+        pointer_capture_ = {};
+        pointer_suppressed_ = mouse_buttons_ != 0;
+    }
+    // Retain the key press owners so their releases cannot migrate to a
+    // different app. Close notifications are independent of input focus.
+    purge_input(id, true);
+}
+
+const service::session* service::managed_application(session_token desktop, u64 pid, u64 generation) const {
+    const auto* shell = find(desktop);
+    if (!shell || !(shell->capabilities & capability_shell_windows) || !shell->admission) return nullptr;
+    for (const auto& app : sessions_) {
+        if (app.owner == pid && app.admission == shell->admission &&
+            shell->admission->may_manage(shell->ticket, shell->owner, app.ticket, pid, generation)) return &app;
+    }
+    return nullptr;
+}
+
+bool service::application_windows(session_token desktop, const application_windows_payload& request,
+                                  application_windows_reply& reply) const {
+    reply = {};
+    const auto* app = managed_application(desktop, request.pid, request.generation);
+    if (!app) return false;
+    for (u32 slot = 0; slot < window_table_capacity; ++slot) {
+        const auto& window = *manager_.at(slot);
+        if (!window.id.valid() || window.owner != app->owner || window.role != window_role::normal) continue;
+        if (reply.count == max_windows_per_session) return false;
+        const u32 flags = (window.visible ? window_visible : 0) | (window.focused ? window_active : 0) |
+            (window.minimized ? window_minimized : 0) |
+            (app->capabilities & capability_close_event ? window_accepts_close : 0);
+        u32 pos = reply.count++;
+        while (pos && reply.windows[pos - 1].object > window.id.value) {
+            reply.windows[pos] = reply.windows[pos - 1];
+            --pos;
+        }
+        reply.windows[pos] = {window.id.value, window.x, window.y, window.width, window.height, flags, 0};
+    }
+    return true;
+}
+
+i64 service::manage_window(session_token desktop, window_id id, const manage_window_payload& request) {
+    const auto* app = managed_application(desktop, request.pid, request.generation);
+    const auto* window = manager_.get(id);
+    if (!app || !window || window->owner != app->owner || window->role != window_role::normal) return -2;
+    switch (request.action) {
+    case window_action::request_close: {
+        if (!(app->capabilities & capability_close_event)) return -4;
+        // One outstanding request per object. It remains cancellable by the
+        // client and cannot be displaced by a burst of hardware events.
+        for (u32 i = 0; i < input_count_; ++i) {
+            const auto& entry = inputs_[(input_head_ + i) % display_event_capacity];
+            if (entry.target == id && entry.payload.kind == input_kind::close) return -3;
+        }
+        input_payload close{};
+        close.kind = input_kind::close;
+        close.input_sequence = assign_sequence(id, 1);
+        return put_input(id, close) ? 0 : -3;
+    }
+    case window_action::minimize:
+        invalidate(*window);
+        if (!manager_.set_minimized(id, app->owner, true)) return -2;
+        hide_window(id);
+        return 0;
+    case window_action::restore:
+        if (!manager_.set_minimized(id, app->owner, false)) return -2;
+        if (!window->visible) return 0;
+        break;
+    case window_action::activate:
+        break;
+    default:
+        return -1;
+    }
+    if (!manager_.raise_and_focus(id, app->owner)) return -2;
+    invalidate(*window);
+    return 0;
+}
+
+bool service::switch_window() {
+    const session* desktop = nullptr;
+    for (const auto& item : sessions_)
+        if (item.capabilities & capability_shell_windows) desktop = &item;
+    if (!desktop) return false;
+    const window_state* first = nullptr;
+    const window_state* next = nullptr;
+    const u64 current = manager_.focused().value;
+    for (const auto& app : sessions_) {
+        if (!app.token.value || &app == desktop ||
+            !managed_application(desktop->token, app.owner, app.ticket.generation)) continue;
+        for (u32 i = 0; i < window_table_capacity; ++i) {
+            const auto& window = *manager_.at(i);
+            if (!window.visible || window.owner != app.owner || window.role != window_role::normal) continue;
+            if (!first || window.id.value < first->id.value) first = &window;
+            if (window.id.value > current && (!next || window.id.value < next->id.value)) next = &window;
+        }
+    }
+    if (!next) next = first;
+    if (!next || next->focused || !manager_.raise_and_focus(next->id, next->owner)) return false;
+    invalidate(*next);
     return true;
 }
 
@@ -364,11 +468,143 @@ i64 service::complete_file_drop(session_token token,window_id target,u64 serial,
     drag_.result=result==0?2:-1;return 0;
 }
 
+i64 service::publish_appearance(session_token token, window_id id, const appearance_payload& value) {
+    const auto* shell = find(token);
+    const auto* window = manager_.get(id);
+    if (!shell || !window || window->owner != shell->owner || window->role != window_role::desktop ||
+        !(shell->capabilities & capability_appearance) || !(shell->capabilities & capability_shell_windows) ||
+        !shell->admission || !shell->admission->desktop(shell->ticket, shell->owner)) return -2;
+    if (!valid_appearance(value)) return -1;
+    if (appearance_.publisher.value == token.value && appearance_.window == id &&
+        appearance_.snapshot.value.scheme == value.scheme) return 0;
+    if (!next_appearance_revision_) return -5;
+    appearance_ = {token, id, {next_appearance_revision_++, value}};
+    return 0;
+}
+
+appearance_snapshot service::appearance_for(session_token token) const {
+    if (!appearance_.publisher.value) return {};
+    const auto* app = find(token);
+    if (!app || !(app->capabilities & capability_appearance) ||
+        managed_application(appearance_.publisher, app->owner, app->ticket.generation) != app) return {};
+    return appearance_.snapshot;
+}
+
+void service::clear_clipboard() {
+    transfer_ = {};
+    clipboard_desktop_ = {};
+    published_slot_ = published_length_ = 0;
+    if (clipboard_) __builtin_memset(clipboard_, 0, sizeof(*clipboard_));
+}
+
+void service::advance_clock(u64 now) {
+    if (now < clipboard_clock_ || now - transfer_.started >= 15000000000ULL) transfer_ = {};
+    clipboard_clock_ = now;
+}
+
+session_token service::eligible_desktop(const session& app) const {
+    if (!clipboard_ || !(app.capabilities & capability_text_clipboard) || !app.admission) return {};
+    for (const auto& desktop : sessions_)
+        if (desktop.token.value && (desktop.capabilities & capability_shell_windows) &&
+            managed_application(desktop.token, app.owner, app.ticket.generation) == &app)
+            return desktop.token;
+    return {};
+}
+
+void service::arm_transfer(window_id target, const input_payload& event) {
+    if (!clipboard_ || (event.modifiers & 7u) != 2 || event.lost ||
+        (event.code != 46 && event.code != 47)) return;
+    const auto* origin = manager_.get(target);
+    if (!origin || !origin->focused || !origin->visible || origin->role != window_role::normal) return;
+    for (const auto& app : sessions_) {
+        if (app.owner != origin->owner) continue;
+        const auto desktop = eligible_desktop(app);
+        if (!desktop.value) return;
+        if (clipboard_desktop_.value && clipboard_desktop_.value != desktop.value) clear_clipboard();
+        transfer_ = {app.token, desktop, target, event.input_sequence, manager_.focus_epoch(),
+                     clipboard_clock_, 0, 0, event.code == 46, false};
+        return;
+    }
+}
+
+bool service::authorized_transfer(session_token token, window_id id, u64 sequence, bool writing) const {
+    if (!sequence || !transfer_.delivered || transfer_.sequence != sequence || transfer_.writing != writing ||
+        transfer_.client.value != token.value || transfer_.window != id ||
+        manager_.focus_epoch() != transfer_.focus_epoch || manager_.focused() != id) return false;
+    const auto* app = find(token);
+    const auto* window = manager_.get(id);
+    return app && window && window->visible && window->owner == app->owner &&
+           eligible_desktop(*app).value == transfer_.desktop.value;
+}
+
+i64 service::write_clipboard(session_token token, window_id id, const clipboard_part& part,
+                             const u8* bytes, u32 length) {
+    if (!authorized_transfer(token, id, part.input_sequence, true)) return -2;
+    if (part.total > clipboard_limit || part.offset > part.total || part.offset != transfer_.offset ||
+        (part.offset && part.total != transfer_.total) || length != clipboard_amount(part.offset, part.total) ||
+        (length && !bytes)) {
+        transfer_ = {};
+        return -1;
+    }
+    transfer_.total = part.total;
+    auto* staged = clipboard_->bytes[1 - published_slot_];
+    for (u32 i = 0; i < length; ++i) {
+        if (!bytes[i]) { transfer_ = {}; return -1; }
+        staged[part.offset + i] = bytes[i];
+    }
+    transfer_.offset += length;
+    if (transfer_.offset < part.total) return 0;
+    if (!text::valid(reinterpret_cast<const char*>(staged), part.total)) {
+        transfer_ = {};
+        return -1;
+    }
+    clipboard_desktop_ = transfer_.desktop;
+    published_length_ = part.total;
+    published_slot_ = 1 - published_slot_;
+    transfer_ = {};
+    return 0;
+}
+
+i64 service::read_clipboard(session_token token, window_id id, const clipboard_part& request,
+                            clipboard_packet& reply, u32 capacity, u32& length) {
+    length = 0;
+    if (!authorized_transfer(token, id, request.input_sequence, false)) return -2;
+    if (request.total || request.offset != transfer_.offset || request.offset > published_length_) return -1;
+    const u32 amount = clipboard_amount(request.offset, published_length_);
+    if (capacity < sizeof(clipboard_part) + amount) return -5;
+    reply.part = {request.input_sequence, request.offset, published_length_};
+    for (u32 i = 0; i < amount; ++i) reply.bytes[i] = clipboard_->bytes[published_slot_][request.offset + i];
+    length = sizeof(clipboard_part) + amount;
+    transfer_.offset += amount;
+    if (transfer_.offset == published_length_) transfer_ = {};
+    return 0;
+}
+
 bool service::queue_input(const display_event& source) {
+    bool first_press = false;
+    if (source.kind == 1 || source.kind == 4 || source.lost ||
+        (source.kind == 3 && (source.buttons & ~mouse_buttons_))) transfer_ = {};
     last_modifiers_ = source.modifiers;
     if (source.kind == 4 || (source.kind == 1 && source.code == 1)) drag_ = {};
     window_id target{};
+    // PS/2 Tab is 15, Alt is modifier bit 2. Once consumed, the Tab stays
+    // owned here through repeats and release even if Alt is released first.
+    if ((source.kind == 1 || source.kind == 2) && source.code == 15) {
+        if (switching_windows_) {
+            if (source.kind == 2) switching_windows_ = false;
+            return true;
+        }
+        if (source.kind == 1 && (source.modifiers & 4)) {
+            bool repeated = false;
+            for (const auto& held : pressed_) repeated |= held.used && held.code == source.code;
+            if (!repeated && switch_window()) {
+                switching_windows_ = true;
+                return true;
+            }
+        }
+    }
     if (source.kind == 4) {
+        switching_windows_ = false;
         pointer_capture_ = {};
         pointer_suppressed_ = source.buttons != 0;
         mouse_buttons_ = source.buttons;
@@ -425,6 +661,8 @@ bool service::queue_input(const display_event& source) {
     } else {
         target = manager_.focused();
         if (source.kind == 1) {
+            first_press = true;
+            for (const auto& key : pressed_) if (key.used && key.code == source.code) first_press = false;
             target = note_key_press(target, source.code);
         } else if (source.kind == 2) {
             const window_id pressed_at = take_press_target(source.code);
@@ -437,10 +675,10 @@ bool service::queue_input(const display_event& source) {
             }
         }
     }
-    return enqueue_event(target, source);
+    return enqueue_event(target, source, first_press);
 }
 
-bool service::enqueue_event(window_id target, const display_event& source) {
+bool service::enqueue_event(window_id target, const display_event& source, bool first_press) {
     const auto* window = manager_.get(target);
     if (!window || !window->visible) return false;
     const u32 slot = window_slot(target);
@@ -458,7 +696,9 @@ bool service::enqueue_event(window_id target, const display_event& source) {
     }
     input_payload payload = make_payload(source);
     payload.input_sequence = assign_sequence(target, source.sequence);
-    return put_input(target, payload);
+    if (!put_input(target, payload)) return false;
+    if (first_press) arm_transfer(target, payload);
+    return true;
 }
 
 // Resync payloads reuse the pointer branch of the client, so they carry the
@@ -508,6 +748,7 @@ u64 service::assign_sequence(window_id target, u64 preferred) {
 }
 
 void service::record_loss(window_id target, u32 count) {
+    if (transfer_.window == target) transfer_ = {};
     const u32 slot = window_slot(target);
     if (slot >= window_table_capacity) return;   // window gone: nobody to notify
     const u32 current = pending_lost_[slot];
@@ -543,8 +784,11 @@ bool service::evict_input(u64 owner) {
     }
     const u64 victim_owner = owner_count >= input_session_reservation ? owner : largest_owner;
     u32 offset = 0;
-    while (offset < input_count_ &&
-           inputs_[(input_head_ + offset) % display_event_capacity].owner != victim_owner) ++offset;
+    while (offset < input_count_) {
+        const auto& entry = inputs_[(input_head_ + offset) % display_event_capacity];
+        if (entry.owner == victim_owner && entry.payload.kind != input_kind::close) break;
+        ++offset;
+    }
     if (offset == input_count_) return false;
     const queued_input evicted = remove_input(offset);
     // A dropped resync only means the report has to be regenerated; counting
@@ -568,14 +812,15 @@ bool service::put_input(window_id target, const input_payload& payload) {
     return true;
 }
 
-void service::purge_input(window_id target) {
+void service::purge_input(window_id target, bool keep_close) {
     const u32 slot = window_slot(target);
     if (slot < window_table_capacity) pending_lost_[slot] = 0;
     if (!target.valid() || input_count_ == 0) return;
     u32 count = 0;
     for (u32 offset = 0; offset < input_count_; ++offset) {
         const u32 index = (input_head_ + offset) % display_event_capacity;
-        if (inputs_[index].ready && inputs_[index].target == target) continue;
+        if (inputs_[index].ready && inputs_[index].target == target &&
+            !(keep_close && inputs_[index].payload.kind == input_kind::close)) continue;
         const u32 tail = (input_head_ + count) % display_event_capacity;
         if (tail != index) inputs_[tail] = inputs_[index];
         ++count;
@@ -597,6 +842,7 @@ void service::reset_window_state(window_id id) {
 // entries are kept so a later release is dropped instead of falling through
 // to the window that inherited focus.
 void service::release_window(window_id id, u32 slot) {
+    if (appearance_.window == id) appearance_ = {};
     if (drag_.source == id || drag_.target == id) drag_ = {};
     if (pointer_target_ == id) pointer_target_ = {};
     if (pointer_capture_ == id) {
@@ -651,6 +897,9 @@ bool service::take_input(session_token token, window_id target, input_payload& e
         const u32 index = (input_head_ + offset) % display_event_capacity;
         if (!inputs_[index].ready || inputs_[index].target != target) continue;
         event = remove_input(offset).payload;
+        if (event.kind == input_kind::key_press && transfer_.client.value == token.value &&
+            transfer_.window == target && transfer_.sequence == event.input_sequence)
+            transfer_.delivered = true;
         return true;
     }
     return false;

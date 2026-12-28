@@ -1,0 +1,33 @@
+[resources] free=129428 tasks=2 completions=0
+[resources] free=122665 tasks=4 completions=2
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+MU1_APP_STARTED id=xos.notes pid=14 generation=1
+MU2_RUNNING id=xos.notes pid=14 generation=1
+MU5_CARD id=xos.notes request=2 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=95060000000
+EDITOR_KEY key=16777236 latency_ns=60000000
+MU5_QUERY id=xos.notes request=2
+MU5_VERIFIED id=xos.notes request=2 pid=14 generation=1
+MU2_ACTION id=xos.notes object=2 action=1 result=0
+MU5_DISMISS id=xos.notes request=2 count=0
+EDITOR_KEY key=16777236 latency_ns=1050000000
+MU1_APP_ENDED pid=14 outcome=1 code=0
+MU5_CARD id=xos.notes request=2 phase=3 count=1 rect=458,502,332,40 show=-1,-1 close=769,521 deadline_ns=107330000000
+MU2_EXIT id=xos.notes outcome=1
+MU5_DISMISS id=xos.notes request=2 count=0
+MU1_APP_STARTED id=friends.qt_demo pid=15 generation=1
+MU2_RUNNING id=friends.qt_demo pid=15 generation=1
+MU5_CARD id=friends.qt_demo request=4 phase=2 count=1 rect=458,502,332,40 show=720,521 close=769,521 deadline_ns=147950000000
+MU5_EXPIRE removed=1 count=0 observed_ns=147950000000
+MU1_APP_ENDED pid=15 outcome=1 code=0
+MU5_CARD id=friends.qt_demo request=4 phase=3 count=1 rect=458,502,332,40 show=-1,-1 close=769,521 deadline_ns=166630000000
+MU2_EXIT id=friends.qt_demo outcome=1
+MU5_CLEAR removed=1 count=0
+MU1_SESSION_REAPED children=0
+[resources] free=122665 tasks=4 completions=2
+[mobius-resources] sampled_at_ns=154420000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+MU1_SESSION_STARTED desktop=17 app_capacity=3 history_capacity=64
+MU5_CLEAR removed=0 count=0
+MU1_SESSION_REAPED children=0
+[resources] free=122665 tasks=4 completions=2
+[mobius-resources] sampled_at_ns=196230000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129428 tasks=2 completions=0

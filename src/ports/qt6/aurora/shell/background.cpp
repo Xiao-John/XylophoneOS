@@ -24,6 +24,10 @@
 #include <QMouseEvent>
 #include <QMessageBox>
 #include <cstdio>
+#if defined(XOS_SESSION_APPEARANCE) && defined(XOS_RESIDENT_SHELL)
+#include <xos/interactium_abi.hpp>
+namespace mobius { xos::i64 publish_appearance(QWindow *desktop, bool daybreak); }
+#endif
 
 Background::Background(QWidget *parent)
     : QWidget(parent)
@@ -105,9 +109,11 @@ Background::Background(QWidget *parent)
     connect(m_docker, &Docker::expansionRequested, this, [this] {
         if (!m_applicationBrowser) {
             m_applicationBrowser = new ApplicationBrowser(this, m_configPath);
+            connect(m_applicationBrowser, &ApplicationBrowser::package_requested,
+                    this, &Background::package_requested);
             connect(m_applicationBrowser, &ApplicationBrowser::applicationLaunched,
                     this, [this](const QString &appName) {
-                        m_docker->addAppToDock(appName);
+                        if (appName != QStringLiteral("Log out")) m_docker->addAppToDock(appName);
                         activateApplication(appName);
                     });
             connect(m_applicationBrowser, &ApplicationBrowser::dismissed,
@@ -146,7 +152,11 @@ Background::Background(QWidget *parent)
 
 void Background::activateApplication(const QString &appName, bool toggleRunning)
 {
-    if (!m_applicationManager || !m_applicationManager->contains(appName)) return;
+    if (!m_applicationManager) return;
+    if (!m_applicationManager->contains(appName)) {
+        emit external_application_requested(appName);
+        return;
+    }
     m_applicationManager->activate(appName, toggleRunning,
                                    m_docker->applicationIconGeometry(appName));
     raiseShellLayers();
@@ -168,6 +178,13 @@ void Background::updateDockAutoHide()
 void Background::applyDesktopPreferences(const QJsonObject &preferences)
 {
     m_autoHideDock = preferences.value(QStringLiteral("autoHide")).toBool(true);
+#ifdef XOS_SESSION_APPEARANCE
+    const bool daybreak = preferences.value("scheme") == "Daybreak";
+    const bool changed = daybreak != m_daybreak;
+    m_daybreak = daybreak;
+    m_docker->set_daybreak(daybreak);
+    if (changed && m_appearance_ready) publish_appearance();
+#endif
     if (m_settingWindow) {
         const QPixmap wallpaper = m_settingWindow->wallpaper(preferences);
         if (!wallpaper.isNull()) m_image = wallpaper;
@@ -178,6 +195,28 @@ void Background::applyDesktopPreferences(const QJsonObject &preferences)
     }
     updateDockAutoHide();
     update();
+}
+
+void Background::publish_appearance()
+{
+#ifdef XOS_SESSION_APPEARANCE
+    if (!m_settingWindow || !isVisible()) return;
+    const bool initial=!m_appearance_ready;
+    m_appearance_ready=true;
+#ifdef XOS_RESIDENT_SHELL
+    const auto rc=mobius::publish_appearance(windowHandle(), m_daybreak);
+    std::printf("[mobius-settings] publish scheme=%d initial=%d result=%lld\n",
+                int(m_daybreak),int(initial),static_cast<long long>(rc));
+    if (rc) {
+        m_settingWindow->supplyStatus("appearance",initial
+            ? "Desktop colors loaded. Applications could not receive them."
+            : "Saved on disk. Applications could not receive the change.");
+        return;
+    }
+#endif
+    if (!initial) m_settingWindow->supplyStatus("appearance",m_daybreak
+        ? "Daybreak saved and applied." : "Midnight saved and applied.");
+#endif
 }
 
 void Background::raiseShellLayers()
@@ -233,4 +272,5 @@ void Background::paintEvent(QPaintEvent *event)
     QPainter painter(this);
     if (!m_image.isNull())
         painter.drawPixmap(rect(), m_image);
+    if (m_daybreak) painter.fillRect(rect(), QColor(222,238,255,62));
 }

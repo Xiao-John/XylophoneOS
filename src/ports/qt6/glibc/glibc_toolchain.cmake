@@ -21,7 +21,10 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 
 set(lib "${XOS_GLIBC_SDK}/usr/lib")
 set(flags "-B\"${XOS_GLIBC_TOOLS}/\" -mno-red-zone -fno-pie -fno-pic -fno-omit-frame-pointer -ftls-model=local-exec -D__XOS__ -D_GNU_SOURCE=1")
-set(xos_headers "-I\"${XOS_SOURCE_ROOT}/src/shared/include\" -I\"${XOS_SOURCE_ROOT}/src/user/include\"")
+# The native SDK also exports POSIX shims such as dirent.h. They do not
+# share glibc's struct layouts. Keep xos/* available to Qt and the QPA, but
+# resolve standard headers from the selected glibc sysroot first.
+set(xos_headers "-I\"${XOS_SOURCE_ROOT}/src/shared/include\" -idirafter \"${XOS_SOURCE_ROOT}/src/user/include\"")
 set(sdk_headers "-isystem \"${XOS_GLIBC_SDK}/usr/include\" -isystem \"${lib}/compiler-include\"")
 set(cxx_headers "")
 foreach(relative IN LISTS XOS_GLIBC_CXX_INCLUDES)

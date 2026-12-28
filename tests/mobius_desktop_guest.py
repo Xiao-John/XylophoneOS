@@ -12,11 +12,12 @@ import subprocess
 import sys
 import threading
 import time
-from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from run_qemu import qemu_command
+from mobius_guest_frames import (add_load_timeout, application_grid_ready, capture,
+                                 desktop_ready, example_result_visible)
 
 
 def main():
@@ -24,7 +25,10 @@ def main():
     parser.add_argument('--disk', type=Path, required=True)
     parser.add_argument('--iso', type=Path, default=ROOT / 'build/xos-install.iso')
     parser.add_argument('--output', type=Path, default=ROOT / 'build/aurora_desktop_rewrite/guest')
+    add_load_timeout(parser)
     args = parser.parse_args()
+    if args.load_timeout <= 0:
+        parser.error('--load-timeout must be positive')
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     with socket.socket() as reservation:
@@ -70,7 +74,7 @@ def main():
         serial('interactium-start')
         expect('[interactium-service] ready')
         serial('interactium-run /MOBIUS_DESKTOP.ELF')
-        expect('[mobius] ready', timeout=120)
+        expect('[mobius] ready', timeout=args.load_timeout)
         sock = socket.create_connection(('127.0.0.1', port), timeout=15)
         stream = sock.makefile('rwb', buffering=0)
         json.loads(stream.readline())
@@ -86,11 +90,10 @@ def main():
                 if 'return' in response:
                     return response['return']
         qmp('qmp_capabilities')
-        def snapshot(name):
-            qmp('screendump', {'filename': str(out / (name + '.ppm'))})
-            image = Image.open(out / (name + '.ppm')).convert('RGB')
-            image.save(out / (name + '.png'))
-            return image
+        def snapshot(name, condition=None):
+            if condition is None:
+                time.sleep(1)
+            return capture(qmp, out, name, condition)
         def event(kind, data):
             qmp('input-send-event', {'events': [{'type': kind, 'data': data}]})
         def move(x, y):
@@ -128,58 +131,66 @@ def main():
                 time.sleep(.04)
             event('btn', {'button': 'left', 'down': False})
             time.sleep(2)
-        time.sleep(2)
-        baseline = snapshot('desktop')
+        baseline = snapshot('desktop', desktop_ready)
         assert baseline.size == (800, 600)
         move(441, 570)
-        time.sleep(1)
-        hover = snapshot('dock_hover')
+        label_box = (280, 485, 520, 530)
+        hover = snapshot('dock_hover', lambda frame: frame.crop(label_box).tobytes() !=
+                         baseline.crop(label_box).tobytes())
         assert hover.crop((280, 485, 520, 530)).tobytes() != baseline.crop((280, 485, 520, 530)).tobytes(), 'Dock hover name capsule'
-        click(441, 570)  # Counter, fifth slot
-        window = snapshot('window')
+        # Already hovering the Counter. Moving back through the whole Dock
+        # here can make the next press coincide with a hover transition.
+        event('btn', {'button': 'left', 'down': True})
+        time.sleep(.15)
+        event('btn', {'button': 'left', 'down': False})
+        window = snapshot('window', lambda frame: frame.getpixel((400, 350)) == (0, 0, 0))
         assert window.getpixel((400, 350)) == (0, 0, 0), 'Dock launch'
         click(441, 570)
-        minimized = snapshot('minimized')
+        minimized = snapshot('minimized', lambda frame: frame.getpixel((400, 350)) == baseline.getpixel((400, 350)))
         assert minimized.getpixel((400, 350)) == baseline.getpixel((400, 350)), 'minimize'
         click(441, 570)
-        restored = snapshot('restored')
+        restored = snapshot('restored', lambda frame: frame.getpixel((400, 350)) == (0, 0, 0))
         assert restored.getpixel((400, 350)) == (0, 0, 0), 'restore'
         drag((400, 140), (0, 140))
-        partial = snapshot('partially_offscreen')
+        partial = snapshot('partially_offscreen', lambda frame: frame.getpixel((50, 300)) == (0, 0, 0) and frame.getpixel((200, 300)) == baseline.getpixel((200, 300)))
         assert partial.getpixel((50, 300)) == (0, 0, 0), 'window can cross the left screen edge'
         assert partial.getpixel((200, 300)) == baseline.getpixel((200, 300)), 'offscreen portion is clipped'
         drag((0, 140), (400, 140))
-        dragged_back = snapshot('dragged_back')
+        dragged_back = snapshot('dragged_back', lambda frame: frame.getpixel((400, 350)) == (0, 0, 0))
         assert dragged_back.getpixel((400, 350)) == (0, 0, 0), 'visible title bar restores offscreen window'
-        click(515, 156)  # Counter maximize control
-        maximized = snapshot('maximized')
+        click(526, 151)  # Counter maximize control
+        maximized = snapshot('maximized', lambda frame: frame.getpixel((400, 300)) == (0, 0, 0) and frame.getpixel((2, 300)) == (0, 0, 0))
         assert maximized.getpixel((400, 300)) == (0, 0, 0), 'maximized Dock hides'
         move(400, 599)
         time.sleep(1)
-        revealed = snapshot('dock_revealed')
+        def file_icon_visible(frame):
+            r, g, b = frame.getpixel((315, 572))
+            return r < 30 and 100 < g < 200 and b > 220
+        revealed = snapshot('dock_revealed', file_icon_visible)
         assert revealed.getpixel((400, 570)) != (0, 0, 0), 'bottom edge reveals Dock'
         move(600, 300)
         time.sleep(2)
-        assert snapshot('dock_hidden').getpixel((400, 300)) == (0, 0, 0), 'leave Dock hides again'
-        click(753, 42)  # restore the maximized Counter
-        assert snapshot('unmaximized').getpixel((100, 300)) == baseline.getpixel((100, 300)), 'restore geometry'
+        hidden = snapshot('dock_hidden', lambda frame: not file_icon_visible(frame) and
+                          min(frame.getpixel((315, 572))) > 210)
+        assert hidden.getpixel((400, 300)) == (0, 0, 0), 'leave Dock hides again'
+        click(763, 39)  # restore the maximized Counter
+        assert snapshot('unmaximized', lambda frame: frame.getpixel((100, 300)) == baseline.getpixel((100, 300))).getpixel((100, 300)) == baseline.getpixel((100, 300)), 'restore geometry'
         click(273, 570)  # muti
-        browser = snapshot('browser')
-        assert browser.getpixel((80, 140)) != restored.getpixel((80, 140)), 'browser opens'
+        browser = snapshot('browser', application_grid_ready)
+        assert not example_result_visible(browser), 'unfiltered launch grid expected'
         click(400, 52)
         for key in ('e', 'x', 'a', 'm', 'p', 'l', 'e'):
             qmp('human-monitor-command', {'command-line': 'sendkey ' + key})
             time.sleep(.15)
-        time.sleep(2)
-        snapshot('search')
+        snapshot('search', example_result_visible)
         qmp('human-monitor-command', {'command-line': 'sendkey esc'})
         time.sleep(2)
-        dismissed = snapshot('dismissed')
+        dismissed = snapshot('dismissed', lambda frame: frame.getpixel((400, 300)) == (0, 0, 0))
         assert dismissed.getpixel((400, 300)) == (0, 0, 0), 'Escape dismisses menu'
         (out / 'result.json').write_text(json.dumps({'result': 'PASS', 'checks': [
             '800x600 real XOS frame', 'Dock hover name capsule', 'Dock launch', 'minimize', 'restore',
             'left-edge partial window drag and recovery', 'maximize', 'Dock autohide / bottom-edge reveal', 'unmaximize',
-            'application browser', 'keyboard search screenshot', 'Escape dismissal']}, indent=2))
+            'application browser', 'keyboard search filters to example', 'Escape dismissal']}, indent=2))
         print('PASS: Mobius real QEMU mouse/keyboard and screenshots', flush=True)
     finally:
         if sock:

@@ -1,0 +1,588 @@
+{
+  "commit": "0cb760a5aaa846cd9f09c51b945d12cb75911bfe",
+  "build_id": "ac661b51ec46d17a",
+  "qemu": "QEMU emulator version 11.1.3",
+  "emulator_sha256": "a1b004005d9b7067576ffc97db8af4b28d51e423fb011a957962e42bc41eb96f",
+  "source_sha256": "ac661b51ec46d17a0d3bb8f21b7ae2adad397e4ede4491c84e4c992e64e7273d",
+  "manifest_sha256": "3f4130d4fd492b61abb2418cf3b1157e7bd59b8c497b196ced9b724dce2cb8c6",
+  "iso_sha256": "b7df5037402060988eb009bef26d3c3881260f738543945e0ae2fe4c717d7d1e",
+  "kernel_sha256": "196d386b9deadd0c4c5df33bc33bc398f72d89e0fbfe0f954f829d752a34610e",
+  "sdk_manifest_sha256": "62fbcfae0043f9e1a6b546cbd645b601774f1e60acbbc6fc8b8d6677cbe44702",
+  "source_count": 3307,
+  "artifact_count": 362,
+  "smoke": {
+    "e08_storage_smoke": {
+      "checks": [
+        "512mib_large_elf_paths_stream_sync_resource_reclaim",
+        "512mib_malformed_large_elf_rejected_without_resources",
+        "512mib_reboot_preserves_large_file_and_elf",
+        "2048mib_large_elf_paths_stream_sync_resource_reclaim",
+        "2048mib_malformed_large_elf_rejected_without_resources",
+        "independent_live_sessions_cannot_steal_staging_or_responses",
+        "killed_client_open_and_staging_reclaimed_on_slot_reuse",
+        "256mib_page_cap_and_page_tables_reclaimed",
+        "2048mib_reboot_preserves_large_file_and_elf"
+      ],
+      "original_sha256": "e3e6d1096b6b244796e5f93103420d4f7a7431864c59199e8039b39944a374b4"
+    },
+    "file_smoke": {
+      "checks": [
+        "file_service_boot_and_list",
+        "short_read_eof_independent_handles_replace_and_invalid_reject",
+        "editor_accepts_blank_lines_and_consecutive_spaces",
+        "editor_roundtrip_preserves_exact_text",
+        "editor_modifies_existing_file",
+        "file_errors_are_real_and_named",
+        "remove_updates_namespace",
+        "loader_reads_complete_file_snapshot_before_loading"
+      ],
+      "original_sha256": "28a5ed3f440b5b1b8685b92508cf4bc551147d6fbef46660e34bb6e94f6c8c84"
+    },
+    "full_disk_smoke": {
+      "checks": [
+        "full_media_save_failure_preserves_old_file"
+      ],
+      "original_sha256": "4c8a6d059390f55f4c07f20e66e45f5de184b6d837e491f0a897b43206701525"
+    },
+    "kernel_smoke": {
+      "checks": [
+        "elf_static_rx_r_rw_no_implicit_runtime_or_simd",
+        "bios_to_cpp_long_mode_bss_data_boot_info",
+        "idt_exception_gates_and_double_fault_ist",
+        "debug_console_memory_report",
+        "easter_egg_banner_and_guo_commands",
+        "e820_physical_page_allocator_bounds_and_double_free",
+        "virtual_map_write_unmap_roundtrip",
+        "live_page_tables_null_guard_and_w_x",
+        "debug_console_halt_reaches_cpu_hlt",
+        "page_fault_panic_reports_rip_and_cr2",
+        "general_protection_panic_with_error_code",
+        "invalid_opcode_panic",
+        "divide_error_panic",
+        "double_fault_panic_on_ist",
+        "unsupported_cpu_rejected_before_kernel",
+        "normalized_boot_info_failure_boundaries",
+        "all_common_cpp_compiles_for_second_isa",
+        "lldb_source_breakpoint_arguments_and_symbolic_stack"
+      ],
+      "original_sha256": "ad9c242dad5fabe31cc1bcc610d85a86aab77e68384d3621ed2e95234cafc31f"
+    },
+    "libc_smoke": {
+      "checks": [
+        "libc_program_is_in_image_catalog",
+        "newlib_printf_malloc_string_and_exit",
+        "libc_heap_and_stdio_are_reusable_across_runs"
+      ],
+      "original_sha256": "ecf9811e68ac96ddf19534fdbcb282cbfec00e49e527eecb73f993360bf00a76"
+    },
+    "persist_smoke": {
+      "checks": [
+        "first_boot_create_overwrite_delete_sync",
+        "second_boot_verifies_content_and_deletion",
+        "second_boot_executes_persisted_elf",
+        "expanded_namespace_saves_fifth_file"
+      ],
+      "original_sha256": "2001f410a63f432452aa6040843086dde101ed09bd78bbb07ae678cf7dcd8c1a"
+    },
+    "process_smoke": {
+      "checks": [
+        "elf_boundary_cases_truncations_and_mutations_under_sanitizers",
+        "loader_and_sdk_common_code_second_isa_compile",
+        "gcc_cpp_sdk_programs_and_guest_image_catalog",
+        "elf_segments_bss_data_argv_handles_exit_and_single_consumption",
+        "blocking_wait_and_signed_exit_code_with_preemption",
+        "inherited_stdin_stdout_and_nonblocking_read",
+        "guest_loader_rejects_malformed_interp_overflow_and_24_boundaries",
+        "kernel_builder_bounds_permissions_stale_handles_and_capacity_rollback",
+        "private_memory_readonly_nx_and_enabled_fpu_status",
+        "live_loaded_elf_permissions_stack_guard_and_kernel_isolation",
+        "background_spawn_supervisor_kill_and_distinct_killed_status",
+        "foreground_infinite_loop_escape_recovers_terminal",
+        "ten_repeated_load_wait_exit_cycles_exact_resource_stability"
+      ],
+      "original_sha256": "8b311339d7f16015abc80682aef842a4b17a85acbcdb3971addb0b86c6c55d2a"
+    },
+    "runtime_smoke": {
+      "checks": [
+        "real_driver_files_heap_env_spawn_pipe_redirect_reclaim_0",
+        "real_driver_files_heap_env_spawn_pipe_redirect_reclaim_1",
+        "real_driver_files_heap_env_spawn_pipe_redirect_reclaim_2",
+        "default_spawn_authority_denied_without_resource_leak",
+        "disk_export_confirms_source_child_output_and_stdout_redirect"
+      ],
+      "original_sha256": "674c29bb7933a1d25222dcf7c82527a134c2c0c1e649b62d02d10ae6bfb6f194"
+    },
+    "smoke": {
+      "checks": [
+        "boot_and_build_identity",
+        "serial_commands_editing_cr_lf_and_bounds",
+        "bios_keyboard_command",
+        "clear_command",
+        "halt_reaches_cpu_hlt",
+        "corrupt_stage_rejected"
+      ],
+      "original_sha256": "30a098b52da98ee018a8129a1894a0a04a46955b8608977a99cf974f343ba161"
+    },
+    "task_smoke": {
+      "checks": [
+        "ring3_tasks_and_timer_started",
+        "timer_preemption_keeps_heartbeat_alive",
+        "ipc_bounds_and_user_pointer_rejected",
+        "ipc_message_delivered_between_tasks",
+        "invalid_ipc_handle_and_missing_right_rejected",
+        "user_exit_removed_from_run_queue",
+        "dead_tasks_reclaimed",
+        "user_fault_isolated_to_probe",
+        "supervisor_terminal_lists_live_tasks",
+        "supervisor_kill_reclaims_target",
+        "killed_task_removed_from_tasklist",
+        "per_task_address_spaces_observed"
+      ],
+      "original_sha256": "1c8d4dd4255506ff2ba4662643b1b1f06f7a5c7e70c1f9b86f9d39f64da440f5"
+    }
+  },
+  "host": {
+    "verification_clang": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+    "lldb": "lldb-2103.0.37.1",
+    "bootstrap_leaf_tables": 3
+  },
+  "license_open": [
+    "vim_runtime_ncurses_release_review"
+  ],
+  "process_10_repeats": [
+    129312,
+    5,
+    1
+  ],
+  "storage": [
+    {
+      "disk_mib": 512,
+      "file_read_seconds": 8.621893374998763,
+      "file_mib_per_second_lower_bound": 0.927870440058782
+    },
+    {
+      "disk_mib": 2048,
+      "file_read_seconds": 7.847885916999076,
+      "file_mib_per_second_lower_bound": 1.0193828101745763
+    },
+    {
+      "page_pressure_pages": 65536,
+      "host_seconds": 1.930423375000828
+    }
+  ],
+  "smoke_serial": {
+    "file": "smoke.log.gz",
+    "records": {
+      "bad_stage_serial.log": {
+        "offset": 0,
+        "bytes": 53
+      },
+      "boot_smoke_serial.log": {
+        "offset": 53,
+        "bytes": 840
+      },
+      "df_serial.log": {
+        "offset": 893,
+        "bytes": 2079
+      },
+      "div_serial.log": {
+        "offset": 2972,
+        "bytes": 2080
+      },
+      "e08_2048_boot1_serial.log": {
+        "offset": 5052,
+        "bytes": 10247
+      },
+      "e08_2048_boot2_serial.log": {
+        "offset": 15299,
+        "bytes": 4529
+      },
+      "e08_512_boot1_serial.log": {
+        "offset": 19828,
+        "bytes": 5343
+      },
+      "e08_512_boot2_serial.log": {
+        "offset": 25171,
+        "bytes": 4280
+      },
+      "file_smoke_serial.log": {
+        "offset": 29451,
+        "bytes": 5137
+      },
+      "full_disk_boot_serial.log": {
+        "offset": 34588,
+        "bytes": 3770
+      },
+      "gp_serial.log": {
+        "offset": 38358,
+        "bytes": 2086
+      },
+      "kernel_smoke_serial.log": {
+        "offset": 40444,
+        "bytes": 2967
+      },
+      "libc_smoke_serial.log": {
+        "offset": 43411,
+        "bytes": 5427
+      },
+      "no_nx_serial.log": {
+        "offset": 48838,
+        "bytes": 103
+      },
+      "persist_boot1_serial.log": {
+        "offset": 48941,
+        "bytes": 4575
+      },
+      "persist_boot2_serial.log": {
+        "offset": 53516,
+        "bytes": 4926
+      },
+      "pf_serial.log": {
+        "offset": 58442,
+        "bytes": 2110
+      },
+      "process_smoke_serial.log": {
+        "offset": 60552,
+        "bytes": 16633
+      },
+      "runtime_smoke_serial.log": {
+        "offset": 77185,
+        "bytes": 7875
+      },
+      "symbol_debug_serial.log": {
+        "offset": 85060,
+        "bytes": 1545
+      },
+      "task_smoke_serial.log": {
+        "offset": 86605,
+        "bytes": 8906
+      },
+      "ud_serial.log": {
+        "offset": 95511,
+        "bytes": 2081
+      }
+    }
+  },
+  "placement": {
+    "checks": [
+      "named_peer_and_shared_upload_lifecycle",
+      "shared-placement",
+      "shared-exact",
+      "shared-exhausted",
+      "authenticated_owner_reads_drawable_reservation_and_recovery",
+      "delegated_launcher_denied_aggregate_resources",
+      "owner_sees_two_live_window_sessions",
+      "two_independent_pids_render",
+      "foreign_tokens_alpha_resize_retirement_and_stale_tokens",
+      "wrong-peer",
+      "malformed",
+      "focus_exclusive_keyboard_and_z_order",
+      "copy_commit_and_cancel_front_visibility",
+      "key_release_retains_press_owner_after_focus_change",
+      "pointer_drag_capture_retains_press_owner",
+      "resize_and_move_restore_old_extents",
+      "fault_during_pending_frame_preserves_other_app_and_resources",
+      "close_revokes_surface_and_restores_exact_resources",
+      "service_death_wakes_client_and_revokes_session",
+      "live_unresponsive_service_obeys_original_deadline",
+      "fresh_service_epoch_two_clients_and_cleanup",
+      "legacy_exclusive_display_compatibility"
+    ],
+    "baseline": [
+      129432,
+      2,
+      0
+    ],
+    "report_sha256": "06f26881ec9b082f77622379e82e467da32b006be93a28514c7e5931614baece"
+  },
+  "stacks": {
+    "cpus": 4,
+    "observed_stack_bytes": [
+      1744,
+      2080,
+      2080,
+      2080
+    ],
+    "baseline": [
+      129431,
+      2,
+      0
+    ],
+    "children": [
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "final": [
+      129431,
+      2,
+      0
+    ],
+    "report_sha256": "08a56cbb565f4cd980428a66e01b833a4d64934d27fad180628e0b70c5d31921"
+  },
+  "pair_4": {
+    "band_rgb": {
+      "both": "9270d18dbb4f2418d4b7a24860d9afd4a118a1a2abfddead2b14fea42035e7ea",
+      "b_moved": "7be024ee0b74dbfe8e52179dc7052573393b367cff74248da9afc588bc5ea2d0",
+      "a_raised": "7a82fe42b96cb5b464d483d2328a8de68c3e5a3a522e44b81f5c8261d115a40a",
+      "a_moved": "4288fc52580ffc9fea59d989c500dc7d0b46480b404fe5f4002379313bc4b86e",
+      "b_raised": "929cffbf2bc9b6d2afd45042274b190b2619f2865e67548f58ed7b2a0aae7baa",
+      "a_alone": "6d2c0e2ad59ca7c2dae35722323fcf6c03b260366eec8ad27631dd32dec0a7cc",
+      "a_final": "2970643ef4bffab6396a41e172c3e4250c3dada5bb995235a20d721873a0ad3a",
+      "closed": "9cd06ed1ddd1b7eef56cf40cda6a34057043249d2585f8b3bb42d0bf0b97131a"
+    },
+    "clients": {
+      "bin/x11_pair": "3c7b4791fe647ab1037a05af80ecf5810acc0be4a8c2376898a44fd953b40f14",
+      "lib/x86_64-linux-gnu/libxcb.so.1": "aabc489094abd96c876d1c989a2da8a8aa6d28f5a676c4a84dd6d0a0c34aec5d",
+      "lib/x86_64-linux-gnu/libXau.so.6": "98343a8324ea62ed75a13c923ed5dea96b7a8ad41aeba9f18126c4cbf7178064",
+      "lib/x86_64-linux-gnu/libXdmcp.so.6": "1dc3ff1269a5ede69ef9a8ec2436d73fccbcd10531055b359292e0bde4e29b46",
+      "lib/x86_64-linux-gnu/libbsd.so.0": "e4ad21c203d8e8b9b7f49071311339af6b438026e1ad236403e3b379b022f23d",
+      "lib/x86_64-linux-gnu/libmd.so.0": "bb376813876bb214535bbbdac70f2c0c4b00baecb81557dab78a79518248df06",
+      "lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+    },
+    "baseline": [
+      129431,
+      2,
+      0
+    ],
+    "report_sha256": "0a1f7c49baf2aed2e95de9a315fc88464715dd604cb3b3771a69cdbf18893749"
+  },
+  "domain_4": {
+    "passed": 68,
+    "cancelled_batches": 175,
+    "baseline": [
+      129355,
+      3,
+      1
+    ],
+    "page_updates": 83,
+    "recovered": 0,
+    "report_sha256": "2e3b6e4e0ee259f95e4481de9611ed37c793a97ee024db8cce48360fd3168476"
+  },
+  "process_1": {
+    "passed": 30,
+    "probe_sha256": "24d8b03ada4fe25d84a507d7fac8ef870dcc1cc2a2af2300444c5705d641abbb",
+    "baseline": [
+      129432,
+      2,
+      0
+    ],
+    "report_sha256": "9bf53366c7c5a4d5a57c0abd4cb8fec061fedc2d24515d7f1ddd6e04403ca7bd"
+  },
+  "ubuntu_1": {
+    "modes": [
+      "raw",
+      "glibc",
+      "pipe",
+      "stream",
+      "seqpacket",
+      "rights",
+      "status",
+      "memory",
+      "fault",
+      "exec_child",
+      "exec_chain",
+      "exec_errors",
+      "exec_shared",
+      "spawn",
+      "spawn_actions",
+      "spawn_errors",
+      "spawn_view",
+      "long"
+    ],
+    "files": {
+      "bin/busybox": "3651ed178198a66aeae5a7eb10d41aa5525efd14659343eb53c00fa77a087ca5",
+      "bin/process_probe": "24d8b03ada4fe25d84a507d7fac8ef870dcc1cc2a2af2300444c5705d641abbb",
+      "bin/bad_image": "ced1af6d51438341a0335cc00e1c2867fb718a537c1173cf210070a6b1cdf40a",
+      "bin/no_loader": "bfceff45319a94b94e11bba77715716c3a01c589caa5e25e4de5efe12a390870",
+      "bin/bad_loader": "6e00dae36fa671bfaf7e5e234d359d8419b1c854da6e777fd06d3712ed3473ee",
+      "lib64/xx-linux-x86-64.so.2": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+      "bin/true": "94f5d1c6ad51bbd532bf2e702b3d28cb57ba8887435b4514a06e4ba0cd7fedba",
+      "lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+    },
+    "report_sha256": "4f6d0d4acbf71c9da8fb89f16c8a9aa5c1b535454ef112b743c4065ae9be6490"
+  },
+  "pair_1": {
+    "band_rgb": {
+      "both": "9270d18dbb4f2418d4b7a24860d9afd4a118a1a2abfddead2b14fea42035e7ea",
+      "b_moved": "7be024ee0b74dbfe8e52179dc7052573393b367cff74248da9afc588bc5ea2d0",
+      "a_raised": "7a82fe42b96cb5b464d483d2328a8de68c3e5a3a522e44b81f5c8261d115a40a",
+      "a_moved": "4288fc52580ffc9fea59d989c500dc7d0b46480b404fe5f4002379313bc4b86e",
+      "b_raised": "929cffbf2bc9b6d2afd45042274b190b2619f2865e67548f58ed7b2a0aae7baa",
+      "a_alone": "6d2c0e2ad59ca7c2dae35722323fcf6c03b260366eec8ad27631dd32dec0a7cc",
+      "a_final": "2970643ef4bffab6396a41e172c3e4250c3dada5bb995235a20d721873a0ad3a",
+      "closed": "9cd06ed1ddd1b7eef56cf40cda6a34057043249d2585f8b3bb42d0bf0b97131a"
+    },
+    "clients": {
+      "bin/x11_pair": "3c7b4791fe647ab1037a05af80ecf5810acc0be4a8c2376898a44fd953b40f14",
+      "lib/x86_64-linux-gnu/libxcb.so.1": "aabc489094abd96c876d1c989a2da8a8aa6d28f5a676c4a84dd6d0a0c34aec5d",
+      "lib/x86_64-linux-gnu/libXau.so.6": "98343a8324ea62ed75a13c923ed5dea96b7a8ad41aeba9f18126c4cbf7178064",
+      "lib/x86_64-linux-gnu/libXdmcp.so.6": "1dc3ff1269a5ede69ef9a8ec2436d73fccbcd10531055b359292e0bde4e29b46",
+      "lib/x86_64-linux-gnu/libbsd.so.0": "e4ad21c203d8e8b9b7f49071311339af6b438026e1ad236403e3b379b022f23d",
+      "lib/x86_64-linux-gnu/libmd.so.0": "bb376813876bb214535bbbdac70f2c0c4b00baecb81557dab78a79518248df06",
+      "lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+    },
+    "baseline": [
+      129432,
+      2,
+      0
+    ],
+    "report_sha256": "d2d469e480b304bc5105fc79f78e253729387389751f0c57ef615ac1db323173"
+  },
+  "domain_1": {
+    "passed": 68,
+    "cancelled_batches": 175,
+    "baseline": [
+      129356,
+      3,
+      1
+    ],
+    "page_updates": 83,
+    "recovered": 0,
+    "report_sha256": "d91f8490e900305af42504f3f18e0a9f502fb9466a933e89c363f85b7ecb2e61"
+  },
+  "process_4": {
+    "passed": 30,
+    "probe_sha256": "24d8b03ada4fe25d84a507d7fac8ef870dcc1cc2a2af2300444c5705d641abbb",
+    "baseline": [
+      129431,
+      2,
+      0
+    ],
+    "report_sha256": "1786f174b5abe8fffed1f8712ae6dec4705d4ccb76473baaa33f073af28dce43"
+  },
+  "ubuntu_4": {
+    "modes": [
+      "raw",
+      "glibc",
+      "pipe",
+      "stream",
+      "seqpacket",
+      "rights",
+      "status",
+      "memory",
+      "fault",
+      "exec_child",
+      "exec_chain",
+      "exec_errors",
+      "exec_shared",
+      "spawn",
+      "spawn_actions",
+      "spawn_errors",
+      "spawn_view",
+      "long"
+    ],
+    "files": {
+      "bin/busybox": "3651ed178198a66aeae5a7eb10d41aa5525efd14659343eb53c00fa77a087ca5",
+      "bin/process_probe": "24d8b03ada4fe25d84a507d7fac8ef870dcc1cc2a2af2300444c5705d641abbb",
+      "bin/bad_image": "ced1af6d51438341a0335cc00e1c2867fb718a537c1173cf210070a6b1cdf40a",
+      "bin/no_loader": "bfceff45319a94b94e11bba77715716c3a01c589caa5e25e4de5efe12a390870",
+      "bin/bad_loader": "6e00dae36fa671bfaf7e5e234d359d8419b1c854da6e777fd06d3712ed3473ee",
+      "lib64/xx-linux-x86-64.so.2": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+      "bin/true": "94f5d1c6ad51bbd532bf2e702b3d28cb57ba8887435b4514a06e4ba0cd7fedba",
+      "lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+    },
+    "report_sha256": "06f740a49eaa3b0d6f89d5329f5ce940eff0a96cf0766f0ce46192f21c563e9d"
+  },
+  "strict": {
+    "first_attempt_failures": [
+      [
+        12,
+        9,
+        3,
+        0,
+        826366246,
+        -7
+      ]
+    ],
+    "tlb_wait_failed": [
+      "[smp] event=tlb_wait_failed cpu=2 targets=2 missing=2 identity=100 generation=9 elapsed_ns=10008500 limit_ns=10000000"
+    ],
+    "first_status": "failed",
+    "first_path_version": "QEMU emulator version 11.1.2",
+    "recovered_passes": 1,
+    "repeat_total": 83,
+    "repeat_counts": [
+      42,
+      12,
+      13,
+      16
+    ],
+    "repeat_status": "passed_subset",
+    "live_vm_sha256": "6b578c24daa7a438d86e94bb6e535ecb760b29e7792a2870fdb72a821053c687",
+    "baseline": [
+      129355,
+      3,
+      1
+    ],
+    "repeat_report_sha256": "003037c2717996b2386a2f0f108bc55f472457d1f9d905e9f117495c5c2908ce",
+    "first_report_sha256": "49f913aafc0a793548ca6e93b1142834e35cc2ef5088b15de3b86c0ce76943a8"
+  },
+  "application_serial": {
+    "file": "applications.log.gz",
+    "records": {
+      "placement": {
+        "offset": 0,
+        "bytes": 16078
+      },
+      "stacks": {
+        "offset": 16078,
+        "bytes": 6672
+      },
+      "pair_4": {
+        "offset": 22750,
+        "bytes": 19885
+      },
+      "xvfb_4": {
+        "offset": 42635,
+        "bytes": 1983
+      },
+      "domain_4": {
+        "offset": 44618,
+        "bytes": 75219
+      },
+      "process_1": {
+        "offset": 119837,
+        "bytes": 134750
+      },
+      "ubuntu_1": {
+        "offset": 254587,
+        "bytes": 2232
+      },
+      "pair_1": {
+        "offset": 256819,
+        "bytes": 18638
+      },
+      "xvfb_1": {
+        "offset": 275457,
+        "bytes": 1983
+      },
+      "domain_1": {
+        "offset": 277440,
+        "bytes": 67079
+      },
+      "process_4": {
+        "offset": 344519,
+        "bytes": 136601
+      },
+      "ubuntu_4": {
+        "offset": 481120,
+        "bytes": 2232
+      },
+      "strict_first": {
+        "offset": 483352,
+        "bytes": 26734
+      },
+      "strict_repeat": {
+        "offset": 510086,
+        "bytes": 14814
+      }
+    }
+  }
+}

@@ -28,6 +28,36 @@ bool file_client_ready;
 using loader::file_read;
 using loader::opened_file;
 
+// A PT_LOAD spans consecutive bytes on the held file. Carry the tail of
+// one Files response into the next page, bounded by this segment's file
+// extent. The buffered bytes never cross into padding, BSS or a new segment.
+struct segment_stream {
+    u64 offset, remaining;
+    u32 consumed = 0, available = 0;
+
+    bool copy(void* source, u8* buffer, u8* output, u32 length) {
+        constexpr u32 capacity = file::response_data_size;
+        static_assert(capacity > 0 && capacity <= sizeof(startup_page));
+        while (length != 0) {
+            if (consumed == available) {
+                const u32 chunk = remaining < capacity
+                    ? static_cast<u32>(remaining) : capacity;
+                if (!chunk || !file_read(source, offset, buffer, chunk)) return false;
+                offset += chunk;
+                remaining -= chunk;
+                consumed = 0;
+                available = chunk;
+            }
+            const u32 count = length < available - consumed ? length : available - consumed;
+            __builtin_memcpy(output, buffer + consumed, count);
+            consumed += count;
+            output += count;
+            length -= count;
+        }
+        return true;
+    }
+};
+
 class verified_image_snapshot {
 public:
     ~verified_image_snapshot() { (void)release(); }
@@ -38,10 +68,14 @@ public:
         const u64 rounded = (static_cast<u64>(size) + vm_page_size - 1) & ~(vm_page_size - 1);
         const u64 pages = rounded / vm_page_size;
         if (pages == 0 || pages > process_max_pages) { return 0; }
-        process_stats available{};
-        // The extra copy must leave the budget of a full child address space.
-        if (syscall(sys_process_stats, reinterpret_cast<u64>(&available)) != 0 ||
-            available.free_pages <= pages + process_max_pages) { return 0; }
+        // Ordinary launchers can query their own thread and budget records.
+        // Keep enough physical and shared credits for a full child image.
+        thread_stats available{};
+        if (syscall(sys_thread_stats, reinterpret_cast<u64>(&available)) != 0 ||
+            available.header.version != thread_abi_version || available.header.size != sizeof(available) ||
+            available.header.reserved != 0 || available.free_pages <= pages + process_max_pages ||
+            available.process_user_pages > process_max_pages - pages ||
+            !budget_allows_copy(pages)) { return 0; }
         const i64 address = vm_reserve(0, rounded);
         if (address <= 0) { return 0; }
         address_ = static_cast<u64>(address);
@@ -72,6 +106,21 @@ public:
     }
 
 private:
+    // Query the newest inherited domain. These samples do not reserve pages:
+    // VM and child mapping still check every ancestor at admission time.
+    static bool budget_allows_copy(u64 pages) {
+        const u64 self = pid();
+        process_budget_snapshot budget{};
+        if (!self || query_process_budget(self, budget) != 0 ||
+            budget.version != process_budget_version || budget.size != sizeof(budget) ||
+            budget.pid != self || !budget.image_generation) return false;
+        if (!budget.domain_id)
+            return !budget.owner_pid && !budget.flags && !budget.limits.pages && !budget.usage.pages;
+        return budget.owner_pid && budget.flags == process_budget_active &&
+            budget.usage.pages <= budget.limits.pages &&
+            budget.limits.pages - budget.usage.pages >= pages + process_max_pages;
+    }
+
     // The VM continuation can stage at most this many pages in an operation.
     static constexpr u64 vm_batch = 4096 * vm_page_size;
     u64 address_ = 0;
@@ -582,26 +631,41 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
                    reinterpret_cast<u64>(page + index * 4096), 4096, map_read | map_write};
         result = syscall(sys_process_map, static_cast<u64>(child), reinterpret_cast<u64>(&mapping));
     }
+    // sys_process_map has copied the startup pages into the child. Reuse
+    // their scratch space only after that copy. Terminal startup defers it
+    // until the send handle is ready and must keep the pages intact.
+    const bool stream_file = !terminal_startup && read_exact == file_read;
     for (u32 i = 0; result >= 0 && i < plan.count; ++i) {
         const auto& segment = plan.segments[i];
+        segment_stream stream{segment.offset, segment.file_bytes};
         const u64 first = segment.address & ~u64{4095};
         const u64 end = (segment.address + segment.memory_bytes + 4095) & ~u64{4095};
         for (u64 address = first; address < end; address += 4096) {
-            for (usize byte = 0; byte < sizeof(page_buffer); ++byte) { page_buffer[byte] = 0; }
             const u64 start = address > segment.address ? address : segment.address;
             u64 file_end = segment.address + segment.file_bytes;
             if (file_end > address + 4096) { file_end = address + 4096; }
-            if (start < file_end &&
-                !read_exact(read_context, segment.offset + start - segment.address,
-                            page_buffer + (start - address),
-                            static_cast<u32>(file_end - start))) {
+            u8* const output = page_buffer + (start - address);
+            const auto count = start < file_end ? static_cast<u32>(file_end - start) : 0u;
+            // Full pages of a verified private snapshot already have the
+            // exact bytes for process_map. Keep padding and BSS zero-filled.
+            const u64 offset = segment.offset + start - segment.address;
+            const u8* mapping_source = page_buffer;
+            if (snapshot && count == sizeof(page_buffer) && read_exact == loader::memory_read &&
+                offset <= size && count <= size - offset) {
+                mapping_source = snapshot->data() + offset;
+            } else if (count && count < sizeof(page_buffer)) {
+                __builtin_memset(page_buffer, 0, sizeof(page_buffer));
+            }
+            if (mapping_source == page_buffer && count && !(stream_file
+                    ? stream.copy(read_context, startup_page, output, count)
+                    : read_exact(read_context, offset, output, count))) {
                 result = static_cast<i64>(file::status::io);
                 if (diagnostic != nullptr) {
                     *diagnostic = {execution::launch_stage::file_setup, result, elf::error::io};
                 }
                 break;
             }
-            mapping = {address, reinterpret_cast<u64>(page_buffer), 4096,
+            mapping = {address, count ? reinterpret_cast<u64>(mapping_source) : 0, count ? 4096u : 0u,
                        segment.permissions};
             result = syscall(sys_process_map, static_cast<u64>(child),
                               reinterpret_cast<u64>(&mapping));
@@ -781,9 +845,30 @@ i64 spawn_file_diagnosed_impl(const char* path, u32 argc, const char* const* arg
     u8* const captured = snapshot.data();
     if (receipt != nullptr) {
         sha256 digest;
+        // Hash a continuous byte stream. A page exceeds the Files reply
+        // payload and would require a second exchange for every short tail.
+        constexpr u32 chunk = file::response_data_size;
+        static_assert(chunk > 0 && chunk <= sizeof(page_buffer));
+        bool bulk = captured && size >= file::pin_snapshot_bytes;
+        file::pin_snapshot_source provider;
         for (u32 offset = 0; offset < size;) {
             const u32 remaining = size - offset;
-            const u32 amount = remaining > sizeof(page_buffer) ? sizeof(page_buffer) : remaining;
+            if (bulk) {
+                const u32 bytes = remaining > file::pin_snapshot_bytes ? file::pin_snapshot_bytes : remaining;
+                const auto received = file_client.read_pin_snapshot(handle, captured + offset, bytes, offset, provider);
+                if (received == bytes) {
+                    digest.update(captured + offset, bytes);
+                    offset += bytes;
+                    continue;
+                }
+                if (received != static_cast<i64>(file::status::not_supported)) {
+                    (void)file_client.close(handle);
+                    diagnostic = {execution::launch_stage::inspect, process_error_invalid, elf::error::io};
+                    return process_error_invalid;
+                }
+                bulk = false;
+            }
+            const u32 amount = remaining > chunk ? chunk : remaining;
             u8* destination = captured == nullptr ? page_buffer : captured + offset;
             if (!file_read(&source, offset, destination, amount)) {
                 (void)file_client.close(handle);

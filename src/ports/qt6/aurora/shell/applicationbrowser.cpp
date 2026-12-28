@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "applicationbrowser.h"
+#ifdef XOS_INSTALLED_CATALOG
+#include "../../../aurora_desktop/session_catalog.hpp"
+#include <memory>
+#include <new>
+#include <cstdio>
+#endif
 
 #include <QDebug>
 #include <QDir>
@@ -175,7 +181,13 @@ ApplicationBrowser::ApplicationBrowser(QWidget *background, const QString &confi
             m_state = State::Closed;
             hide();
             emit dismissed();
-            if (!app.isEmpty())
+            if (app.startsWith(QStringLiteral("xpk/"))) {
+                for (const auto &entry : m_installed)
+                    if (entry.enabled && entry.id == app.mid(4)) {
+                        emit package_requested(entry.id, entry.label, entry.icon);
+                        break;
+                    }
+            } else if (!app.isEmpty())
                 emit applicationLaunched(app);
         } else if (m_state == State::Opening) {
             m_state = State::Open;
@@ -190,6 +202,36 @@ void ApplicationBrowser::loadApplications()
     // Re-read the catalog on every fresh opening so configuration edits take effect immediately.
     m_applications.clear();
     m_icons.clear();
+    m_installed.clear();
+    m_problem.clear();
+#ifdef XOS_INSTALLED_CATALOG
+    using namespace mobius::catalog;
+    std::unique_ptr<snapshot> listing(new (std::nothrow) snapshot);
+    if (const char *error = listing ? installed(*listing) : "Insufficient memory for applications") {
+        m_problem = QString::fromUtf8(error);
+        std::printf("MU3_CATALOG_ERROR %s\n", error);
+    } else {
+        for (unsigned i = 0; i < listing->count; ++i) {
+            const auto &app = listing->entries[i];
+            installed_item entry{};
+            entry.id = QString::fromLatin1(app.id);
+            entry.enabled = app.status == state::available;
+            if (entry.enabled) {
+                entry.label = QString::fromUtf8(app.program->label);
+                entry.status = tr("Ready  ·  r%1").arg(app.program->revision);
+                if (app.has_icon)
+                    entry.icon = QImage(app.pixels, 32, 32, 128, QImage::Format_RGBA8888).copy();
+            } else {
+                entry.label = entry.id;
+                entry.status = app.status == state::modified ? tr("Files changed or missing")
+                                                             : tr("Installed  ·  Not approved");
+            }
+            std::printf("MU3_ITEM id=%s status=%u icon=%u\n", app.id, unsigned(app.status), unsigned(app.has_icon));
+            m_installed.append(entry);
+        }
+        std::printf("MU3_CATALOG count=%u\n", listing->count);
+    }
+#endif
     const QJsonObject config = auroraSystemConfiguration().value(QStringLiteral("docker")).toObject();
     for (const auto &value : config.value(QStringLiteral("allapps")).toArray()) {
         const QString name = value.toString().trimmed();
@@ -209,9 +251,87 @@ QString ApplicationBrowser::iconPathFor(const QString &appName) const
     return auroraIconPath(appName, m_icons.value(appName));
 }
 
+void ApplicationBrowser::add_installed_rows(int &y, int width, const QString &query)
+{
+    if (m_installed.isEmpty() && m_problem.isEmpty()) return;
+    const auto pixels = [this](int n) { return qMax(1, qRound(n * m_scale)); };
+    const int gap = pixels(12), height = pixels(84);
+    const int columns = qMax(1, (width + gap) / (pixels(300) + gap));
+    const int column_width = (width - (columns - 1) * gap) / columns;
+    int index = 0;
+    auto heading = [&](const QString &text) {
+        auto *label = new QLabel(text, m_content);
+        label->setTextFormat(Qt::PlainText);
+        QFont font = label->font();
+        font.setPixelSize(pixels(20));
+        font.setBold(true);
+        label->setFont(font);
+        label->setStyleSheet(QStringLiteral("color: white;"));
+        label->setGeometry(pixels(6), y, width - pixels(6), pixels(32));
+        m_headings.append(label);
+        label->show();
+        y += pixels(40);
+    };
+    if (!m_problem.isEmpty()) {
+        heading(tr("Installed apps unavailable  ·  %1").arg(m_problem));
+        return;
+    }
+    for (const auto &item : m_installed) {
+        if (!item.label.contains(query, Qt::CaseInsensitive) && !item.id.contains(query, Qt::CaseInsensitive))
+            continue;
+        if (index == 0) heading(tr("Installed applications"));
+        auto *tile = new QToolButton(m_content);
+        tile->setObjectName(QStringLiteral("package_") + item.id);
+        tile->setAccessibleName(item.label + " " + item.id + " " + item.status);
+        tile->setGeometry((index % columns) * (column_width + gap), y + (index / columns) * (height + gap),
+                          column_width, height);
+        tile->setStyleSheet(QStringLiteral("QToolButton{background:rgba(22,31,47,184);border:0;border-radius:%1px;}"
+                                          "QToolButton:hover{background:rgba(34,81,151,210);}"
+                                          "QToolButton:pressed{background:#164da1;}").arg(pixels(14)));
+        tile->setEnabled(item.enabled);
+        if (item.enabled) tile->setCursor(Qt::PointingHandCursor);
+        const int side = pixels(48);
+        QImage image = item.icon;
+        if (image.isNull()) {
+            image = QImage(side, side, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            DesignIcon generic(auroraIconPath(item.id, {}));
+            generic.prepare(side);
+            generic.render(&painter, QRectF(image.rect()));
+        }
+        auto *icon = new QLabel(tile);
+        icon->setAttribute(Qt::WA_TransparentForMouseEvents);
+        icon->setGeometry(gap, (height - side) / 2, side, side);
+        icon->setPixmap(QPixmap::fromImage(image.scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)));
+        auto line = [&](const QString &text, int top, int size, const char *color) {
+            auto *label = new QLabel(tile);
+            label->setAttribute(Qt::WA_TransparentForMouseEvents);
+            label->setTextFormat(Qt::PlainText);
+            label->setGeometry(side + 2 * gap, pixels(top), column_width - side - 3 * gap, pixels(size + 5));
+            auto font = label->font();
+            font.setPixelSize(pixels(size));
+            font.setBold(size == 17);
+            label->setFont(font);
+            label->setStyleSheet(QStringLiteral("background:transparent;color:") + color);
+            label->setText(label->fontMetrics().elidedText(text, Qt::ElideMiddle, label->width()));
+        };
+        line(item.label, 9, 17, "#ffffff");
+        line(item.id, 33, 13, "#d6e1f4");
+        line(item.status, 54, 13, item.enabled ? "#98e6c8" : "#ffcf94");
+        connect(tile, &QToolButton::clicked, this, [this, id = item.id] { closeAnimated("xpk/" + id); });
+        m_package_tiles.append(tile);
+        tile->show();
+        ++index;
+    }
+    if (index) y += ((index + columns - 1) / columns) * (height + gap) + pixels(10);
+}
+
 void ApplicationBrowser::rebuildGroups()
 {
     qDeleteAll(m_tiles);
+    qDeleteAll(m_package_tiles);
+    m_package_tiles.clear();
     qDeleteAll(m_headings);
     m_tiles.clear();
     m_headings.clear();
@@ -227,6 +347,7 @@ void ApplicationBrowser::rebuildGroups()
     int y = 0;
     int groupIndex = 0;
     const QString query = m_search->text().trimmed();
+    add_installed_rows(y, availableWidth, query);
     for (const QString &name : m_applications) {
         if (!name.contains(query, Qt::CaseInsensitive))
             continue;
@@ -296,6 +417,7 @@ void ApplicationBrowser::applyProgress(qreal progress)
     m_search->setVisible(m_progress > 0.01);
     for (QToolButton *tile : m_tiles)
         static_cast<ApplicationTile *>(tile)->setProgress(m_progress);
+    for (auto *tile : m_package_tiles) tile->setVisible(m_progress > 0.1);
     for (QLabel *heading : m_headings) {
         QPalette palette = heading->palette();
         palette.setColor(QPalette::WindowText, QColor(245, 245, 248, qRound(235 * m_progress)));

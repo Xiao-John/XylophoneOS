@@ -23,6 +23,8 @@ public:
     explicit Docker(QWidget *parent = nullptr);
     /** Insert an application before Trash and animate the resulting layout change. */
     void addAppToDock(const QString &appName);
+    QToolButton *add_package(const QString &id, const QString &label, const QImage &icon);
+    void remove_package(const QString &id);
     /** Animate the marker corresponding to an application's lifecycle state. */
     void setApplicationState(const QString &appName, ApplicationState state);
     /** Return the tracked state, defaulting to Closed for an unknown app. */
@@ -34,6 +36,7 @@ public:
     /** Enable bottom-edge reveal and delayed slide-out behavior. */
     void setAutoHideEnabled(bool enabled);
     bool autoHideEnabled() const { return m_autoHideEnabled; }
+    void set_daybreak(bool daybreak);
 
 signals:
     void expansionRequested();
@@ -48,6 +51,8 @@ private:
     void updateGeometryFromBackground(bool animate = false, QToolButton *newButton = nullptr);
     QToolButton *createButton(const QString &name, const QString &iconPath);
     void updateNameLabelAppearance();
+    bool dark_mode() const;
+    Qt::ColorScheme m_scheme = Qt::ColorScheme::Unknown;
     void showNameLabel(QToolButton *button);
     void hideNameLabel();
     void updateDockPosition();

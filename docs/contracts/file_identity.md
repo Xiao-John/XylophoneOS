@@ -1,8 +1,9 @@
 # 文件与目录身份、独立打开和 cwd 引用
 
-2026-11-12。状态：`implemented_unverified`。真实 libc/SDK/files/FatFs 宿主回归已
-执行；新客体探针与近满 FAT16 镜像准备器已实现，尚未执行客体验收。本契约仅定义
-本节列出的有界子集，不声明完整 POSIX 或持久 inode 编号。
+2026-12-27。已通过真实 libc/SDK/Files/FatFs 宿主回归和 x86-64 BIOS/ATA 客体
+的 Xsh、dash、近满 FAT16 检查。op45 的单核、四核并发与旧服务对照见
+[无覆盖改名记录](../work_log/6e6b7a39_files_rename_noreplace.md)。本契约限于下列
+有界子集，inode 编号仅在服务生命期内有效。
 
 ## 身份与所有权
 
@@ -81,7 +82,18 @@ rename 保持源对象身份，包括打开的普通文件和目录。普通文�
 目录互换返回 `EISDIR`/`ENOTDIR`。祖先判定使用真实目录项身份，SFN/LFN 别名不能
 使目录进入自己的后代。
 
-已存在目标仍有引用时，替换先把目标保存在 journal 指定的备份位置，安装源对象，
+Files wire v2 op45 `rename_noreplace` 由原生 SDK 的同名方法发出。源在
+`name/name_length`，目标在 `data/length`，两条 UTF-8 路径的长度均不含末尾 NUL。
+`handle`、`flags`、`reserved`、`offset` 必须为零。沿用 op16 的授权、维护、
+staging、恢复限制和目录祖先检查。服务在一次串行请求中解析并执行移动。源存在且
+授权通过时，已存在的普通文件、目录、源自身及同一目录项的别名都返回 `exists`
+（-9），两个名字和对象均保留。虚拟 `/dev`、`/dev/null` 作为目标时也视为存在，
+作为源返回 `not_supported`。目标不存在时移动源并保留 inode、打开描述与子树引用。
+成功响应的 handle、flags、reserved、value 及两个长度为零。旧服务对未知操作返回
+`invalid`（-2），客户端直接传回失败。桌面改名、移动及其回滚使用 op45，不回退到
+可覆盖的 op16，也不通过复制再删除模拟改名。多项移动仍逐项执行，回滚按逆序尝试。
+
+普通 op16 替换仍有引用的目标时，先把目标保存在 journal 指定的备份位置，安装源对象，
 再把旧目标转为独立的延迟删除对象。旧目标的 FD/cwd/目录流不会指向新对象。
 未被引用的旧目标在事务清理时删除。
 
@@ -125,7 +137,7 @@ fork 的 `clone_session` 事务同时保留原 cwd 和打开描述；kernel ACK 
 
 ## 文件协议 v2 增量
 
-4096 字节 request/response 布局、版本号 2 和 op 1–25 保持不变。新操作占 26–28。
+4096 字节 request/response 布局、版本号 2 和 op 1–25 保持不变。下表列出 cwd 增量，op45 见上方改名契约。
 
 | 操作 | 请求 | 成功结果 / 失败 |
 |---|---|---|
@@ -232,6 +244,9 @@ dash_elf=$(python3 -c 'import json; print(json.load(open("build/identity_dash.js
 python3 tests/file_identity_guest.py --system build/identity_system --dash-elf "$dash_elf"
 ```
 
+`--rename-noreplace-only` 单独执行 op45 移动及四轮双进程争用同一目标。
+`--cpus` 可选 1、2 或 4。可选 `--legacy-root` 指向含原始源码和对应 `build/` 的旧版本，
+runner 先后校验两份系统清单，用同一份新 SDK 探针检查旧服务的拒绝和原路径保留。
 `--dash-elf` 必须指向使用这组 SDK 重建的明确 dash 产物，runner 不自动挑最新文件。
 runner 校验系统 manifest 与源码/ISO 字节，离线复制私有盘后再启动 Guest。近满镜像
 通过真实 FatFs 写满到仅剩一簇，输出采用排他创建，不覆盖既有镜像。客体覆盖身份、

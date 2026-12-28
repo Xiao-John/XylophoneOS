@@ -1,0 +1,62 @@
+--- edit ---
+[resources] free=129428 tasks=2 completions=0
+[resources] free=122665 tasks=4 completions=2
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+MU1_APP_STARTED id=xos.notes pid=14 generation=1
+EDITOR_PICKER_READY mode=open count=7 folder=13
+EDITOR_PICKER_READY mode=open count=3 folder=16
+EDITOR_PICKER_READY mode=open count=7 folder=13
+EDITOR_PICKER_CANCEL
+EDITOR_PICKER_READY mode=open count=7 folder=13
+EDITOR_PICKER_READY mode=open count=3 folder=16
+EDITOR_STATUS Open refused: requires valid UTF-8 text without NUL
+EDITOR_PICKER_READY mode=open count=3 folder=16
+EDITOR_STATUS Opened 24 bytes; UTF-8 BOM CRLF
+EDITOR_OPEN_OK bytes=24
+EDITOR_STATUS Modified — not saved
+EDITOR_CHANGE characters=19
+EDITOR_PICKER_READY mode=open count=3 folder=16
+EDITOR_STATUS Unsaved changes: Save and continue, Discard, or Cancel
+EDITOR_UNSAVED_GUARD
+EDITOR_STATUS Modified — not saved
+EDITOR_PICKER_READY mode=save count=3 folder=16
+EDITOR_PICKER_CANCEL
+EDITOR_PICKER_READY mode=save count=3 folder=16
+EDITOR_PICKER_ERROR Name already in use. Choose another name.
+EDITOR_STATUS Saved, synced and byte-verified
+EDITOR_SAVE_AS_OK bytes=25
+EDITOR_STATUS Modified — not saved
+EDITOR_CHANGE characters=20
+EDITOR_SAVE_STAGE bytes=26
+EDITOR_SAVE_COMMIT
+EDITOR_SAVE_OK bytes=26
+EDITOR_STATUS Saved, synced and byte-verified
+EDITOR_STATUS Modified — not saved
+EDITOR_CHANGE characters=21
+EDITOR_SAVE_STAGE bytes=27
+EDITOR_SAVE_COMMIT
+EDITOR_SAVE_OK bytes=27
+EDITOR_STATUS Saved, synced and byte-verified
+MU1_APP_ENDED pid=14 outcome=1 code=0
+MU2_EXIT id=xos.notes outcome=1
+MU1_SESSION_REAPED children=0
+[resources] free=122665 tasks=4 completions=2
+[mobius-resources] sampled_at_ns=150230000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[files] sync=ok
+[resources] free=129428 tasks=2 completions=0
+--- reopen ---
+[resources] free=129428 tasks=2 completions=0
+[resources] free=122665 tasks=4 completions=2
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+MU1_APP_STARTED id=xos.notes pid=14 generation=1
+EDITOR_PICKER_READY mode=open count=7 folder=14
+EDITOR_PICKER_READY mode=open count=4 folder=22
+EDITOR_STATUS Opened 27 bytes; UTF-8 BOM CRLF
+EDITOR_OPEN_OK bytes=27
+MU1_APP_ENDED pid=14 outcome=1 code=0
+MU2_EXIT id=xos.notes outcome=1
+MU1_SESSION_REAPED children=0
+[resources] free=122665 tasks=4 completions=2
+[mobius-resources] sampled_at_ns=111430000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[files] sync=ok
+[resources] free=129428 tasks=2 completions=0

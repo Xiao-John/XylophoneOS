@@ -93,6 +93,114 @@ void pin_failure(const response& result, status expected, const char* why) {
             result.reserved == 0 && result.value == 0 && result.length == 0, why);
 }
 
+request no_replace_request(const char* source, const char* target) {
+    request in = make_request(op::rename_noreplace);
+    set_name(in, source);
+    in.length = static_cast<u32>(std::strlen(target));
+    std::memcpy(in.data, target, in.length);
+    return in;
+}
+
+void rename_noreplace_cases() {
+    fresh();
+    const auto move = [](const char* source, const char* target) {
+        return call(owner, no_replace_request(source, target));
+    };
+    constexpr i32 exists = static_cast<i32>(status::exists);
+    constexpr i32 invalid = static_cast<i32>(status::invalid);
+    constexpr i32 denied = static_cast<i32>(status::access_denied);
+    constexpr i32 busy = static_cast<i32>(status::busy);
+    seed_file("source long name.txt", "source", 6);
+    seed_file("occupied", "other", 5);
+    ok(mkdir_path(owner, "empty"), "empty target");
+    FILINFO source{};
+    require(f_stat("source long name.txt", &source) == FR_OK && source.altname[0], "source short name");
+    const u32 file = opened("source long name.txt", read_only);
+    const u32 inode = fstat_handle(owner, file).reserved;
+    const u32 other_inode = named(op::stat, "occupied").reserved;
+    const char* collisions[] = {"source long name.txt", "Source Long Name.TXT", source.altname,
+                                "occupied", "empty", "/dev", "/dev/null"};
+    for (const auto* target : collisions) {
+        require(move("source long name.txt", target).status_code == exists,
+                "no-replace rejects every occupied name, including aliases and virtual devices");
+    }
+    require(move("/dev/null", "moved-device").status_code == static_cast<i32>(status::not_supported),
+            "no-replace cannot move virtual devices");
+    require(inode && named(op::stat, "source long name.txt").reserved == inode &&
+            other_inode && named(op::stat, "occupied").reserved == other_inode &&
+            handle_text(file) == "source" && read_file("occupied") == "other",
+            "rejections preserve both names and contents");
+    const auto result = move("source long name.txt", "moved");
+    ok(result, "no-replace moves an open regular file");
+    require(!result.handle && !result.flags && !result.reserved && !result.value &&
+            !result.name_length && !result.length && named(op::stat, "moved").reserved == inode &&
+            named(op::stat, "source long name.txt").status_code == static_cast<i32>(status::not_found) &&
+            fstat_handle(owner, file).reserved == inode && handle_text(file) == "source",
+            "no-replace success has empty payload and preserves open description");
+    ok(close_handle(owner, file), "close moved file");
+    ok(rename_path(owner, "moved", "occupied"), "ordinary rename can still replace a file");
+    require(read_file("occupied") == "source", "ordinary replacement takes effect");
+    no_objects();
+    new_check("rename_noreplace_open_file_aliases_virtual_targets_and_ordinary_replacement");
+
+    fresh();
+    ok(mkdir_path(owner, "tree"), "tree root");
+    ok(mkdir_path(owner, "tree/sub"), "tree subdirectory");
+    ok(mkdir_path(owner, "new_parent"), "new parent");
+    ok(mkdir_path(owner, "empty"), "empty directory");
+    seed_file("tree/sub/child.txt", "nested", 6);
+    const u32 dir = opened("tree", read_only | open_directory);
+    const u32 child = opened("tree/sub/child.txt", read_only);
+    const u32 tree_inode = fstat_handle(owner, dir).reserved;
+    const u32 child_inode = fstat_handle(owner, child).reserved;
+    ok(named(op::cwd_set, "tree/sub"), "enter descendant before no-replace");
+    require(move("/tree", "/empty").status_code == exists &&
+            move("/tree", "/tree/sub/new").status_code == invalid, "empty target and ancestor guard");
+    ok(move("/tree", "/new_parent/tree"), "move nonempty directory");
+    ok(move("/new_parent/tree", "/new_parent/new name"), "rename nonempty directory");
+    require(cwd(owner) == "/new_parent/new name/sub" &&
+            named(op::stat, "/new_parent/new name").reserved == tree_inode &&
+            named(op::stat, "child.txt").reserved == child_inode && handle_text(child) == "nested",
+            "directory move preserves cwd, descendant and open file");
+    close_session(owner);
+    no_objects();
+    new_check("rename_noreplace_nonempty_tree_cwd_and_descendant");
+
+    fresh();
+    seed_file("source", "source", 6);
+    require(f_mkdir("usr") == FR_OK, "protected parent");
+    require(f_mkdir("usr/bin") == FR_OK, "protected directory");
+    seed_file("usr/bin/tool", "old", 3);
+    for (int field = 0; field < 6; ++field) {
+        auto bad = no_replace_request("source", "free");
+        if (field == 0) bad.handle = 1;
+        if (field == 1) bad.flags = 1;
+        if (field == 2) bad.reserved = 1;
+        if (field == 3) bad.offset = 1;
+        if (field == 4) bad.data[1] = 0;
+        if (field == 5) bad.name[1] = 0;
+        require(call(owner, bad).status_code == invalid, "no-replace rejects malformed wire fields");
+    }
+    require(move("source", "usr/bin/new").status_code == denied &&
+            move("usr/bin/tool", "free").status_code == denied, "no-replace checks both protected paths");
+    kernel_guard = {77, 78};
+    require(move("source", "free").status_code == busy, "no-replace obeys maintenance gate");
+    kernel_guard = {};
+    request begin = make_request(op::replace_begin);
+    set_name(begin, "source");
+    begin.length = 1;
+    ok(call(owner, begin), "reserve staging name");
+    require(move("source", "free").status_code == busy, "no-replace obeys active staging");
+    ok(call(owner, make_request(op::replace_abort)), "release staging name");
+    recovery_failed = true;
+    require(move("source", "free").status_code == static_cast<i32>(status::io), "no-replace recovery gate");
+    recovery_failed = false;
+    require(read_file("source") == "source" && read_file("free") == "<absent>" &&
+            read_file("usr/bin/tool") == "old", "failed requests have no namespace effects");
+    no_objects();
+    new_check("rename_noreplace_wire_authority_maintenance_staging_and_recovery");
+}
+
 void retained_pin_identity() {
     fresh();
     seed_file("pin_name", "old-file", 8);
@@ -231,6 +339,7 @@ void global_object_capacity() {
 int main(int argc, char** argv) {
     if (file_semantics_baseline_main(argc, argv) != 0) { return 1; }
     checks = 0;
+    rename_noreplace_cases();
 
     fresh();
     seed_file("shared", "abcdef", 6);

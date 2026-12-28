@@ -147,7 +147,8 @@ protected:
         QPainterPath clip;
         clip.addRoundedRect(image, width() * 0.18, height() * 0.18);
         painter.setClipPath(clip);
-        m_renderer.render(&painter, image);
+        if (icon().isNull()) m_renderer.render(&painter, image);
+        else icon().paint(&painter, image.toRect());
     }
 
 private:
@@ -285,6 +286,33 @@ void Docker::addAppToDock(const QString &appName)
                                       : std::distance(m_appButtons.cbegin(), trash);
     m_appButtons.insert(targetIndex, button);
     updateGeometryFromBackground(true, oldIndex < 0 ? button : nullptr);
+}
+
+QToolButton *Docker::add_package(const QString &id, const QString &label, const QImage &icon)
+{
+    const auto key = QStringLiteral("xpk/") + id;
+    m_iconPaths.insert(key, QStringLiteral("icon/unknown/unknown_%1.svg").arg(id.left(1).toUpper()));
+    addAppToDock(key);
+    auto *button = findChild<QToolButton *>(key);
+    if (button) {
+        button->setAccessibleName(label + "  ·  " + id);
+        button->setIcon(icon.isNull() ? QIcon() : QIcon(QPixmap::fromImage(icon)));
+    }
+    return button;
+}
+
+void Docker::remove_package(const QString &id)
+{
+    const auto key = QStringLiteral("xpk/") + id;
+    auto *button = findChild<QToolButton *>(key);
+    if (!button || !m_appButtons.removeOne(button)) return;
+    if (m_hoveredButton == button) hideNameLabel();
+    m_applicationStates.remove(key);
+    m_iconPaths.remove(key);
+    button->setObjectName({});
+    button->hide();
+    button->deleteLater();
+    updateGeometryFromBackground(true);
 }
 
 Docker::ApplicationState Docker::applicationState(const QString &appName) const
@@ -483,12 +511,24 @@ void Docker::showNameLabel(QToolButton *button)
     m_nameLabel->raise();
 }
 
+void Docker::set_daybreak(bool daybreak)
+{
+    m_scheme = daybreak ? Qt::ColorScheme::Light : Qt::ColorScheme::Dark;
+    updateNameLabelAppearance();
+    update();
+}
+
+bool Docker::dark_mode() const
+{
+    if (m_scheme != Qt::ColorScheme::Unknown) return m_scheme == Qt::ColorScheme::Dark;
+    const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
+    return scheme == Qt::ColorScheme::Dark
+        || (scheme == Qt::ColorScheme::Unknown && palette().window().color().lightness() < 128);
+}
+
 void Docker::updateNameLabelAppearance()
 {
-    // Follow the active Qt color scheme, with the palette as fallback when unspecified.
-    const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
-    const bool darkMode = scheme == Qt::ColorScheme::Dark
-        || (scheme == Qt::ColorScheme::Unknown && palette().window().color().lightness() < 128);
+    const bool darkMode = dark_mode();
     QColor background(darkMode ? QStringLiteral("#3A3A3A") : QStringLiteral("#DEDEDE"));
     background.setAlphaF(0.5);
     auto *label = static_cast<DockNameLabel *>(m_nameLabel);
@@ -512,7 +552,8 @@ bool Docker::eventFilter(QObject *watched, QEvent *event)
         if (m_appButtons.contains(button)) {
             if (event->type() == QEvent::Enter)
                 showNameLabel(button);
-            else if (event->type() == QEvent::Leave && button == m_hoveredButton)
+            else if ((event->type() == QEvent::Leave || event->type() == QEvent::ContextMenu)
+                     && button == m_hoveredButton)
                 hideNameLabel();
         }
     }
@@ -524,11 +565,9 @@ void Docker::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
 
-    const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
-    const bool darkMode = scheme == Qt::ColorScheme::Dark
-        || (scheme == Qt::ColorScheme::Unknown && palette().window().color().lightness() < 128);
+    const bool darkMode = dark_mode();
     QColor backgroundColor(darkMode ? QStringLiteral("#3A3A3A") : QStringLiteral("#DEDEDE"));
-    backgroundColor.setAlphaF(0.5);
+    backgroundColor.setAlphaF(m_scheme == Qt::ColorScheme::Unknown ? 0.5 : 0.82);
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);

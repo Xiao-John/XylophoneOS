@@ -142,6 +142,10 @@ memory_result copy_user_pages_in(u64 source, u64 destination, u32 page_limit,
                                  u32* copied_pages);
 memory_result copy_user_pages_batch(u64 source, u64 destination, u32 page_limit,
                                     u32* copied_pages, u64* cursor, u32 budget);
+// An execution-domain page view retains each resident user page with its
+// effective permissions. The two page tables release references independently.
+memory_result view_user_pages_batch(u64 source, u64 destination, u32 page_limit,
+                                    u32* mapped_pages, u64* cursor, u32 budget);
 memory_result release_user_pages_batch(u64 space, u64* cursor, u32* released_pages, u32 budget);
 }
 

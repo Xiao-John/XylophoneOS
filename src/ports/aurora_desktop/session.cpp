@@ -2,6 +2,9 @@
 #include "session_channel.hpp"
 #include "session_model.hpp"
 #include "session_legacy.hpp"
+#ifdef XOS_INSTALLED_CATALOG
+#include "session_catalog.hpp"
+#endif
 #include <stdio.h>
 
 // The installed controller selects its own build profile. Older SDK builds
@@ -67,8 +70,31 @@ struct backend {
         for (const auto& app : approved_apps)
             if (same_text(app.id, app_id))
                 selected = &app;
-        if (!selected || !selected->receipt.size)
-            return error::not_found;
+        const char* args[8]{};
+        u32 argc = 0;
+        xos::execution::image_receipt receipt{};
+        if (selected) {
+            receipt = selected->receipt;
+            args[argc++] = selected->path;
+            if (selected->option) args[argc++] = selected->option;
+        }
+#ifdef XOS_INSTALLED_CATALOG
+        char executable[257];
+        if (!selected) {
+            const auto* app = mobius::catalog::resolve(app_id, receipt.digest);
+            if (!app) {
+                ::printf("MU3_LAUNCH_REJECTED id=%s\n", app_id);
+                return error::denied;
+            }
+            const auto n = ::snprintf(executable, sizeof(executable), "/%s", app->executable);
+            if (n <= 0 || u32(n) >= sizeof(executable) || app->argc > 7) return error::denied;
+            receipt.size = app->elf_bytes;
+            args[argc++] = executable;
+            for (u32 i = 0; i < app->argc; ++i) args[argc++] = app->arguments[i];
+            ::printf("MU3_APPROVED id=%s revision=%u argc=%u\n", app_id, app->revision, argc);
+        }
+#endif
+        if (!receipt.size) return error::not_found;
         xos::sdk::spawn_options options{};
         if (!inherit_stdio(options))
             return error::failed;
@@ -78,9 +104,7 @@ struct backend {
         preparation prep{&admission, desktop, deadline};
         options.prepare_child = prepare;
         options.prepare_context = &prep;
-        const char* args[] = {selected->path, selected->option};
-        const auto child =
-            xos::execution::spawn_verified_file(selected->path, selected->option ? 2 : 1, args, options, selected->receipt);
+        const auto child = xos::execution::spawn_verified_file(args[0], argc, args, options, receipt);
         admission.finish(child);
         if (child < 0) {
             ::printf("MU1_LAUNCH_FAILED id=%s error=%lld\n", app_id, static_cast<long long>(child));
@@ -311,8 +335,13 @@ int run() {
 int main(int argc, char** argv) {
     if (argc == 2 && xos::sdk::equal(argv[1], "--mu1"))
         return run();
+#ifdef XOS_RESIDENT_SHELL
+    if (argc == 1) return run();
+    ::printf("Usage: mobius-session.elf [--mu1]\n");
+#else
     if (argc == 1 || (argc == 2 && xos::sdk::equal(argv[1], "--legacy")))
         return mobius::legacy::run();
     ::printf("Usage: mobius-session.elf [--mu1|--legacy]\n");
+#endif
     return 2;
 }

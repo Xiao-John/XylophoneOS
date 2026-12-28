@@ -47,7 +47,7 @@ void pump() {
 namespace xos::sdk {
 i64 syscall(u64 number, u64 a, u64 b, u64 c) {
     using namespace model;
-    if (number == 6) return caller;
+    if (number == 6) return static_cast<i64>(caller);
     if (number == sys_clock_monotonic) return static_cast<i64>(now);
     if (number == sys_random_bytes) { assert(b == sizeof(u64)); *reinterpret_cast<u64*>(a) = ++entropy; return 0; }
     if (number == sys_observe) {
@@ -153,7 +153,7 @@ i64 syscall(u64 number, u64 a, u64 b, u64 c) {
             if (replace_service_after_snapshot) ++task(service_pid)->generation;
             if (delay_resource_reply) now += control_wire::control_ns;
         }
-        return size;
+        return static_cast<i64>(size);
     }
     return process_error_invalid;
 }

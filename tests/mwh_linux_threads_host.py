@@ -40,6 +40,7 @@ FIXTURE = r'''
 #include <vector>
 #include "linux_descriptors.hpp"
 #include "linux_threads.cpp"
+#include "linux_display.hpp"
 using namespace xos;
 namespace ed = xos::execution_domain;
 struct native_wait { u64 tid, address; bool active; };
@@ -179,15 +180,14 @@ static void expect_reply(xos::mwh::thread_result result, i64 value) {
 }
 static void reset() {
     using namespace xos::mwh;
+    select_linux_process(0, false);
     for (auto& thread : threads) thread = {};
-    for (auto& action : signal_actions) action = {};
-    for (auto& target : process_signal_targets) target = 0;
-    process_pending_signals = 0;
+    *group = {};
     configure_linux_signal_frames(false);
     configure_linux_word_updates(false);
     updates.clear();
     racing_stores = 0;
-    current_binding = 0; next_tid = 2; next_native_tid = 101;
+    next_tid = 2; next_native_tid = 101;
     waits.clear(); wakes = 0;
     interrupted_tids.clear();
     completion_values.clear();
@@ -385,15 +385,15 @@ static void asynchronous_signal_routing() {
     threads[0].signal_mask = user;
     stale_interrupt_tid = 101;
     expect_reply(call(100, 62, 1, 10), 0);
-    assert(interrupted_tids.back() == 102 && process_signal_targets[9] == 102);
+    assert(interrupted_tids.back() == 102 && group->targets[9] == 102);
     threads[0].signal_mask = 0;
     assert(!next_signal(threads[0], 0).number && next_signal(threads[2], 0).number == 10);
     u64 mask = user;
     expect_reply(call(102, 14, 0, reinterpret_cast<u64>(&mask), 0, 8), 0);
-    assert(interrupted_tids.back() == 100 && process_signal_targets[9] == 100);
+    assert(interrupted_tids.back() == 100 && group->targets[9] == 100);
     assert(next_signal(threads[0], 0).number == 10);
     assert(call(100, 60, 0).action == thread_action::consumed);
-    assert(!process_signal_targets[9] && process_pending_signals == user);
+    assert(!group->targets[9] && group->pending == user);
     std::puts("MWH_THREAD_HOST async_targeted_and_shared_signal_routing PASS");
 }
 static void asynchronous_signal_passthrough() {
@@ -719,14 +719,14 @@ static void signal_waiting() {
     assert(interrupted_tids.empty());
     timeout.nanoseconds = 1000000000;
     expect_reply(call(101, 128, input, output, time, 8), -22);
-    assert(child.pending_signals == mask && process_pending_signals == mask);
+    assert(child.pending_signals == mask && group->pending == mask);
     timeout.nanoseconds = 0;
     expect_reply(call(101, 128, input, output, time, 8), 10);
     assert(info.signal == 10 && !info.error && info.code == -6 && info.sender_pid == 1 && info.sender_uid == 1000);
     for (auto byte : info.unused) assert(byte == 0);
-    assert(!child.pending_signals && process_pending_signals == mask);
+    assert(!child.pending_signals && group->pending == mask);
     expect_reply(call(101, 128, input, 1, time, 8), -14);
-    assert(!process_pending_signals);
+    assert(!group->pending);
     expect_reply(call(101, 128, input, 1, time, 8), -11);
     assert(delays.empty() && child.signal_mask == mask);
     std::puts("MWH_THREAD_HOST sigwait_queue_priority_coalescing_and_copy_order PASS");
@@ -742,11 +742,11 @@ static void signal_waiting() {
     assert(delays.back() == ed::deadline_infinite);
     selected = 0;
     expect_reply(call(100, 62, 1, 10), 0);
-    assert(interrupted_tids.size() == 1 && interrupted_tids.back() == 101 && process_signal_targets[9] == 101);
+    assert(interrupted_tids.size() == 1 && interrupted_tids.back() == 101 && group->targets[9] == 101);
     assert(linux_signal_on_interrupt(1, event, ed::event_kind::deadline_wait, copy_target).action ==
            thread_action::consumed);
     assert(completion_values.back() == 10 && info.signal == 10 && info.code == 0);
-    assert(!process_pending_signals && !process_signal_targets[9] && !child.delay.deadline);
+    assert(!group->pending && !group->targets[9] && !child.delay.deadline);
     assert(!child.signal_depth && child.signal_mask == mask);
     selected = mask;
     assert(call(101, 128, input, 1, 0, 8).action == thread_action::consumed);
@@ -793,14 +793,14 @@ static void signal_waiting() {
     monotonic_time += 200;
     info.signal = 42;
     expect_reply(call(100, 62, 1, 10), 0);
-    assert(process_signal_targets[9] == 101);
+    assert(group->targets[9] == 101);
     ++event.token;
     assert(linux_signal_on_interrupt(1, event, ed::event_kind::running, copy_target).action ==
            thread_action::consumed);
     assert(info.signal == 42 && completion_values.back() == saved_rax && !child.delay.deadline);
-    assert(process_pending_signals == mask && !process_signal_targets[9] && child.signal_mask == mask);
+    assert(group->pending == mask && !group->targets[9] && child.signal_mask == mask);
     expect_reply(call(100, 128, input, output, time, 8), 10);
-    assert(info.signal == 10 && !process_pending_signals);
+    assert(info.signal == 10 && !group->pending);
     std::puts("MWH_THREAD_HOST sigwait_timeout_wins_preserves_running_state_and_late_signal PASS");
 }
 static void signal_wait_shared_routing() {
@@ -828,9 +828,9 @@ static void signal_wait_shared_routing() {
         // another thread has the opposite mask and a waiter is parked.
         expect_reply(call(sender, 62, 1, 10), 0);
         if (leader_waits) {
-            assert(process_pending_signals == mask && process_signal_targets[9] == waiter.native_tid);
+            assert(group->pending == mask && group->targets[9] == waiter.native_tid);
         } else {
-            assert(!process_pending_signals && !process_signal_targets[9] && interrupted_tids.empty());
+            assert(!group->pending && !group->targets[9] && interrupted_tids.empty());
             // A directed send still reaches the blocked child.
             expect_reply(call(sender, 234, 1, waiter.tid, 10), 0);
         }
@@ -840,7 +840,7 @@ static void signal_wait_shared_routing() {
         assert(completion_values.size() == 1 && completion_values.back() == 10);
         assert(info.signal == 10 && info.code == (leader_waits ? 0 : -6) && info.sender_pid == 1);
         assert(waiter.signal_mask == mask && !waiter.signal_depth && !waiter.delay.deadline);
-        assert(!waiter.pending_signals && !process_pending_signals && !process_signal_targets[9]);
+        assert(!waiter.pending_signals && !group->pending && !group->targets[9]);
         expect_reply(call(waiter.native_tid, 128, input, 0, poll, 8), -11);
     }
     std::puts("MWH_THREAD_HOST sigwait_ignored_process_signal_mixed_masks PASS");
@@ -857,7 +857,7 @@ static void signal_wait_shared_routing() {
            thread_action::consumed);
     monotonic_time += 200;
     expect_reply(call(100, 62, 1, 10), 0);
-    assert(process_signal_targets[9] == 101 && interrupted_tids.size() == 1 && interrupted_tids.back() == 101);
+    assert(group->targets[9] == 101 && interrupted_tids.size() == 1 && interrupted_tids.back() == 101);
     // The running capture is still outstanding. A zero-time poll may
     // dequeue the shared signal immediately after observing it pending.
     u64 pending = 0;
@@ -865,7 +865,7 @@ static void signal_wait_shared_routing() {
     assert(pending == mask);
     expect_reply(call(100, 128, input, reinterpret_cast<u64>(&fresh_info), poll, 8), 10);
     assert(fresh_info.signal == 10 && fresh_info.code == 0 && fresh_info.sender_pid == 1);
-    assert(!process_pending_signals && !process_signal_targets[9]);
+    assert(!group->pending && !group->targets[9]);
     event.target_tid = 101;
     ++event.token;
     assert(linux_signal_on_interrupt(1, event, ed::event_kind::running, copy_target).action ==
@@ -1590,7 +1590,7 @@ static void socket_sigpipe() {
         if (blocked) {
             assert(action == thread_action::unhandled);
             expect_reply(call(101, 127, output, 8), 0);
-            assert(pending == mask && !threads[0].pending_signals && !process_pending_signals);
+            assert(pending == mask && !threads[0].pending_signals && !group->pending);
             assert(trap(14, 1, 0, 8, 0) == thread_action::consumed);
         } else {
             assert(action == thread_action::consumed);
@@ -1990,7 +1990,241 @@ static void pipe_signal_races() {
     std::puts("MWH_THREAD_HOST pipe_read_eintr_restart_and_blocked_writer_sigpipe PASS");
 }
 
+
+// Stub only the far side of the byte stream. All descriptor, vectored I/O,
+// signal, wait and subscription processing above it uses production code.
+namespace xos::mwh::x11_bridge {
+static u32 opens, closes, send_limit, incoming;
+static bool eof, connected, reject;
+static u8 source[2048];
+static std::vector<u8> sent;
+i64 open() {
+    assert(!connected);
+    if (reject) return -111;
+    ++opens;
+    connected = true;
+    eof = false;
+    incoming = send_limit = 0;
+    sent.clear();
+    return 0;
+}
+void close() { assert(connected); connected = false; ++closes; }
+i64 send(const u8* data, u32 bytes) {
+    assert(connected && bytes);
+    if (!send_limit) return -11;
+    const auto count = bytes < send_limit ? bytes : send_limit;
+    sent.insert(sent.end(), data, data + count);
+    send_limit -= count;
+    return count;
+}
+i64 receive(u8* data, u32 capacity) {
+    assert(connected && capacity);
+    if (!incoming) return eof ? 0 : -11;
+    const auto count = incoming < capacity ? incoming : capacity;
+    std::memcpy(data, source, count);
+    incoming -= count;
+    std::memmove(source, source + count, incoming);
+    return count;
+}
+}
+struct display_scenario : host_descriptors {
+    xos::mwh::linux_display display{};
+    struct { u16 family; char path[108]; } name{1, "/tmp/.X11-unix/X0"};
+    static constexpr u32 length = 2 + sizeof("/tmp/.X11-unix/X0");
+    display_scenario() { start_io(table, true); }
+    ~display_scenario() {
+        using namespace xos::mwh;
+        assert(release_linux_io_waits() && !table.close_all());
+        assert(!display.active() && !x11_bridge::connected && x11_bridge::opens == x11_bridge::closes);
+    }
+    i64 connect(u32 fd, u32 bytes = length) {
+        return display.connect(table, fd, reinterpret_cast<u64>(&name), bytes, copy_target);
+    }
+    void service() { assert(display.service(1, xos::mwh::notify_linux_display)); }
+    void open() {
+        assert(display.socket(table, 1, 1, 0) == 3 && !connect(3));
+    }
+};
+static void display_admission() {
+    using namespace xos::mwh;
+    namespace bridge = x11_bridge;
+    display_scenario s;
+    auto& t = s.table;
+    auto& display = s.display;
+    assert(display.socket(t, 2, 1, 0) == -97 && display.socket(t, 1, 2, 0) == -94);
+    assert(display.socket(t, 1, 0x101, 0) == -22 && display.socket(t, 1, 1, 1) == -93);
+    assert(display.socket(t, 1, 0x80801, 0) == 3);
+    assert(t.fcntl(3, 1, 0) == 1 && t.fcntl(3, 3, 0) == 0x802);
+    assert(s.connect(0) == -88 && s.connect(4) == -9 && s.connect(3, 2) == -22 && s.connect(3, 111) == -22);
+    assert(display.connect(t, 3, 1, s.length, copy_target) == -14);
+    expect_reply(call(100, 0, 3, 0, 1), -107);
+    expect_reply(call(100, 1, 3, 0, 1), -107);
+    expect_reply(call(100, 48, 3, 0), -107);
+    s.name.family = 2;
+    assert(s.connect(3) == -97);
+    s.name.family = 1;
+    s.name.path[sizeof("/tmp/.X11-unix/X0") - 2] = '1';
+    assert(s.connect(3) == -111);
+    s.name.path[sizeof("/tmp/.X11-unix/X0") - 2] = '0';
+    assert(s.connect(3, s.length - 2) == -111);
+    bridge::reject = true;
+    assert(s.connect(3) == -111 && !display.active() && !bridge::connected);
+    bridge::reject = false;
+    assert(!s.connect(3, sizeof(s.name)) && s.connect(3) == -106);
+    assert(display.socket(t, 1, 1, 0) == 4 && s.connect(4) == -111);
+    assert(t.eventfd(1, 0) == 5);
+    host_rights_message rights;
+    expect_reply(call(100, 46, 3, rights.address()), -95);
+    assert(t.get(5)->references == 1);
+    expect_reply(call(100, 55, 3, 1, 17), -92);
+    assert(!t.close(3) && !display.active());
+    std::memmove(s.name.path + 1, s.name.path, sizeof("/tmp/.X11-unix/X0"));
+    s.name.path[0] = 0;
+    assert(s.connect(4, s.length + 1) == -111 && !s.connect(4));
+    assert(t.dup(4) == 3 && !t.close(4) && display.active());
+    auto* held = t.pin(3);
+    assert(held && !t.close(3) && display.active() && !t.unpin(*held) && !display.active());
+    for (u32 i = 0; i < linux_descriptors::socket_limit; ++i) assert(display.socket(t, 1, 1, 0) >= 0);
+    assert(display.socket(t, 1, 1, 0) == -23);
+    assert(!t.close(3) && display.socket(t, 1, 1, 0) == 3 && !s.connect(3));
+    std::puts("MWH_THREAD_HOST display_admission_names_rights_capacity_and_last_pin PASS");
+}
+static void display_vectors() {
+    using namespace xos::mwh;
+    namespace bridge = x11_bridge;
+    display_scenario s;
+    s.open();
+    u8 bytes[2048]{};
+    for (u32 index = 0; index < sizeof(bytes); ++index) bytes[index] = static_cast<u8>(index);
+    const auto address = reinterpret_cast<u64>(bytes);
+    expect_reply(call(100, 1, 3, address, 2048), 2048);
+    u64 vectors[]{address + 1, 1, address, 2};
+    const auto vector_address = reinterpret_cast<u64>(vectors);
+    assert(call(101, 20, 3, vector_address, 2).action == thread_action::consumed);
+    vectors[0] = address;
+    s.service();
+    assert(interrupted_tids.empty() && bridge::sent.empty());
+    bridge::send_limit = 2;
+    s.service();
+    capture_poll(101);
+    assert(completion_values.back() == 2 && bridge::sent.size() == 2);
+    bridge::send_limit = 2048;
+    s.service();
+    s.service();
+    assert(bridge::sent.size() == 2050 && !std::memcmp(bytes, bridge::sent.data(), 2048));
+    assert(bridge::sent[2048] == 1 && bridge::sent[2049] == 0);
+    vectors[0] = address + 1;
+    assert(call(101, 19, 3, vector_address, 2).action == thread_action::consumed);
+    vectors[0] = address;
+    assert(!s.table.close(3) && s.display.active() && s.table.eventfd(71, 0) == 3);
+    bridge::source[0] = 79;
+    bridge::source[1] = 43;
+    bridge::incoming = 2;
+    s.service();
+    capture_poll(101);
+    assert(completion_values.back() == 2 && bytes[0] == 43 && bytes[1] == 79);
+    assert(!s.display.active() && s.table.get(3)->counter == 71);
+    std::puts("MWH_THREAD_HOST display_blocked_vector_snapshot_short_write_wrap_and_fd_reuse PASS");
+}
+static void display_readiness() {
+    using namespace xos::mwh;
+    namespace bridge = x11_bridge;
+    display_scenario s;
+    s.open();
+    expect_reply(call(100, 291), 4);
+    host_epoll_event interest{0x80000001, 12, 34}, output{};
+    expect_reply(call(100, 233, 4, 1, 3, reinterpret_cast<u64>(&interest)), 0);
+    const auto out = reinterpret_cast<u64>(&output);
+    assert(call(101, 232, 4, out, 1, 250).action == thread_action::consumed);
+    s.service();
+    assert(interrupted_tids.empty());
+    bridge::source[0] = 65;
+    bridge::incoming = 1;
+    s.service();
+    capture_poll(101);
+    assert(output.events == 1 && output.low == 12 && output.high == 34 && completion_values.back() == 1);
+    expect_reply(call(101, 232, 4, out, 1, 0), 0);
+    bridge::source[0] = 66;
+    bridge::incoming = 1;
+    s.service();
+    expect_reply(call(101, 232, 4, out, 1, 0), 1);
+    u8 bytes[2]{};
+    const auto dst = reinterpret_cast<u64>(bytes);
+    u64 vectors[]{dst, 1, 1, 1};
+    expect_reply(call(100, 19, 3, reinterpret_cast<u64>(vectors), 2), -14);
+    assert(s.table.get(3)->socket_bytes() == 2);
+    expect_reply(call(100, 45, 3, dst, 2, 2), 2);
+    assert(bytes[0] == 65 && bytes[1] == 66);
+    expect_reply(call(100, 0, 3, dst, 2), 2);
+    host_poll_fd row{3, 1, 0};
+    assert(call(101, 7, reinterpret_cast<u64>(&row), 1, 250).action == thread_action::consumed);
+    bridge::eof = true;
+    s.service();
+    capture_poll(101);
+    assert(row.revents == 0x11 && !s.display.active());
+    expect_reply(call(100, 0, 3, dst, 2), 0);
+    expect_reply(call(100, 44, 3, dst, 1, 0x4000), -32);
+    assert(s.display.socket(s.table, 1, 1, 0) == 5 && !s.connect(5));
+    assert(!s.table.close(3) && s.display.active());
+    std::puts("MWH_THREAD_HOST display_poll_epoll_repeated_edges_efault_eof_and_reconnect PASS");
+}
+static void process_groups() {
+    using namespace xos::mwh;
+    reset();
+    ed::event source{};
+    source.target_tid = 100;
+    assert(prepare_linux_process(source) == -95);
+    assert(call(101, 60).action == thread_action::consumed);
+    // PID allocation shares a monotone namespace with the exited worker.
+    assert(prepare_linux_process(source) == 3);
+    const auto bit = signal_bit(10);
+    threads[0].signal_mask = bit;
+    threads[0].thread_pointer = 0x40006000;
+    threads[0].alternate = {0x40002000, 0, 0, 8192};
+    threads[0].pending_signals = group->pending = bit;
+    threads[0].robust_head = 0x4000;
+    group->actions[9].handler = 1;
+    group->targets[9] = 100;
+    u32 tid_word = 3;
+    inherit_linux_process(1, 19, reinterpret_cast<u64>(&tid_word));
+    select_linux_process(1, false);
+    auto child_call = [](u64 number, u64 a = 0, u64 b = 0, u64 c = 0) {
+        ed::event event{};
+        event.target_tid = 902;
+        event.token = 42;
+        event.number = number;
+        event.arguments[0] = a; event.arguments[1] = b; event.arguments[2] = c;
+        return linux_thread_call(19, event, copy_target);
+    };
+    expect_reply(child_call(39), 3);
+    expect_reply(child_call(186), 3);
+    expect_reply(child_call(110), 1);
+    assert(threads[0].thread_pointer == 0x40006000 && threads[0].signal_mask == bit);
+    assert(threads[0].alternate.address == 0x40002000 && group->actions[9].handler == 1);
+    assert(!threads[0].pending_signals && !group->pending && !group->targets[9] && !threads[0].robust_head);
+    configure_linux_signal_frames(true);
+    expect_reply(child_call(234, 3, 3, 0), 0);
+    expect_reply(child_call(62, 1, 0), -3);
+    expect_reply(child_call(56, required_clone_flags, 0x2000), -95);
+    group->actions[9] = {};
+    assert(child_call(60, 39).action == thread_action::consumed);
+    assert(!tid_word && retired_binding == 19 && completion_values.back() == 39);
+    select_linux_process(0, true);
+    expect_reply(call(100, 39), 1);
+    expect_reply(call(100, 110), 0);
+    assert(threads[0].pending_signals == bit && group->pending == bit && group->targets[9] == 100);
+    assert(group->actions[9].handler == 1 && threads[0].robust_head == 0x4000);
+    expect_reply(call(100, 56, required_clone_flags, 0x2000), -95);
+    select_linux_process(0, false);
+    assert(prepare_linux_process(source) == 4);
+    expect_reply(call(100, 56, required_clone_flags, 0x2000), 4);
+    std::puts("MWH_THREAD_HOST process_identity_signals_and_tid_namespace PASS");
+}
 int main() {
+    process_groups();
+    display_admission();
+    display_vectors();
+    display_readiness();
     namespaces();
     futex_updates();
     robust_pending();

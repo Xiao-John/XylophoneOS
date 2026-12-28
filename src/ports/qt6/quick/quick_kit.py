@@ -30,6 +30,28 @@ NOTICE_PORTS = (("qtbase", QT_ROOT), ("qtdeclarative", QT_ROOT / "qml"),
 HOST_EXPORTS = {"host_qt": ("Qt6CoreTools", "Qt6GuiTools"), "host_qml": ("Qt6QmlTools",)}
 
 
+def standalone_widgets_platform(prefix):
+    # Match the native tools to the builder. XOS output stays x86-64 ELF
+    # whichever host executes moc, rcc and uic.
+    host = (sys.platform, platform.machine())
+    platforms = {("linux", "x86_64"): "linux-x86_64", ("darwin", "arm64"): "darwin-arm64"}
+    require(host in platforms, "Standalone Widgets needs Linux x86-64 or macOS arm64")
+    for name in WIDGETS_GENERATORS:
+        path = relative_file(prefix, "libexec/" + name)
+        with path.open("rb") as stream:
+            header = stream.read(32)
+        if host[0] == "linux":
+            valid = (header[:7] == b"\x7fELF\x02\x01\x01" and header[16:18] in (b"\x02\0", b"\x03\0")
+                     and header[18:20] == b"\x3e\x00")
+        else:
+            # Thin, little-endian MH_MAGIC_64 / CPU_TYPE_ARM64 / MH_EXECUTE.
+            valid = (header[:8] == bytes.fromhex("cf fa ed fe 0c 00 00 01")
+                     and header[12:16] == bytes.fromhex("02 00 00 00"))
+        require(len(header) == 32 and valid and os.access(path, os.X_OK),
+                f"Expected a {platforms[host]} Widgets host generator: {name}")
+    return platforms[host]
+
+
 def relocate_host_tools(prefix, packages, *, generator_prefix=None):
     location = re.compile(r'^([ \t]*IMPORTED_LOCATION_RELEASE )"/[^"\n]+/((?:bin|libexec)/[\w.+-]+)"$',
                           re.MULTILINE)

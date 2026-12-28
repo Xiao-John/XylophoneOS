@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include <xos/interactium_client.hpp>
 #include <xos/interactium_control.hpp>
+#include <xos/vm.hpp>
 #ifdef XOS_THREADED_RUNTIME
 #include <errno.h>
 #include <pthread.h>
@@ -173,9 +174,18 @@ int application_main(int argc, const char* const* argv) {
 
     client connection;
     const u64 began = now();
-    const bool shared = sdk::equal(role, "shared-lifecycle") ||
+    const bool placement = sdk::equal(role, "shared-placement") || sdk::equal(role, "shared-exhausted") ||
+                           sdk::equal(role, "shared-exact");
+    const bool shared = placement || sdk::equal(role, "shared-lifecycle") ||
         (argc >= 4 && sdk::equal(argv[argc - 1], "shared"));
-    const i64 opened = connection.open(number(argv[2]), deadline(), shared ? capability_shared_tiles : 0);
+    if (connection.open(0, deadline()) != process_error_invalid || connection.session())
+        return failure("zero_expected_peer", 0);
+    const bool discover = placement || sdk::equal(role, "saturate") || sdk::equal(role, "shared-lifecycle");
+    const auto capabilities = shared ? capability_shared_tiles : 0;
+    const i64 opened = discover ? connection.open_named(deadline(), capabilities)
+                                : connection.open(number(argv[2]), deadline(), capabilities);
+    if (!opened && discover && connection.service_pid() != number(argv[2]))
+        return failure("named_peer_mismatch", 0);
     if (sdk::equal(role, "timeout")) {
         if (opened != thread_error_timeout || now() - began > 5500000000ull)
             return failure("original_deadline", opened);
@@ -186,6 +196,44 @@ int application_main(int argc, const char* const* argv) {
         marker("MOBIUS_WRONG_PEER_PASS"); sdk::print("\n"); return 0;
     }
     if (opened) return failure("open", opened);
+    if (placement) {
+        constexpr u32 slots = 16;
+        constexpr u64 top = vm_arena_end - shared_buffer_bytes;
+        constexpr u64 limit = vm_arena_end - slots * shared_buffer_bytes;
+        const bool exact = sdk::equal(role, "shared-exact");
+        const bool success = sdk::equal(role, "shared-placement");
+        const u64 start = success ? limit + shared_buffer_bytes : (exact ? top : limit);
+        const u64 size = vm_arena_end - start;
+        if (sdk::vm_reserve(start, size, vm_page_size, true) != static_cast<i64>(start) ||
+            sdk::vm_change(vm_operation::commit, start, vm_page_size, vm_protection::read_write))
+            return failure("reserve_upload_conflict", 0);
+        volatile auto* owner = reinterpret_cast<volatile u32*>(start);
+        *owner = 0x12345678;
+        if (connection.acquire_shared_buffer(top, deadline(), 0) != process_error_invalid ||
+            connection.acquire_shared_buffer(top, deadline(), ipc_v1_max_grant_mappings_system + 1) != process_error_invalid ||
+            connection.acquire_shared_buffer(vm_arena_begin, deadline(), 2) != process_error_invalid ||
+            !connection.session() || connection.shared_buffer_handle())
+            return failure("bad_candidate_range", 0);
+        const i64 rc = exact ? connection.acquire_shared_buffer(top, deadline()) :
+                               connection.acquire_shared_buffer(top, deadline(), slots);
+        if (success) {
+            if (rc || !connection.shared_buffer_handle() || connection.tile_capacity() != shared_buffer_bytes)
+                return failure("last_candidate", rc);
+            if (sdk::vm_reserve(limit, shared_buffer_bytes, vm_page_size, true) != vm_error_collision)
+                return failure("unexpected_placement", 0);
+            if (connection.release_shared_buffer(deadline()) || !connection.session() ||
+                sdk::vm_reserve(limit, shared_buffer_bytes, vm_page_size, true) != static_cast<i64>(limit) ||
+                sdk::vm_change(vm_operation::unmap, limit, shared_buffer_bytes))
+                return failure("candidate_release", 0);
+        } else if (rc != static_cast<i64>(ipc_v1_error::address) || connection.shared_buffer_handle() ||
+                   connection.session() || connection.recover_shared_buffer()) {
+            return failure("candidate_exhaustion", rc);
+        }
+        if (*owner != 0x12345678 || sdk::vm_change(vm_operation::unmap, start, size))
+            return failure("conflict_owner", 0);
+        marker("MOBIUS_PLACEMENT_PASS"); sdk::print("\n");
+        return 0;
+    }
     if (sdk::equal(role, "shared-lifecycle")) {
         const u64 address = vm_arena_begin + 0x1400000;
         for (u32 i = 0; i < 24; ++i) {

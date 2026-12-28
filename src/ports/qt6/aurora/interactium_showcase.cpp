@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "desktop.hpp"
 #include "style.hpp"
+#ifdef XOS_SESSION_APPEARANCE
+#include "session_appearance.hpp"
+#endif
+#ifdef XOS_RESIDENT_APP
+#include "resident_window.hpp"
+#endif
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
@@ -80,6 +86,28 @@ int main(int argc, char** argv) {
 
     auto* quit = new QShortcut(QKeySequence(Qt::Key_Escape), &counter_window);
     QObject::connect(quit, &QShortcut::activated, &app, &QApplication::quit);
+#ifdef XOS_RESIDENT_APP
+    app.setProperty("xosCompositorCursor", true);
+    counter_window.setWindowTitle(QStringLiteral("Qt Demo  /  Counter"));
+    notes_window.setWindowTitle(QStringLiteral("Qt Demo  /  Quick note"));
+    auto colors = entry->palette();
+    colors.setColor(QPalette::PlaceholderText, QColor(169, 192, 218));
+    entry->setPalette(colors);
+#ifdef XOS_SESSION_APPEARANCE
+    new aurora::session_appearance(entry,[entry](bool daybreak) {
+        auto colors = entry->palette();
+        colors.setColor(QPalette::PlaceholderText, daybreak ? QColor(61,89,117) : QColor(169,192,218));
+        entry->setPalette(colors);
+        std::printf("DEMO_APPEARANCE scheme=%d\n",int(daybreak));
+    });
+#endif
+    counter_layout->setContentsMargins(20, 38, 20, 20);
+    counter_layout->setSpacing(6);
+    notes_layout->setContentsMargins(20, 38, 20, 20);
+    notes_layout->setSpacing(8);
+    new aurora::resident_window(counter_window, "friends.qt_demo", "counter", QSize(256, 242));
+    new aurora::resident_window(notes_window, "friends.qt_demo", "quick_note", QSize(320, 264));
+#endif
     counter_window.show();
     notes_window.show();
     return app.exec();

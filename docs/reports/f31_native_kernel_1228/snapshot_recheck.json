@@ -1,0 +1,8 @@
+{
+  "output": "PASS kernel 45733ff9252b58f76cd9a671b4fb0b02e0e01c46 a869e4fb6ef42133 3290 verified sources",
+  "runner_sha256": "f4ce81ced4e23df9303d6c812b88ba50935b16b80a0a27938396a31ad8612add",
+  "scope": "--system fresh source export verification",
+  "source_files_verified": 3290,
+  "source_sha256": "a869e4fb6ef42133c3afde23dbc0c36a15ff691c14ef1209fd2ce873d87775ce",
+  "system_manifest_sha256": "76fe0bbd36b97b38a3fdf928081306d91e793b6d53e3782418beed77bf73411e"
+}

@@ -161,6 +161,25 @@ class page_link_tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r'Missing C\+\+ WebCore'):
             link.compile_flags([], self.work)
 
+    def test_compile_only_requires_configured_graph_and_rejects_link_inputs(self):
+        output = self.work / 'compile'
+        command = [sys.executable, '-B', link.page / 'link_local_page.py', '--compile-only',
+                   '--sdk-kit', self.work / 'sdk', '--prepared', self.work / 'prepared',
+                   '--build', self.work / 'build', '--output', output]
+        for flag in ('--archive', '--archive-receipt'):
+            with self.subTest(flag=flag):
+                result = subprocess.run([*command, flag, 'unwanted'], capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(output.exists())
+        result = subprocess.run(command, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b'configure.json', result.stderr)
+        self.assertFalse((output / 'local_page_link.json').exists())
+        receipt = json.loads((output / 'local_page_compile.json').read_bytes())
+        self.assertTrue(receipt['compile_only'])
+        self.assertEqual(receipt['status'], 'preflight_failed')
+        self.assertEqual(receipt['guest'], 'not_run')
+
     def test_mismatched_source_lock_rejects_before_compile(self):
         archive = json.loads(link.default_receipt.read_bytes())
         archive['software_source_lock_sha256'] = '0' * 64

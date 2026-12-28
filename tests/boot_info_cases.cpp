@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: MIT AND LicenseRef-MITNC-1.0
 // Historical MIT content and prior Apache-2.0 grants are retained.
 #include <xos/boot_info.hpp>
-#include <sys/mman.h>
 using namespace xos;
 
+namespace {
+alignas(64) boot_payload_descriptor payload{};
+// Translate only the synthetic address range. The descriptor is the sole
+// address that the production validator dereferences on the host.
+u64 fixture_base() { return reinterpret_cast<u64>(&payload) & ~u64{0xfffff}; }
+}
+
 namespace xos {
-u64 supported_physical_address_limit() { return 64ull << 30; }
+u64 supported_physical_address_limit() { return fixture_base() + (64ull << 30); }
 }
 
 #define CHECK(condition) do { if (!(condition)) return __LINE__; } while (false)
@@ -81,14 +87,14 @@ int main() {
     CHECK(validate_boot_info(info, regions) == boot_error::kernel_not_usable);
     regions[1].length = 0;
     CHECK(validate_boot_info(info, regions) == boot_error::invalid_map);
+    const u64 base = fixture_base();
+    info.reserved_low_end += base;
+    info.kernel_start += base;
+    info.kernel_end += base;
+    regions[0].base += base;
+    regions[1].base += base;
     regions[1].length = 2ull << 30;
-    // Place only the descriptor in normalized reserved low memory. Payload
-    // physical addresses are validated numerically, never dereferenced here.
-    void* descriptor = mmap(reinterpret_cast<void*>(0x70000), 4096,
-                            PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    CHECK(descriptor != MAP_FAILED);
-    auto& payload = *static_cast<boot_payload_descriptor*>(descriptor);
-    info.reserved = reinterpret_cast<u64>(descriptor);
+    info.reserved = reinterpret_cast<u64>(&payload);
     payload = {boot_payload_magic, info.kernel_end, 40ull << 20};
     CHECK(validate_boot_info(info, regions) == boot_error::none);
     payload.address = info.kernel_start;
@@ -97,10 +103,14 @@ int main() {
     CHECK(validate_boot_info(info, regions) == boot_error::invalid_header);
     payload = {boot_payload_magic, info.kernel_end, ~u64{0}};
     CHECK(validate_boot_info(info, regions) == boot_error::invalid_header);
-    payload = {boot_payload_magic, 3ull << 30, 4096};
+    payload = {boot_payload_magic, base + (3ull << 30), 4096};
     CHECK(validate_boot_info(info, regions) == boot_error::invalid_header);
-    payload = {boot_payload_magic, 0x80000, 4096};
+    payload = {boot_payload_magic, base + 0x80000, 4096};
     CHECK(validate_boot_info(info, regions) == boot_error::invalid_header);
-    CHECK(munmap(descriptor, 4096) == 0);
+    payload = {boot_payload_magic, info.kernel_end, 4096};
+    info.reserved = info.reserved_low_end - sizeof(payload) + 1;
+    CHECK(validate_boot_info(info, regions) == boot_error::invalid_header);
+    info.reserved = 4095;
+    CHECK(validate_boot_info(info, regions) == boot_error::invalid_header);
     return 0;
 }

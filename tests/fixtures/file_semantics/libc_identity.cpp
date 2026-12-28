@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
+#define _POSIX_C_SOURCE 200809L
 #include <xos/sdk.hpp>
 #include <xos/file_client.hpp>
 #include <dirent.h>
@@ -46,6 +47,8 @@ unsigned cases;
 xos::file::response response;
 xos::u32 positioned_reads;
 xos::u32 fail_positioned_read;
+bool corrupt_move_reply;
+unsigned move_requests;
 void require(bool value, const char* label) {
     if (!value) { printf("FAIL %s errno=%d\n", label, saved_errno); exit(1); }
 }
@@ -145,6 +148,10 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
             if (positioned_reads == fail_positioned_read) { read_fault_after = 0; }
         }
         identity_service_request(request, &response);
+        if (request->operation == static_cast<u16>(file::op::rename_noreplace)) {
+            ++move_requests;
+            if (corrupt_move_reply && response.status_code == 0) response.value = 1;
+        }
         return 0;
     }
     if (number == 5) {
@@ -157,7 +164,7 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
 }
 }
 
-int main(int argc, char** argv) {
+extern "C" int main(int argc, char** argv) {
     require(argc == 2, "private image argument");
     identity_service_mount(argv[1]);
     alignas(16) unsigned char page[4096]{};
@@ -265,7 +272,25 @@ int main(int argc, char** argv) {
     free(allocated);
     checked("runtime_reinitialization_preserves_session_cwd");
 
+    // Last case: a malformed acknowledgement poisons the client after the
+    // service has committed. No retry or fallback can safely follow.
+    xos::file::client files;
+    require(files.init(), "initialize no-replace client");
+    create("/move-a", "A");
+    create("/move-b", "B");
+    require(files.rename_noreplace(nullptr, "/move-c") == static_cast<xos::i64>(xos::file::status::invalid) &&
+            files.rename_noreplace("/move-a", "") == static_cast<xos::i64>(xos::file::status::invalid) &&
+            move_requests == 0, "invalid no-replace paths rejected before transport");
+    require(files.rename_noreplace("/move-a", "/move-b") == static_cast<xos::i64>(xos::file::status::exists) &&
+            files.rename_noreplace("/move-a", "/move-c") == 0 && move_requests == 2,
+            "SDK sends one request per no-replace attempt");
     audit_xos_libc_finish();
+    corrupt_move_reply = true;
+    constexpr xos::i64 io_error = static_cast<xos::i64>(xos::file::status::io);
+    require(files.rename_noreplace("/move-c", "/move-d") == io_error &&
+            files.rename_noreplace("/move-b", "/move-e") == io_error && move_requests == 3,
+            "malformed no-replace success poisons the fallback session without replay");
+    checked("rename_noreplace_validation_and_reply_shape");
     identity_service_finished();
     checked("all_directory_and_file_references_reclaimed");
     printf("LIBC_FILE_IDENTITY_CASES_PASSED=%u\n", cases);

@@ -1,0 +1,90 @@
+--- install ---
+[resources] free=129436 tasks=2 completions=0
+[resources] free=123187 tasks=4 completions=2
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+MU3_ITEM id=friends.palette status=0 icon=1
+MU3_CATALOG count=1
+MU2_NOTICE Opening Palette
+MU3_APPROVED id=friends.palette revision=1 argc=4
+MU1_APP_STARTED id=friends.palette pid=14 generation=1
+PALETTE_ARGV_OK revision=1 argc=4
+PALETTE_COLOR revision=1 value=#0f766e
+PALETTE_NEXT xy=399,376
+PALETTE_COLOR revision=1 value=#1c6484
+MU1_APP_ENDED pid=14 outcome=1 code=0
+MU2_EXIT id=friends.palette outcome=1
+MU1_SESSION_REAPED children=0
+[resources] free=123187 tasks=4 completions=2
+[mobius-resources] sampled_at_ns=154290000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129436 tasks=2 completions=0
+--- upgrade ---
+[resources] free=129436 tasks=2 completions=0
+[resources] free=123187 tasks=4 completions=2
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+MU3_ITEM id=friends.palette status=0 icon=1
+MU3_CATALOG count=1
+MU2_NOTICE Opening Palette
+MU3_APPROVED id=friends.palette revision=2 argc=4
+MU1_APP_STARTED id=friends.palette pid=14 generation=1
+PALETTE_ARGV_OK revision=2 argc=4
+PALETTE_COLOR revision=2 value=#4c43a3
+PALETTE_NEXT xy=399,376
+PALETTE_COLOR revision=2 value=#813b82
+MU1_APP_ENDED pid=14 outcome=1 code=0
+MU2_EXIT id=friends.palette outcome=1
+MU1_SESSION_REAPED children=0
+[resources] free=123187 tasks=4 completions=2
+[mobius-resources] sampled_at_ns=176620000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129436 tasks=2 completions=0
+--- remove ---
+[resources] free=129436 tasks=2 completions=0
+[resources] free=123187 tasks=4 completions=2
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+MU3_CATALOG count=0
+MU1_SESSION_REAPED children=0
+[resources] free=123187 tasks=4 completions=2
+[mobius-resources] sampled_at_ns=72860000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129436 tasks=2 completions=0
+--- image ---
+[resources] free=129436 tasks=2 completions=0
+[resources] free=123187 tasks=4 completions=2
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+MU3_ITEM id=friends.palette status=0 icon=1
+MU3_CATALOG count=1
+MU2_NOTICE Opening Palette
+MU3_APPROVED id=friends.palette revision=1 argc=4
+MU1_LAUNCH_FAILED id=friends.palette error=-1
+MU2_NOTICE Application permission denied
+MU1_SESSION_REAPED children=0
+[resources] free=123187 tasks=4 completions=2
+[mobius-resources] sampled_at_ns=142210000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129436 tasks=2 completions=0
+--- descriptor ---
+[resources] free=129436 tasks=2 completions=0
+[resources] free=123187 tasks=4 completions=2
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+MU3_ITEM id=friends.palette status=2 icon=0
+MU3_CATALOG count=1
+MU1_SESSION_REAPED children=0
+[resources] free=123187 tasks=4 completions=2
+[mobius-resources] sampled_at_ns=98280000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129436 tasks=2 completions=0
+--- icon ---
+[resources] free=129436 tasks=2 completions=0
+[resources] free=123187 tasks=4 completions=2
+MU1_SESSION_STARTED desktop=13 app_capacity=3 history_capacity=64
+MU3_ITEM id=friends.palette status=0 icon=0
+MU3_CATALOG count=1
+MU2_NOTICE Opening Palette
+MU3_APPROVED id=friends.palette revision=1 argc=4
+MU1_APP_STARTED id=friends.palette pid=14 generation=1
+PALETTE_ARGV_OK revision=1 argc=4
+PALETTE_COLOR revision=1 value=#0f766e
+PALETTE_NEXT xy=399,376
+PALETTE_COLOR revision=1 value=#1c6484
+MU1_APP_ENDED pid=14 outcome=1 code=0
+MU2_EXIT id=friends.palette outcome=1
+MU1_SESSION_REAPED children=0
+[resources] free=123187 tasks=4 completions=2
+[mobius-resources] sampled_at_ns=130030000000 grants=0/4 attached=0/4 sessions=0/4 windows=0/32 drawables=0/8 pending_inputs=0/64
+[resources] free=129436 tasks=2 completions=0

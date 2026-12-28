@@ -1,0 +1,66 @@
+{
+  "conversion_rules": [
+    "Replace host glibc debug paths with GLIBC_SOURCE or GLIBC_SDK.",
+    "Convert line endings to LF and trim trailing whitespace.",
+    "Remove ${XOS_GUEST_ROOT} from each guest command to restore literal XOS paths and the raw canonical report."
+  ],
+  "make_gpgv_status": [
+    "[GNUPG:] KEYEXPIRED 1792532175",
+    "[GNUPG:] KEYEXPIRED 1792532175",
+    "[GNUPG:] EXPKEYSIG DEACCAAEDB78137A",
+    "[GNUPG:] VALIDSIG B2508A90102F8AE3B12A0090DEACCAAEDB78137A 2023-02-26 1677441979 0 4 0 1 10 00 6D4EEB02AD834703510B117680CB727A20C79BB2"
+  ],
+  "qemu": {
+    "accelerator": "tcg",
+    "cpu": "qemu64,+rdrand",
+    "ram_mib": 512,
+    "transport": "pipe",
+    "vcpus": 1
+  },
+  "receipt_exports": {
+    "results.json": {
+      "guest_path_prefixes": 31,
+      "raw_receipt_sha256": "7a21718cebba64b9ba90ff95c24d3ae2ac04949f50accca3587f6e3262ff63db"
+    }
+  },
+  "serial_exports": {
+    "a_serial.txt": {
+      "debug_prefix_replacements": {
+        "GLIBC_SOURCE": 2
+      },
+      "raw_serial_sha256": "011dd6c7d2a99db463b8cb3f222beb57ad7abdd0aff77f2da8e87583c5ac8a3d"
+    },
+    "b_serial.txt": {
+      "debug_prefix_replacements": {
+        "GLIBC_SOURCE": 2
+      },
+      "raw_serial_sha256": "4bcb920c5cb4a84a3ad3968f5405053a4f959cb913f31080c6d4d32e9c97f603"
+    }
+  },
+  "supplemental_inputs": {
+    "tests/f31_native_inputs_host.py": "343e97258d25119910596d1c41c8ac111ce201057bfee76f0f5838a7bbccaac8",
+    "tests/fixtures/f31_native_rebuild/rebuild.mk": "14313dd911cb8c7c77843aeb89230610007e338fbf5e8888840482cd682b8f87"
+  },
+  "system_options": [
+    "--quiet-demos-on-launch"
+  ],
+  "system_source": {
+    "base": "2bec1d71b39e82400b6b2985aa7696e8d0d97b73",
+    "build_id": "e1eb5cc5f4089db7",
+    "overlays": {
+      "scripts/build_binutils.py": {
+        "source_sha256": "7d121cd7582b33fdfe2e0d5d79f51f3961fde02707b5add555d9d54d8f25b375",
+        "tracked_oid": "56aa0d83f98da0edd186b6d695c8931be6fe08ef"
+      },
+      "tests/f31_binutils_elf.py": {
+        "source_sha256": "ed64f84569c26e60f5a69f45ebffcd13aa17a138dd254882aa03348c4a2738d2",
+        "tracked_oid": null
+      },
+      "tests/f31_native_rebuild_guest.py": {
+        "source_sha256": "eaa93cfa7afef679f4a248d929283c30a240b386b79c4991fda68df1615e5be4",
+        "tracked_oid": null
+      }
+    },
+    "sources": 3203
+  }
+}

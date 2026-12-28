@@ -8,6 +8,7 @@
 #include "linux_poll.hpp"
 #include "linux_futex_op.hpp"
 #include "linux_signal_frame.hpp"
+#include "linux_spawn.hpp"
 #include <xos/process_abi.hpp>
 #include <xos/thread_abi.hpp>
 
@@ -35,7 +36,7 @@ struct pending_io {
     bool write;
     bool attached = false;
     bool vectored() const { return number == 46 || number == 47; }
-    bool pipe_vectors() const { return number == 19 || number == 20; }
+    bool io_vectors() const { return number == 19 || number == 20; }
     bool ready() const {
         if (description->is_pipe()) return description->pipe_can_transfer(write, size);
         if (description->is_socket())
@@ -78,24 +79,38 @@ struct linux_thread {
 struct signal_action { u64 handler, flags, restorer, mask; };
 struct linux_timespec { i64 seconds, nanoseconds; };
 static_assert(sizeof(signal_action) == 32 && sizeof(linux_timespec) == 16);
-static linux_thread threads[ed::context_limit];
-// Separate static storage keeps a 256-entry poll array off the broker stack.
-static linux_poll_wait polls[ed::context_limit];
-linux_poll_wait& poll_for(const linux_thread& thread) { return polls[&thread - threads]; }
-static linux_message messages[ed::context_limit];
-static linux_pipe_vectors vectors[ed::context_limit];
-linux_pipe_vectors& vectors_for(const linux_thread& thread) { return vectors[&thread - threads]; }
-linux_message& message_for(const linux_thread& thread) { return messages[&thread - threads]; }
-static signal_action signal_actions[64];
-static u64 process_pending_signals;
-static u64 process_signal_targets[64];
+// The root has the full context pool. Each child has one controlled
+// context. Keep poll snapshots and attachment pins indexed by the actual
+// storage cell, independent of process selection.
+constexpr u32 task_limit = ed::context_limit + linux_process_limit - 1;
+static linux_thread tasks[task_limit];
+static linux_poll_wait polls[task_limit];
+static linux_message messages[task_limit];
+static linux_pipe_vectors vectors[task_limit];
+linux_poll_wait& poll_for(const linux_thread& thread) { return polls[&thread - tasks]; }
+linux_pipe_vectors& vectors_for(const linux_thread& thread) { return vectors[&thread - tasks]; }
+linux_message& message_for(const linux_thread& thread) { return messages[&thread - tasks]; }
+struct thread_range {
+    u32 index;
+    linux_thread* begin() const { return tasks + (index ? ed::context_limit + index - 1 : 0); }
+    linux_thread* end() const { return begin() + (index ? 1 : ed::context_limit); }
+    linux_thread& operator[](u32 i) const { return begin()[i]; }
+};
+static thread_range threads{};
+struct thread_group {
+    signal_action actions[64];
+    u64 pending, targets[64], binding;
+    u32 pid, exit_signal;
+    bool has_children;
+};
+static thread_group groups[linux_process_limit];
+static thread_group* group = groups;
 static bool signal_frames_available;
 static bool signal_interrupts_available;
 static bool deadline_waits_available;
 static bool word_updates_available;
 static linux_descriptors* io_descriptors;
 static linux_epoll subscriptions;
-static u64 current_binding;
 static u32 next_tid = 2;
 constexpr u64 unblockable_signals = (u64{1} << 8) | (u64{1} << 18);
 constexpr u64 signal_restorer = 0x04000000, signal_onstack = 0x08000000, signal_restart = 0x10000000,
@@ -167,7 +182,7 @@ bool signal_has_frame(const signal_action& action) {
 }
 bool signal_eligible(const linux_thread& thread, u32 number) {
     if (!thread.native_tid) return false;
-    const auto& action = signal_actions[number - 1];
+    const auto& action = group->actions[number - 1];
     const u64 bit = signal_bit(number);
     // A synchronous waiter can take a blocked signal without a handler
     // frame. Its real mask must survive a direct kernel timeout.
@@ -181,7 +196,7 @@ i64 request_signal_interrupt(u64 binding, u64 tid) {
     return ed::invoke(request);
 }
 i64 select_process_signal_target(u64 binding, u32 number, const linux_thread* current) {
-    auto& selected = process_signal_targets[number - 1];
+    auto& selected = group->targets[number - 1];
     if (!signal_interrupts_available || selected ||
         (current && signal_eligible(*current, number))) return 0;
     for (const auto& peer : threads) {
@@ -196,27 +211,28 @@ i64 select_process_signal_target(u64 binding, u32 number, const linux_thread* cu
 void reconsider_process_signal_targets(u64 binding, u64 tid, const linux_thread* current) {
     if (!signal_interrupts_available) return;
     for (u32 number = 1; number <= 31; ++number) {
-        auto& target = process_signal_targets[number - 1];
+        auto& target = group->targets[number - 1];
         if (target != tid || (current && signal_eligible(*current, number))) continue;
         target = 0;
-        if (process_pending_signals & signal_bit(number))
+        if (group->pending & signal_bit(number))
             (void)select_process_signal_target(binding, number, current);
     }
 }
 thread_result signal_send(u64 binding, const ed::event& event, const linux_thread& sender) {
     if (!signal_frames_available) return reply(-38);
     const auto* args = event.arguments;
-    const bool group = event.number == 62;
+    const bool by_pid = event.number == 62;
     const bool tgkill = event.number == 234;
     const auto number = static_cast<u32>(args[tgkill ? 2 : 1]);
     const auto id = static_cast<i32>(args[tgkill ? 1 : 0]);
     if (number > 64) return reply(-22);
-    if (group ? id <= 0 : (id <= 0 || (tgkill && static_cast<i32>(args[0]) <= 0)))
-        return reply(group ? -95 : -22);
-    if ((group && id != 1) || (tgkill && static_cast<i32>(args[0]) != 1)) return reply(-3);
+    if (by_pid ? id <= 0 : (id <= 0 || (tgkill && static_cast<i32>(args[0]) <= 0)))
+        return reply(by_pid ? -95 : -22);
+    if ((by_pid && static_cast<u32>(id) != group->pid) ||
+        (tgkill && static_cast<u32>(args[0]) != group->pid)) return reply(-3);
 
     linux_thread* target = nullptr;
-    if (!group) {
+    if (!by_pid) {
         for (auto& candidate : threads) {
             if (candidate.native_tid && candidate.tid == static_cast<u32>(id)) {
                 target = &candidate;
@@ -227,7 +243,7 @@ thread_result signal_send(u64 binding, const ed::event& event, const linux_threa
     }
     if (!number) return reply(0);
     if (number > 31 || number == signal_stop) return reply(-95);
-    const auto& action = signal_actions[number - 1];
+    const auto& action = group->actions[number - 1];
     if ((!action.handler && signal_job_control(number)) || (action.handler > 1 && !signal_has_frame(action)))
         return reply(-95);
 
@@ -239,7 +255,7 @@ thread_result signal_send(u64 binding, const ed::event& event, const linux_threa
         const linux_thread* addressed = target;
         if (!addressed) {
             for (const auto& peer : threads)
-                if (peer.native_tid && peer.tid == 1) { addressed = &peer; break; }
+                if (peer.native_tid && peer.tid == group->pid) { addressed = &peer; break; }
         }
         if (addressed) {
             if (!(addressed->signal_mask & bit)) return reply(0);
@@ -263,7 +279,7 @@ thread_result signal_send(u64 binding, const ed::event& event, const linux_threa
     } else {
         const auto status = select_process_signal_target(binding, number, &sender);
         if (status) return reply(linux_error(status));
-        process_pending_signals |= bit;
+        group->pending |= bit;
     }
     return reply(0);
 }
@@ -272,6 +288,7 @@ thread_result signal_terminate(u64 binding, const ed::event& event, u32 number, 
     request.flags = ed::complete_exit;
     request.value = 128 + number;
     if (ed::invoke(request)) return fatal();
+    group->exit_signal = number;
     diagnostic(reason, number);
     return {thread_action::consumed, 0, true};
 }
@@ -304,15 +321,15 @@ struct pending_signal {
     i32 code;
 };
 pending_signal next_signal(linux_thread& thread, u64 mask, bool collecting = false) {
-    u64* queues[] = {&thread.pending_signals, &process_pending_signals};
+    u64* queues[] = {&thread.pending_signals, &group->pending};
     for (auto* queue : queues) {
         u64 ready = *queue & ~mask;
         while (ready) {
             const auto number = static_cast<u32>(__builtin_ctzll(ready) + 1);
             const auto bit = signal_bit(number);
             ready &= ~bit;
-            const auto& action = signal_actions[number - 1];
-            const auto designated = queue == &process_pending_signals ? process_signal_targets[number - 1] : 0;
+            const auto& action = group->actions[number - 1];
+            const auto designated = queue == &group->pending ? group->targets[number - 1] : 0;
             // The interrupt picks whom to wake, not who owns a shared
             // pending signal. A synchronous poll can claim it first.
             if (!collecting && designated && designated != thread.native_tid) continue;
@@ -323,14 +340,14 @@ pending_signal next_signal(linux_thread& thread, u64 mask, bool collecting = fal
                 return {queue, number, directed && !broken_pipe ? -6 : 0};
             }
             *queue &= ~bit;
-            if (queue == &process_pending_signals) process_signal_targets[number - 1] = 0;
+            if (queue == &group->pending) group->targets[number - 1] = 0;
         }
     }
     return {};
 }
 void dequeue_signal(const pending_signal& pending) {
     *pending.queue &= ~signal_bit(pending.number);
-    if (pending.queue == &process_pending_signals) process_signal_targets[pending.number - 1] = 0;
+    if (pending.queue == &group->pending) group->targets[pending.number - 1] = 0;
 }
 i64 take_waited_signal(linux_thread& thread, const deadline_wait& wait, target_copy copy) {
     const auto pending = next_signal(thread, ~wait.wanted, true);
@@ -338,7 +355,7 @@ i64 take_waited_signal(linux_thread& thread, const deadline_wait& wait, target_c
     dequeue_signal(pending);
     diagnostic("MWH_SIGWAIT_DEQUEUE ", pending.number);
     if (wait.info) {
-        auto info = make_signal_info(pending.number, pending.code);
+        auto info = make_signal_info(pending.number, pending.code, static_cast<i32>(group->pid));
         // Linux dequeues first. An invalid output does not requeue the signal.
         if (copy(wait.info, &info, sizeof(info), true) != sizeof(info)) return -14;
     }
@@ -362,7 +379,7 @@ thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& 
                              u32 returning_number = 0, const u64* io_number = nullptr) {
     const auto pending = next_signal(thread, thread.signal_mask);
     if (!pending.number) return {thread_action::unhandled, 0};
-    auto& action = signal_actions[pending.number - 1];
+    auto& action = group->actions[pending.number - 1];
     if (!action.handler)
         return signal_terminate(binding, event, pending.number, "MWH_SIGNAL_TERMINATE ");
 
@@ -395,7 +412,8 @@ thread_result deliver_signal(u64 binding, const ed::event& event, linux_thread& 
     const bool temporary = thread.delay.suspended() || thread.delay.temporary_mask;
     const u64 saved_mask = temporary ? thread.delay.saved_mask : thread.signal_mask;
     const signal_delivery delivery{action.handler, action.restorer, saved_mask, pending.number,
-                                   pending.code, (action.flags & signal_onstack) != 0};
+                                   pending.code, (action.flags & signal_onstack) != 0,
+                                   static_cast<i32>(group->pid)};
     const auto& bounds = thread.signal_depth ? thread.signals[thread.signal_depth - 1].location.bounds
                                             : disabled_stack;
     if (!signal_has_frame(action) ||
@@ -702,9 +720,10 @@ thread_result transfer_io(u64 binding, linux_thread& current, const pending_io& 
         // A zero-byte record changes readiness. EOF has no record to consume.
         const bool packet = description.is_seqpacket() && (io.write || description.socket_has_packet());
         i64 result;
-        if (description.is_pipe()) {
-            result = io.pipe_vectors() ? vectors_for(current).transfer(description, io.write, io.size, copy)
-                                       : description.pipe_transfer(io.write, io.data, io.size, copy);
+        if (io.io_vectors()) {
+            result = vectors_for(current).transfer(description, io.write, io.size, copy);
+        } else if (description.is_pipe()) {
+            result = description.pipe_transfer(io.write, io.data, io.size, copy);
         } else if (io.vectored()) {
             result = message_for(current).transfer(*io_descriptors, description, copy);
         } else {
@@ -718,7 +737,7 @@ thread_result transfer_io(u64 binding, linux_thread& current, const pending_io& 
             // first sender's siginfo until this writing thread consumes it.
             const u64 bit = signal_bit(signal_pipe);
             if (!(current.pending_signals & bit) &&
-                ((current.signal_mask & bit) || !signal_ignored(signal_pipe, signal_actions[signal_pipe - 1]))) {
+                ((current.signal_mask & bit) || !signal_ignored(signal_pipe, group->actions[signal_pipe - 1]))) {
                 current.pending_signals |= bit;
                 current.pipe_from_io = true;
             }
@@ -751,7 +770,9 @@ thread_result io_call(u64 binding, const ed::event& event, linux_thread& thread,
     const bool addressed = event.number == 44 || event.number == 45;
     const bool vectored = event.number == 46 || event.number == 47;
     const bool vector_io = event.number == 19 || event.number == 20;
-    if (vector_io && (!description || !description->is_pipe())) return {thread_action::unhandled, 0};
+    if (vector_io && (!description || (!description->is_pipe() && !description->is_socket()) ||
+                      description->is_seqpacket()))
+        return {thread_action::unhandled, 0};
     if (addressed || vectored) {
         if (!description) return reply(-9);
         if (!description->is_socket()) return reply(-88);
@@ -763,7 +784,7 @@ thread_result io_call(u64 binding, const ed::event& event, linux_thread& thread,
     pending_io io{description, args[1], args[2], event.number, flags,
                   event.number == 1 || event.number == 20 || event.number == 44 || event.number == 46};
     if (vector_io) {
-        if (description->pipe_writer() != io.write) return reply(-9);
+        if (description->is_pipe() && description->pipe_writer() != io.write) return reply(-9);
         const auto error = vectors_for(thread).load(args[1], args[2], copy, io.size);
         if (error) return reply(error);
     } else if (vectored) {
@@ -1015,7 +1036,9 @@ thread_result finish_context(u64 binding, const ed::event& event, linux_thread& 
             diagnostic("MWH_CLEAR_TID_WAKE ", count);
         }
     }
-    auto request = ed::make_request(ed::operation::context_finish, binding, event.token);
+    auto request = ed::make_request(threads.index ? ed::operation::complete : ed::operation::context_finish,
+                                    binding, event.token);
+    if (threads.index) request.flags = ed::complete_exit;
     request.value = static_cast<u64>(static_cast<i64>(static_cast<i32>(event.arguments[0])));
     if (ed::invoke(request)) return fatal();
     const auto native_tid = thread.native_tid;
@@ -1025,12 +1048,69 @@ thread_result finish_context(u64 binding, const ed::event& event, linux_thread& 
 }
 } // namespace
 
+void select_linux_process(u32 index, bool has_children) {
+    threads.index = index;
+    group = &groups[index];
+    group->has_children = has_children;
+}
+i64 prepare_linux_process(const ed::event& event, bool spawn) {
+    // Forking requires a quiescent leader and the default SIGCHLD policy.
+    // No user handler may observe the temporary CHILD_SETTID publication.
+    if (threads.index || threads[0].native_tid != event.target_tid || threads[0].signal_depth ||
+        group->actions[16].handler || (group->actions[16].flags & 2) ||
+        (!spawn && (threads[0].signal_mask & signal_bit(17)))) return -95;
+    for (const auto& thread : threads)
+        if (&thread != &threads[0] && thread.native_tid) return -95;
+    return next_tid <= 0x3fffffff ? static_cast<i64>(next_tid) : -11;
+}
+void inherit_linux_process(u32 index, u64 binding, u64 clear_tid) {
+    auto& child = groups[index];
+    child = {};
+    child.binding = binding;
+    child.pid = next_tid++;
+    for (u32 i = 0; i < 64; ++i) child.actions[i] = group->actions[i];
+    auto& primary = thread_range{index}[0];
+    primary = {};
+    primary.tid = child.pid;
+    primary.clear_tid = clear_tid;
+    primary.thread_pointer = threads[0].thread_pointer;
+    primary.signal_mask = threads[0].signal_mask;
+    primary.alternate = threads[0].alternate;
+}
+bool linux_can_replace(const ed::event& event) {
+    if (threads[0].native_tid != event.target_tid || threads[0].signal_depth) return false;
+    for (const auto& peer : threads)
+        if (&peer != &threads[0] && peer.native_tid) return false;
+    return true;
+}
+void linux_image_replaced() {
+    // Pending signals and the current mask stay with the same task. No
+    // signal restorer, stack, robust pointer or TLS address survives exec.
+    auto& primary = threads[0];
+    const auto tid = primary.native_tid;
+    const auto mask = primary.signal_mask;
+    const auto pending = primary.pending_signals;
+    primary = {};
+    primary.native_tid = tid;
+    primary.tid = group->pid;
+    primary.signal_mask = mask;
+    primary.pending_signals = pending;
+    primary.alternate = disabled_stack;
+    for (u32 i = 0; i < 64; ++i) {
+        auto& action = group->actions[i];
+        action = {action.handler == 1 ? u64{1} : u64{0}, 0, 0, 0};
+        group->targets[i] = 0;
+    }
+    subscriptions.prune();
+}
+u32 linux_exit_signal() { return group->exit_signal; }
+
 void configure_linux_word_updates(bool available) { word_updates_available = available; }
 void configure_linux_descriptors(linux_descriptors* table) { io_descriptors = table; }
 bool service_linux_deadlines(u64 binding, u64& next_deadline) {
     next_deadline = ed::deadline_infinite;
-    if (!current_binding) return true;
-    if (binding != current_binding) return false;
+    if (!group->binding) return true;
+    if (binding != group->binding) return false;
     i64 now = -1;
     for (auto& thread : threads) {
         auto& wait = thread.delay;
@@ -1052,13 +1132,18 @@ bool service_linux_deadlines(u64 binding, u64& next_deadline) {
     }
     return true;
 }
-bool notify_linux_pollers(u64 binding, u64 except_tid) {
-    if (!io_descriptors || binding != current_binding) return false;
+bool notify_linux_display(u64 binding, const linux_description& peer, bool input, bool output) {
+    if (input) subscriptions.socket_changed(peer, true);
+    if (output) subscriptions.socket_changed(peer, false);
+    return notify_linux_pollers(binding);
+}
+bool notify_linux_pollers(u64 binding, u64 except_tid, bool shared_io) {
+    if (!io_descriptors || binding != group->binding) return false;
     subscriptions.prune();
     for (const auto& peer : threads) {
         if (!peer.native_tid || peer.native_tid == except_tid) continue;
         if (peer.delay.kind == delay_kind::io) {
-            if (!peer.io.description || (!peer.io.description->is_socket() && !peer.io.description->is_pipe()) ||
+            if (!peer.io.description || (!shared_io && !peer.io.description->is_socket() && !peer.io.description->is_pipe()) ||
                 !peer.io.ready()) continue;
         } else if (peer.delay.kind == delay_kind::poll) {
             if (!poll_for(peer).ready(*io_descriptors, subscriptions)) continue;
@@ -1076,7 +1161,8 @@ bool notify_linux_pollers(u64 binding, u64 except_tid) {
                 if (now < 0 || static_cast<u64>(now) < peer.delay.deadline) continue;
             }
         } else continue;
-        if (request_signal_interrupt(binding, peer.native_tid)) return false;
+        const auto result = request_signal_interrupt(binding, peer.native_tid);
+        if (result && !(shared_io && result == static_cast<i64>(ed::result::stale))) return false;
     }
     return true;
 }
@@ -1095,8 +1181,12 @@ bool release_linux_io_waits() {
         thread.delay = {};
         if (!drop_io_wait(thread)) released = false;
     }
-    subscriptions.clear();
-    io_descriptors = nullptr;
+    // Watches are keyed by the shared description identity. Closing one
+    // table must leave the other processes' queues intact.
+    if (!threads.index) {
+        subscriptions.clear();
+        io_descriptors = nullptr;
+    }
     return released;
 }
 
@@ -1109,7 +1199,7 @@ void configure_linux_signal_frames(bool available, bool interrupt_available, boo
 thread_result linux_signal_on_reply(u64 binding, const ed::event& event, target_copy copy, i64 value) {
     if (!signal_frames_available) return {thread_action::unhandled, 0};
     auto* thread = find_thread(event.target_tid);
-    if (binding != current_binding || !thread || !copy) return fatal();
+    if (binding != group->binding || !thread || !copy) return fatal();
     return deliver_signal(binding, event, *thread, copy, &value);
 }
 
@@ -1118,7 +1208,7 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
     const bool running = kind == ed::event_kind::running;
     const bool sleeping = deadline_waits_available && kind == ed::event_kind::deadline_wait;
     if (!signal_interrupts_available || (!running && !sleeping && kind != ed::event_kind::word_wait) ||
-        binding != current_binding || event.binding != binding || !event.token || !copy) return fatal();
+        binding != group->binding || event.binding != binding || !event.token || !copy) return fatal();
     auto* thread = find_thread(event.target_tid);
     if (!thread || (sleeping && !thread->delay.deadline) ||
         (kind == ed::event_kind::word_wait && !thread->wait.address)) return fatal();
@@ -1195,7 +1285,7 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
     const bool pipe = io_wait && thread->io.description->is_pipe();
     if (io_wait) {
         const auto pending = next_signal(*thread, thread->signal_mask);
-        const bool retiring = pending.number && !signal_actions[pending.number - 1].handler;
+        const bool retiring = pending.number && !group->actions[pending.number - 1].handler;
         if ((io_complete || pending.number) && !drop_io_wait(*thread, retiring ? 0 : binding))
             return fatal();
     }
@@ -1257,14 +1347,16 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
     return {thread_action::consumed, 0, delivery.retired};
 }
 
-thread_result linux_thread_call(u64 binding, const execution_domain::event& event, target_copy copy) {
-    if (!current_binding) {
-        current_binding = binding;
+thread_result linux_thread_call(u64 binding, const execution_domain::event& event, target_copy copy,
+                                bool spawn_helper) {
+    if (!group->binding) {
+        group->binding = binding;
         threads[0].native_tid = event.target_tid;
-        threads[0].tid = 1;
+        threads[0].tid = group->pid = 1;
         threads[0].alternate = disabled_stack;
     }
-    if (binding != current_binding || !event.target_tid || !copy) return fatal();
+    if (binding != group->binding || !event.target_tid || !copy) return fatal();
+    if (threads.index && !threads[0].native_tid) threads[0].native_tid = event.target_tid;
     auto* thread = find_thread(event.target_tid);
     if (!thread || thread->io.description) return fatal();
     // A syscall event after a park means a terminal decision already removed
@@ -1275,6 +1367,9 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     if (thread->epoll.queue && !drop_epoll_wait(*thread)) return fatal();
     thread->delay = {};
     if (expired_wait) reconsider_process_signal_targets(binding, thread->native_tid, thread);
+    // Even a refused first syscall must associate the child with its
+    // native TID so the common signal and return path can deliver errno.
+    if (spawn_helper && !spawn_helper_call(event.number)) return reply(-95);
     const auto* args = event.arguments;
     switch (event.number) {
     case 0: case 1: case 19: case 20: case 44: case 45: case 46: case 47:
@@ -1289,31 +1384,40 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         if (!result && !notify_linux_pollers(binding, thread->native_tid)) return fatal();
         return reply(result);
     }
-    case 53:
+    case 53: {
         if (!io_descriptors) return reply(-38);
+        auto creator = instance_credentials;
+        creator.pid = static_cast<i32>(group->pid);
         return reply(io_descriptors->socketpair(static_cast<u32>(args[0]), static_cast<u32>(args[1]),
-                                                static_cast<u32>(args[2]), args[3], copy));
+                                                static_cast<u32>(args[2]), args[3], copy, creator));
+    }
     case 7: case 271: return poll_call(binding, event, *thread, copy);
     case 213: case 232: case 233: case 281: case 291: case 441: return epoll_call(binding, event, *thread, copy);
     case 34: case 130: return suspend_call(binding, event, *thread, copy);
     case 35: case 230: return sleep_call(binding, event, *thread, copy);
-    case 39: return reply(instance_credentials.pid);
+    case 39: return reply(group->pid);
+    case 110: return reply(threads.index ? 1 : 0);
     case 102: case 107: return reply(instance_credentials.uid);
     case 104: case 108: return reply(instance_credentials.gid);
     case 55: { // getsockopt(SOL_SOCKET, SO_PEERCRED)
         const auto* endpoint = io_descriptors ? io_descriptors->get(static_cast<u32>(args[0])) : nullptr;
         if (!endpoint) return reply(-9);
         if (!endpoint->is_socket()) return reply(-88);
-        if (static_cast<u32>(args[1]) != 1 || static_cast<u32>(args[2]) != 17) return reply(-92);
+        if (endpoint->is_display() || static_cast<u32>(args[1]) != 1 || static_cast<u32>(args[2]) != 17)
+            return reply(-92);
         i32 length = 0;
         if (!args[4] || copy(args[4], &length, sizeof(length), false) != sizeof(length)) return reply(-14);
         if (length < 0) return reply(-22);
-        auto peer = instance_credentials;
+        auto peer = endpoint->socket_credentials();
         if (length > static_cast<i32>(sizeof(peer))) length = static_cast<i32>(sizeof(peer));
         if (length && (!args[3] || copy(args[3], &peer, static_cast<u32>(length), true) != length)) return reply(-14);
         return reply(copy(args[4], &length, sizeof(length), true) == sizeof(length) ? 0 : -14);
     }
-    case 56: return clone_context(binding, event, *thread);
+    case 56:
+        if (spawn_clone(event.number, args) || ((args[0] & 255) == 17 && !(args[0] & clone_vm)))
+            return {thread_action::unhandled, 0};
+        if (threads.index || group->has_children) return reply(-95);
+        return clone_context(binding, event, *thread);
     case 60: return finish_context(binding, event, *thread, copy);
     case 62: case 200: case 234: return signal_send(binding, event, *thread);
     case 15: return signal_return(binding, event, *thread, copy);
@@ -1322,7 +1426,7 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     case 127: {
         if (!signal_frames_available) return reply(-38);
         if (args[1] != sizeof(u64)) return reply(-22);
-        u64 mask = (thread->pending_signals | process_pending_signals) & thread->signal_mask;
+        u64 mask = (thread->pending_signals | group->pending) & thread->signal_mask;
         return reply(copy(args[0], &mask, sizeof(mask), true) == sizeof(mask) ? 0 : -14);
     }
     case 186: return reply(thread->tid);
@@ -1358,6 +1462,10 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         if (args[2] && copy(args[2], &thread->signal_mask, sizeof(thread->signal_mask), true) !=
                            sizeof(thread->signal_mask)) return reply(-14);
         if (args[1]) {
+            // The spawn helper blocks every signal across clone. Restoring
+            // a pre-existing SIGCHLD block must still restore the other bits.
+            if (group->has_children && args[0] != 1 &&
+                (requested & ~thread->signal_mask & signal_bit(17))) return reply(-95);
             if (args[0] == 0) thread->signal_mask |= requested;
             else if (args[0] == 1) thread->signal_mask &= ~requested;
             else thread->signal_mask = requested;
@@ -1378,9 +1486,10 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
             const auto sign_extended = static_cast<u64>(static_cast<i64>(static_cast<i32>(flags)));
             if ((requested.flags != flags && requested.flags != sign_extended) || (flags & ~0xdc000007u))
                 return reply(-22);
+            if (group->has_children && args[0] == 17 && (requested.handler || (flags & 2))) return reply(-95);
             requested.flags = flags;
         }
-        auto& previous = signal_actions[args[0] - 1];
+        auto& previous = group->actions[args[0] - 1];
         if (args[2] && copy(args[2], &previous, sizeof(previous), true) != sizeof(previous)) return reply(-14);
         if (args[1]) {
             requested.mask &= ~unblockable_signals;
@@ -1388,8 +1497,8 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
             const auto number = static_cast<u32>(args[0]);
             if (signal_ignored(number, requested)) {
                 const u64 bit = signal_bit(number);
-                process_pending_signals &= ~bit;
-                process_signal_targets[number - 1] = 0;
+                group->pending &= ~bit;
+                group->targets[number - 1] = 0;
                 for (auto& peer : threads) peer.pending_signals &= ~bit;
             }
         }

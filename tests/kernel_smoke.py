@@ -55,6 +55,40 @@ def expect_panic(guest, command, vector, name, timeout=10):
     return bytes(guest.output)[start:]
 
 
+def bootstrap_tables(tables, layout):
+    """Check the BIOS root and each active PDE against the linked reservation."""
+    mask = 0x000ffffffffff000
+    base = layout["kernel_bootstrap_tables"]
+    end = layout["kernel_memory_end"]
+    count = (end + 0x1fffff) // 0x200000
+    if not 0 < count <= 512 or base % 4096 or base + count * 4096 > end:
+        raise AssertionError("Invalid linker reservation for bootstrap tables")
+    pdes = struct.unpack_from("<512Q", tables, 0x2000)
+    for offset in (0, 0x1000):
+        value = struct.unpack_from("<Q", tables, offset)[0]
+        if value & mask != offset + 0x2000 or value & 0x87 != 3 or value >> 63:
+            raise AssertionError("Invalid BIOS bootstrap hierarchy")
+    for index, value in enumerate(pdes[:count]):
+        if value & mask != base + index * 4096 or value & 0x87 != 3 or value >> 63:
+            raise AssertionError(f"Wrong bootstrap leaf table at PDE {index}")
+    return pdes, count
+
+
+def kernel_permissions(leaves, symbols):
+    if leaves[0] & 1:
+        raise AssertionError("Null page mapped")
+    for index, value in enumerate(leaves):
+        address = index * 4096
+        if value & 1 and (value & 4 or (value & 2 and not value >> 63)):
+            raise AssertionError(f"User-visible or writable executable page at {address:x}")
+        if symbols["kernel_start"] <= address < symbols["kernel_end"]:
+            writable = address >= symbols["data_start"]
+            executable = address < symbols["rodata_start"]
+            if (not value & 1 or value & 0x000ffffffffff000 != address or
+                    bool(value & 2) != writable or bool(not value >> 63) != executable):
+                raise AssertionError(f"Wrong kernel mapping at {address:x}")
+
+
 def main():
     build = ROOT / "build"
     manifest = json.loads((build / "manifest.json").read_text())
@@ -87,7 +121,8 @@ def main():
         if sorted(loads) != [4, 5, 6]:
             raise AssertionError(f"Unexpected kernel segments: {loads}")
         sections = (build / "kernel_elf.log").read_text()
-        for section in (".init_array", ".fini_array", ".tdata", ".tbss", ".dynamic", ".interp"):
+        for section in (".preinit_array", ".init_array", ".fini_array", ".ctors", ".dtors",
+                        ".tdata", ".tbss", ".dynamic", ".interp"):
             if section in sections:
                 raise AssertionError(f"Unsupported runtime section: {section}")
         disassembly = (build / "kernel_disassembly.log").read_text()
@@ -185,27 +220,25 @@ def main():
             guest.qmp("pmemsave", {"val": 0x1000, "size": 0x5000,
                                    "filename": str(build / "bootstrap_page_tables.bin")})
             tables = (build / "bootstrap_page_tables.bin").read_bytes()
-            # The ISO loader keeps PML4/PDPT/PD at 0x1000-0x3000 (read above for
-            # the PDE walk) and its leaf tables at page_table_base 0x10000; the
-            # first two cover VA 0-4 MiB where the kernel image lives.
-            guest.qmp("pmemsave", {"val": 0x10000, "size": 0x2000,
+            # The BIOS loader places its leaf tables after BSS. The kernel
+            # and stack can extend beyond the first two 2 MiB regions.
+            layout = manifest["kernel_layout"]
+            if layout["kernel_memory_end"] != symbols["kernel_end"]:
+                raise AssertionError("Loader and kernel disagree on image span")
+            pdes, count = bootstrap_tables(tables, layout)
+            guest.qmp("pmemsave", {"val": layout["kernel_bootstrap_tables"], "size": count * 4096,
                                    "filename": str(build / "bootstrap_leaf_tables.bin")})
-            leaves = struct.unpack("<1024Q",
+            leaves = struct.unpack(f"<{count * 512}Q",
                                    (build / "bootstrap_leaf_tables.bin").read_bytes())
-            if leaves[0] & 1:
-                raise AssertionError("Null page mapped")
-            for value in leaves:
-                if value & 1 and value & 2 and not value >> 63:
-                    raise AssertionError("Writable executable PTE")
-            pdes = struct.unpack_from("<512Q", tables, 0x2000)
-            for index,value in enumerate(pdes[2:],start=2):
+            kernel_permissions(leaves, symbols)
+            report["bootstrap_leaf_tables"] = count
+            for index,value in enumerate(pdes[count:],start=count):
                 if not value & 1:
                     continue
                 if value & 128:
                     if not value >> 63:
                         raise AssertionError("Identity-extension huge page is executable")
                 else:
-                    # ISO-capacity loaders use 4KiB leaves through 18MiB;
                     # E14 also adds a 4KiB device aperture outside RAM.
                     path=build/f"kernel_pt_{index}.bin"
                     guest.qmp("pmemsave", {"val":value & 0x000ffffffffff000,"size":4096,"filename":str(path)})
@@ -218,15 +251,6 @@ def main():
                     if index==0x30000000//0x200000:
                         if any(leaf & 1 and leaf & 0x18 != 0x18 for leaf in entries):
                             raise AssertionError("Device mapping lacks UC cache flags")
-            for address, writable, executable in (
-                (symbols["kernel_entry"], False, True),
-                (symbols["rodata_start"], False, False),
-                (symbols["data_start"], True, False),
-                (symbols["kernel_stack_bottom"], True, False),
-            ):
-                value = leaves[address // 4096]
-                if bool(value & 2) != writable or bool(not value >> 63) != executable:
-                    raise AssertionError(f"Wrong page permissions at {address:x}")
             checks.append("live_page_tables_null_guard_and_w_x")
 
             guest.qmp("screendump", {"filename": str(build / "kernel_screen.ppm")})

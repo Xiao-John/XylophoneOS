@@ -81,15 +81,23 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         hello_payload hello{};
         copy_bytes(&hello, payload, sizeof(hello));
         if (hello.client_version != protocol_version || owner_ == 0 ||
-            (hello.capabilities & ~capability_shared_tiles) != 0 ||
+            (hello.capabilities & ~known_capabilities) != 0 ||
             hello.requested_width > 800 || hello.requested_height > 600) {
             return static_cast<i32>(dispatch_result::unsupported);
         }
-        const auto session = service_->connect(owner_, launch_activation_);
+        u32 granted = hello.capabilities;
+        if (!(shared_ && shared_->enabled())) granted &= ~capability_shared_tiles;
+        if (!service_->has_clipboard() || !admission_ || !admission_->valid(ticket_))
+            granted &= ~capability_text_clipboard;
+        if (!(granted & capability_input_state) || !admission_ || !admission_->valid(ticket_))
+            granted &= ~capability_appearance;
+        if ((granted & capability_shell_windows) && (!admission_ || !admission_->desktop(ticket_, owner_)))
+            granted &= ~capability_shell_windows;
+        const auto session = service_->connect(owner_, launch_activation_, granted, admission_, ticket_);
         if (session.value == 0) return static_cast<i32>(dispatch_result::resources);
         session_ = session;
         last_sequence_ = header.sequence;
-        capabilities_ = shared_ && shared_->enabled() ? hello.capabilities : 0;
+        capabilities_ = granted;
         const hello_reply_payload reply{protocol_version, capabilities_, 800, 600, session.value, 0};
         return write_reply(header, message_type::hello_reply, {}, 0, &reply,
                            sizeof(reply), response, response_capacity, response_size);
@@ -113,6 +121,67 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
     i64 result = static_cast<i64>(dispatch_result::malformed);
     window_id object{header.object};
     switch (header.type) {
+    case message_type::publish_appearance: {
+        if (!(capabilities_ & capability_appearance)) { result = i64(dispatch_result::unsupported); break; }
+        if (!object.valid() || !payload_is<appearance_payload>(header, request_size)) break;
+        if (response_capacity < sizeof(wire_header) + sizeof(status_payload))
+            return static_cast<i32>(dispatch_result::resources);
+        appearance_payload value{};
+        copy_bytes(&value, payload, sizeof(value));
+        result = service_->publish_appearance(session_, object, value);
+        break;
+    }
+    case message_type::clipboard_write:
+    case message_type::clipboard_read: {
+        if (!(capabilities_ & capability_text_clipboard)) {
+            result = static_cast<i64>(dispatch_result::unsupported);
+            break;
+        }
+        if (!object.valid() || header.payload_length < sizeof(clipboard_part)) break;
+        if (response_capacity < sizeof(wire_header) + sizeof(status_payload))
+            return static_cast<i32>(dispatch_result::resources);
+        clipboard_part part{};
+        copy_bytes(&part, payload, sizeof(part));
+        if (header.type == message_type::clipboard_write) {
+            result = service_->write_clipboard(session_, object, part, payload + sizeof(part),
+                                               header.payload_length - u32(sizeof(part)));
+            break;
+        }
+        if (header.payload_length != sizeof(part)) break;
+        clipboard_packet packet;
+        u32 length = 0;
+        result = service_->read_clipboard(session_, object, part, packet,
+                                          response_capacity - u32(sizeof(wire_header)), length);
+        if (result) break;
+        last_sequence_ = header.sequence;
+        return write_reply(header, header.type, object, 0, &packet, length,
+                           response, response_capacity, response_size);
+    }
+    case message_type::application_windows: {
+        if (header.object || !payload_is<application_windows_payload>(header, request_size)) break;
+        application_windows_payload query{};
+        copy_bytes(&query, payload, sizeof(query));
+        if (!query.pid || !query.generation) break;
+        application_windows_reply windows{};
+        if (!service_->application_windows(session_, query, windows)) {
+            result = static_cast<i64>(dispatch_result::denied);
+            break;
+        }
+        last_sequence_ = header.sequence;
+        return write_reply(header, header.type, {}, 0, &windows, sizeof(windows),
+                           response, response_capacity, response_size);
+    }
+    case message_type::manage_window: {
+        if (!object.valid() || !payload_is<manage_window_payload>(header, request_size)) break;
+        manage_window_payload command{};
+        copy_bytes(&command, payload, sizeof(command));
+        if (!command.pid || !command.generation || command.reserved ||
+            command.action < window_action::activate || command.action > window_action::request_close) break;
+        if (response_capacity < sizeof(wire_header) + sizeof(status_payload))
+            return static_cast<i32>(dispatch_result::resources);
+        result = service_->manage_window(session_, object, command);
+        break;
+    }
     case message_type::cursor_shape: {
         if (header.object != 0 || !payload_is<cursor_shape_payload>(header, request_size)) break;
         cursor_shape_payload cursor{};
@@ -179,10 +248,32 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         if (!object.valid() || !empty_payload(header, request_size)) break;
         result = service_->focus_window(session_, object) ? 0 : static_cast<i64>(dispatch_result::denied);
         break;
+    case message_type::input_appearance:
+    case message_type::input_state:
     case message_type::input: {
         if (!object.valid() || !empty_payload(header, request_size)) break;
         const auto* window = service_->get_window(object);
         if (!window || window->owner != owner_) { result = static_cast<i64>(dispatch_result::denied); break; }
+        if (header.type != message_type::input) {
+            const bool appearance = header.type == message_type::input_appearance;
+            if (!(capabilities_ & capability_input_state) || (appearance && !(capabilities_ & capability_appearance))) {
+                result = static_cast<i64>(dispatch_result::unsupported);
+                break;
+            }
+            const u32 bytes = appearance ? sizeof(input_appearance_reply) : sizeof(input_state_reply);
+            if (response_capacity < sizeof(wire_header) + bytes)
+                return static_cast<i32>(dispatch_result::resources);
+            input_appearance_reply packet{};
+            auto& state = packet.input;
+            if (appearance) packet.appearance = service_->appearance_for(session_);
+            if (window->focused) state.flags |= input_focused;
+            if (service_->take_input(session_, object, state.event)) state.flags |= input_present;
+            last_sequence_ = header.sequence;
+            return write_reply(header, header.type, object, 0, &packet, bytes,
+                               response, response_capacity, response_size);
+        }
+        if (response_capacity < sizeof(wire_header) + sizeof(input_payload))
+            return static_cast<i32>(dispatch_result::resources);
         input_payload event{};
         if (service_->take_input(session_, object, event)) {
             last_sequence_ = header.sequence;
@@ -202,7 +293,11 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         if(!empty_payload(header,request_size))break;
         result=service_->file_drag_status(session_,object);break;
     case message_type::file_drop_poll: {
-        if(!empty_payload(header,request_size))break;
+        if (!empty_payload(header, request_size)) break;
+        // Taking the drop consumes its one delivery. Confirm that the
+        // transport can carry a successful reply before changing that state.
+        if (response_capacity < sizeof(wire_header) + sizeof(file_drop_payload))
+            return static_cast<i32>(dispatch_result::resources);
         file_drop_payload drop{};
         if(service_->take_file_drop(session_,object,drop)) {
             last_sequence_=header.sequence;

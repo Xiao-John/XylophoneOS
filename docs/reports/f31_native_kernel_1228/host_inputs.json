@@ -1,0 +1,74 @@
+{
+  "checks": [
+    {
+      "case": "foreign_dma_config",
+      "diagnostic": "unexpected build configuration header"
+    },
+    {
+      "case": "extra_build_option",
+      "diagnostic": "unexpected build configuration header"
+    },
+    {
+      "case": "missing_entry",
+      "diagnostic": "native build omits or reorders a kernel object"
+    },
+    {
+      "case": "extra_object",
+      "diagnostic": "native build omits or reorders a kernel object"
+    },
+    {
+      "case": "changed_gpu_limit",
+      "diagnostic": "unexpected per-unit options"
+    },
+    {
+      "case": "changed_cpp_profile",
+      "diagnostic": "kernel compilation profile changed: /src/kernel/runtime/tasks.cpp"
+    },
+    {
+      "case": "changed_header_search_order",
+      "diagnostic": "unexpected header search order"
+    },
+    {
+      "case": "missing_header",
+      "diagnostic": "kernel source inventory differs"
+    },
+    {
+      "case": "nasm_built_with_another_sdk",
+      "diagnostic": "NASM build receipt mismatch"
+    },
+    {
+      "case": "modified_user_images.hpp",
+      "diagnostic": "intermediate user program header differs"
+    },
+    {
+      "case": "modified_user_blobs.hpp",
+      "diagnostic": "intermediate user demo header differs"
+    }
+  ],
+  "embedded_modules": 26,
+  "embedding_comparison": {
+    "compact_bytes": 3807,
+    "compiler": "x86_64-elf-g++ (GCC) 16.2.0",
+    "original_bytes": 4394886,
+    "stripped_sha256": "8f85d33ce80d4106aeadcd8f094bbb434a5448bf54ab61fca9d9e61466fb6dc8"
+  },
+  "inputs": 174,
+  "nasm": {
+    "archive_sha256": "1412a1c760bbd05db026b6c0d1657affd6631cd0a63cddb6f73cc6d4aa616148",
+    "nasm_sha256": "329c8d6fa4e04a057518fa1883abd44bede24aabdd0a603214bc6535a5fc2213",
+    "package_sha256": "ed6cc11dae009a919f0c267ab7a22165e13580fe1fedcd874d41d1ac8824e9ef",
+    "sdk_build_id": "a869e4fb6ef42133",
+    "version": "2.16.03"
+  },
+  "native_id": "1efa64cbdd8b6ce1",
+  "runner_sha256": "85dc7208b0b8fcd06cf95f71eadd9573e2e1662c0bff91a4d7af053d7bde20b7",
+  "status": "passed",
+  "system": {
+    "build_id": "a869e4fb6ef42133",
+    "iso_sha256": "4f3b8fc0988b55bd6046062ab45ce113a6c413a334023a3243ccae61450ea557",
+    "sdk_manifest_sha256": "cb52fe442d4402d897574618166381144ffd0f145b44672465fc03402359dde6",
+    "source_sha256": "a869e4fb6ef42133c3afde23dbc0c36a15ff691c14ef1209fd2ce873d87775ce",
+    "system_manifest_sha256": "76fe0bbd36b97b38a3fdf928081306d91e793b6d53e3782418beed77bf73411e"
+  },
+  "units": 27
+}

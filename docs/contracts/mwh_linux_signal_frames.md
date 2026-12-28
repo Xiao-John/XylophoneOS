@@ -6,7 +6,7 @@ rt_sigreturn 返回 ENOSYS。Linux 信号号、队列和帧布局留在用户态
 
 ## 发送与递送
 
-- kill 只接收本实例正 PID，tkill 和 tgkill 只接收该实例的活虚拟线程。
+- kill 只接收当前进程的正 PID，tkill 和 tgkill 只接收该进程的活虚拟线程。
   信号 0 检查身份，未知 PID/TID 返回 ESRCH。进程组、作业控制和实时信号
   使用明确的 EOPNOTSUPP。普通信号 1–31 可挂起，SIGSTOP 不在此档。
 - 普通信号分别在每线程队列与进程共享队列中合并。受控线程回到可恢复的
@@ -43,7 +43,7 @@ sigwaitinfo 和 sigtimedwait。内核仍通过 sys128 op28 记录绝对单调期
   只请求对应线程，进程信号最多选择一个唤醒目标。其他线程可先同步领取
   该共享项，取消旧目标记录。捕获到期后正在运行的旧等待者须保留其返回值与
   原输出缓冲区。消费目标信号不会进入其处理函数。
-- 判断 SIG_IGN 等忽略动作时，kill(1, sig) 先查虚拟主线程的实际屏蔽字，
+- 判断 SIG_IGN 等忽略动作时，kill(getpid(), sig) 先查虚拟主线程的实际屏蔽字，
   主线程阻塞该信号时仍可同步领取。主线程已退出时，当前实现仅在存活线程
   全部屏蔽该信号时保留它。线程定向发送查被指定线程。参见
   [Linux v6.12 忽略判定](https://github.com/torvalds/linux/blob/v6.12/kernel/signal.c#L97-L105)
@@ -116,7 +116,8 @@ F13-C5 的 Linux x86-64 `sigaltstack` 使用 24 字节 stack_t。登记属于当
 
 帧以 Linux x86-64 内核 ABI 编码，包含 restorer、ucontext、128 字节 siginfo
 和传统 FXSAVE64 区域。入口栈遵守 SysV 对齐，保留被中断栈的 128 字节 red
-zone。信号信息记录 SI_USER 或 SI_TKILL、实例 PID 1 和虚拟 UID 1000。
+zone。信号信息记录 SI_USER 或 SI_TKILL、发送进程的虚拟 PID 和虚拟 UID 1000。
+[进程继承](mwh_linux_processes.md)复制处置方式、掩码与备用栈，子进程的挂起队列为空。
 handler 使用重置后的浮点环境，被暂停的 x87/SSE 状态保存在用户帧。
 帧布局参考 [Linux v6.8 x86-64 源码](https://github.com/torvalds/linux/blob/v6.8/arch/x86/kernel/signal_64.c)
 及锁定的 glibc 头文件。XSAVE 扩展和可选 DAZ 受 F13-C1 现场档约束。

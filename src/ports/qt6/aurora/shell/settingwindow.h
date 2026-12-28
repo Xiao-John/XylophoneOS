@@ -34,7 +34,9 @@ signals:
     void backgroundPickerRequested(bool video);
 protected:
     void resizeEvent(QResizeEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 private:
+    void ensure_controls();
     void layoutShell();
     void moveSelection(bool animate);
     void applyBackground(const QJsonValue &source, const QPixmap &image);
@@ -44,6 +46,7 @@ private:
     void showPage();
     void search(const QString &query);
     bool save(const QString &key, const QJsonValue &value);
+    bool save_error(const QString &message, bool uncertain = false);
     QString m_root, m_path;
     QPixmap m_original, m_media;
     QMediaPlayer *m_player = nullptr, *m_pending = nullptr;
@@ -63,4 +66,6 @@ private:
     DesktopPreview *m_preview = nullptr;
     qreal m_scale = 0;
     bool m_readOnly = false;
+    bool m_legacy = false;
+    QString m_warning;
 };

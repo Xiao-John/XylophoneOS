@@ -24,8 +24,11 @@ object, type, sizes and reserved fields.
 
 The wire header remains 48 bytes, little-endian, with messages at most 4096 bytes.
 Header flags and reserved fields are zero. Legacy capability requests are zero;
-bit0 explicitly requests F29 shared uploads. Unknown bits are rejected;
-the only pixel format is premultiplied ARGB8888. Titles are not transmitted in
+bit0 explicitly requests F29 shared uploads. Bits 1 through 3 opt into the
+[MU2 desktop and close protocols](#resident-desktop-window-control-mu2).
+Bit 4 enables [MU4 text transfers](mobius_clipboard.md) for eligible application
+windows. The service rejects unknown bits.
+The only pixel format is premultiplied ARGB8888. Titles are not transmitted in
 the current fixed create payload, so `title_length` must be zero. Each session
 has at most eight window records. The deployed drawable pool is **eight surfaces
 globally**. The allocator reserves one first drawable for each of the four
@@ -39,11 +42,27 @@ separate. The service has one 800×600 front buffer per drawable, one private
 thirteen buffers use 24,960,000 bytes of pixel storage in total. Smaller windows
 use that bounded pool. Legacy copied tiles use
 no shared mapping. The optional F29 upload mapping is connection-scoped and
-never the accepted front buffer. No GPU queue, screen capture, clipboard or
-cross-application readback is provided.
+never the accepted front buffer. No GPU queue, screen capture or cross-application
+pixel readback is provided. The independent text clipboard uses two bounded
+1 MiB buffers inside Interactium, one published and one for pending writes.
 
-Existing Qt QPA clients use zero flags/reserved fields, copied tiles and the same
-operations, after explicit launcher admission. Legacy `display_client` and
+The Qt Widgets QPA uses zero flags and reserved fields. It requests shared
+uploads at hello and retains copied tiles when the service advertises no
+shared support. Its ordinary named connection binds to the kernel-reported
+peer on both endpoints before hello. The client rechecks that peer around
+each exchange. The native SDK maps one exact address by default. A client
+may offer up to 64 consecutive placements in descending order, each one
+64 KiB lower. QPA offers the top 16 placements to coexist with libraries
+that reserve the end of the VM arena before Qt starts. Only a local address
+refusal during grant mapping advances to another placement. The grant,
+authorization, session and original deadline are shared across attempts.
+No occupied range is replaced. A failed mapping closes the connection once
+the placements are exhausted. Launcher admission remains mandatory. Drawing and window calls
+share a five-second deadline across send and receive. An opted-in clipboard
+operation shares a single twelve-second client deadline across all fragments
+and expires at the service fifteen seconds after the shortcut is routed. A lost connection
+is closed without retry. See the [Qt guest results](../work_log/06b4381e_qt_shared_interactium.md).
+Legacy `display_client` and
 `gfxdemo` keep their exclusive v1 path: a direct second display client remains
 busy while the compositor owns scanout. This profile does not change legacy
 display-v1 ABI or relabel its old single-surface evidence as multiwindow evidence.
@@ -109,20 +128,20 @@ pointer gesture is captured by its initial press window until every button is
 released. Crossing another window does not deliver that gesture to it. Pointer
 leave notifications carry no pressed buttons. Loss, hide or destruction of the
 capture owner suppresses the remaining held gesture; a fresh press is needed
-after release. Hidden windows receive no new input.
+after release. Hidden windows receive no new hardware input.
 
 Per-window monotonic input sequences, the bounded event queue and explicit
 resync/loss reports remain in use. The 64-entry queue is shared, with 16 entries
 reserved per admitted session under pressure. Idle reservations are borrowable:
 a single session may still use all 64 entries. On a full queue, a session already
-holding 16 entries replaces its own oldest entry. A session below 16 reclaims an
+holding 16 entries replaces its own oldest evictable entry. A session below 16 reclaims an
 entry from the session holding the largest backlog. Windows in one session share
 that reservation; one application cannot erase another's reserved input with a
 burst. Borrowed entries may be evicted, and their original window receives the
 existing loss/resync indication. Synthetic resyncs use the same queue, preserve
 carried loss if evicted, and do not count as an additional lost input event.
 
-Hiding a window discards its queued input and pending loss report; showing it
+Hiding a window discards queued hardware input and pending loss reports; showing it
 does not resurrect either. Closing the focused window selects the
 topmost remaining visible window. Disconnect, fault, kill and successful exec
 invalidate all of a peer's windows, input and staged frames. The next service
@@ -258,3 +277,76 @@ The SDK retains an unfinished consent ID or holder when local cleanup fails;
 `recover_shared_buffer()` can retry before reopening. Destruction attempts
 cleanup once, with process exit as the final kernel fallback. No cleanup path
 queries or cancels another thread's process-wide consent.
+
+
+## File offers and cursor messages
+
+Wire v1 operation 18 starts a bounded file-reference drag from the
+press-owning surface. Operations 19 and 21 cancel or inspect it. A release
+selects the destination by hit test. Operation 20 takes its one pending
+drop and returns the 3096-byte payload (up to 3072 bytes of references).
+An undersized reply buffer leaves the drop pending. Operation 22 carries
+the serial and signed completion result. Only the matching live target may
+acknowledge it once. A reference conveys no file authority. The receiving
+application resolves and validates it in its own Files session. Operation
+24 selects a cursor using an eight-byte shape and reserved-zero payload.
+These messages use the existing 48-byte header and endpoint identity.
+
+## Resident desktop window control (MU2)
+
+The v1 extension uses hello bit1 for desktop management and bit2 for
+cancellable close events. A desktop grant, its issuer and its PID/image generation
+come from the private admission table. A client-supplied window role, credential
+field or hello bit cannot establish that grant. Existing zero-bit and shared-only
+clients keep the previous wire behaviour. Unknown capability bits are rejected.
+Only a live desktop ticket may receive bit1. The service clears bit1 for all
+other peers and preserves independently negotiated bits. Ordinary clients can
+opt in to bit2.
+
+Operation 25 (application_windows) uses object 0 and a 16-byte payload of
+application PID and image generation (two u64). Its successful 264-byte reply
+is count and reserved-zero (u32), followed by up to eight 32-byte entries,
+zero-filling unused slots. Each entry carries the live object (u64), x/y (i32),
+width/height (u32), flags (u32) and reserved-zero (u32). Flags 1, 2, 4 and 8
+mean visible, active, minimized by the shell, and accepting close, respectively.
+Only normal windows of that application under the same issuer may be exposed.
+The desktop learns the pair from the authenticated MU1 controller. No titles,
+pixels or filesystem access are returned. Results are ordered by ascending
+object ID and include client-hidden and shell-minimized normal windows.
+A missing peer or mismatched identity
+cannot resolve a window.
+
+Operation 26 (manage_window) uses the target object and a 24-byte payload
+containing the same PID/generation, a u32 action and reserved-zero u32. It
+returns an ordinary signed status. Actions activate=1, minimize=2, restore=3
+and request_close=4 must recheck both live grants, issuer, object owner and
+generation at execution. A stale object or revoked grant is denied. The service
+keeps shell minimization separate from a client's own hidden state. Activation
+does not show a client-hidden window. Preserve press ownership and cancel
+capture on hide. Surface data and process lifetime survive minimization.
+Restore raises a still client-visible window. A close request requires the
+target's bit2 consent and queues input kind 6 to that exact window. The GUI
+receives a regular close event and may cancel it. A successful request does not
+destroy a surface or terminate a process. No management command grants broader
+input authority. Unsupported clients retain their own close controls.
+An unnegotiated close returns -4. One outstanding close is retained per object
+until polled or destroyed. A duplicate awaiting delivery returns -3. Hiding,
+minimizing and hardware queue pressure preserve the queued notification.
+
+While a live desktop has negotiated bit1, Alt+Tab cycles in ascending object
+order through visible normal application windows under the same issuer,
+wrapping at the end. Interactium consumes the selected Tab press, repeats
+and release together. The original Alt owner receives its release. Without
+an eligible target, ordinary keyboard routing applies.
+
+Hello bit3 enables operation 27, `input_state`. The existing input operation
+cannot tell an idle Qt popup that another process took focus. A client using
+this extension polls its own window with an empty body and receives the
+current focus flag (bit0), event-present flag (bit1), a reserved-zero u32 and
+one input payload. A poll without an event returns a zeroed payload. Reject
+foreign objects, short response buffers and missing negotiation before
+dequeueing anything. The snapshot is taken on the service's input loop and
+may already have changed when received. This represents current focus,
+independent of the press owner of the dequeued input. Qt drops the popup
+when it loses focus. No notification queue or extra polling thread is needed.
+Old clients keep using operation 10.

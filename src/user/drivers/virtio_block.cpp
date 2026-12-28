@@ -6,6 +6,16 @@ namespace {
 constexpr u64 reset_timeout = 1000000000ull, request_timeout = 5000000000ull;
 constexpr u32 feature_ro = 1u << 5, feature_block_size = 1u << 6, feature_flush = 1u << 9;
 void barrier() { __atomic_thread_fence(__ATOMIC_SEQ_CST); }
+// The payload is ordinary coherent DMA memory. Sector sizes are whole
+// words, but callers may pass an unaligned FatFs buffer.
+static_assert(sector_bytes % sizeof(u64) == 0);
+void copy_sectors(u8* destination, const u8* source, u32 bytes) {
+    for (u32 offset = 0; offset < bytes; offset += sizeof(u64)) {
+        u64 word = 0;
+        if (source) __builtin_memcpy(&word, source + offset, sizeof(word));
+        __builtin_memcpy(destination + offset, &word, sizeof(word));
+    }
+}
 u64 deadline_after(u64 now, u64 duration) { return now > ~u64{0} - duration ? ~u64{0} : now + duration; }
 }
 
@@ -287,9 +297,9 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
     *reinterpret_cast<u32*>(dma_ + header_offset) = type;
     *reinterpret_cast<u32*>(dma_ + header_offset + 4) = 0;
     *reinterpret_cast<u64*>(dma_ + header_offset + 8) = sector;
-    if (type == 1) for (u32 index = 0; index < bytes; ++index) dma_[data_offset + index] = static_cast<u8*>(data)[index];
+    if (type == 1) copy_sectors(dma_ + data_offset, static_cast<const u8*>(data), bytes);
     // A failed read must never disclose bytes left by an older request.
-    if (type == 0) for (u32 index = 0; index < bytes; ++index) dma_[data_offset + index] = 0;
+    if (type == 0) copy_sectors(dma_ + data_offset, nullptr, bytes);
     dma_[status_offset] = 0xff;
     descriptors[0] = {dma_physical_ + header_offset, 16, 1, static_cast<u16>(type == 4 ? 2 : 1)};
     descriptors[1] = {dma_physical_ + data_offset, bytes, static_cast<u16>(type == 0 ? 3 : 1), 2};
@@ -305,6 +315,8 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
     // VZ often completes just after the first used-index read. Keep the
     // normal device checks and deadline on every retry, including flush.
     u32 rechecks = XOS_VZ_BLOCK_RECHECKS;
+#else
+    bool first_poll = true;
 #endif
     for (;;) {
         if (!alive()) return fail(device_unknown);
@@ -329,12 +341,21 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
             (void)load(isr_, 0, 1);
             if (status) { observation_.increment(observation_.failures); return device_io; }
             if (type == 4) observation_.increment(observation_.flush_completed);
-            if (type == 0) for (u32 index = 0; index < bytes; ++index) static_cast<u8*>(data)[index] = dma_[data_offset + index];
+            if (type == 0) copy_sectors(static_cast<u8*>(data), dma_ + data_offset, bytes);
             return 0;
         }
         if (io_.now(io_.context) >= deadline) return fail(device_unknown);
 #ifdef XOS_VZ_BLOCK_RECHECKS
         if (rechecks) { --rechecks; continue; }
+#else
+        // Short completions can arrive between the first check and a timer
+        // tick. Probe only DMA memory, once per request, then revalidate the
+        // device and descriptor through the normal completion path.
+        if (first_poll) {
+            first_poll = false;
+            for (u32 probe = 0; probe < 16384 && *used_index == used_; ++probe) {}
+            continue;
+        }
 #endif
         io_.wait(io_.context);
     }

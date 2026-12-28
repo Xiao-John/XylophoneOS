@@ -1,0 +1,312 @@
+{
+  "assemble": {
+    "baseline": [
+      129430,
+      2,
+      0
+    ],
+    "cases": [
+      {
+        "command": "exec-file ${XOS_GUEST_ROOT}/kernel/boot_media layout ${XOS_GUEST_ROOT}/kernel/kernel_boot.elf ${XOS_GUEST_ROOT}/kernel/kernel_layout.inc",
+        "exit_code": 0,
+        "marker": "kind=exited code=",
+        "resources_after": [
+          129430,
+          2,
+          0
+        ],
+        "seconds": 3.179
+      },
+      {
+        "command": "gmake -B -r -f ${XOS_GUEST_ROOT}/native/kernel.mk iso",
+        "exit_code": 0,
+        "marker": "kind=exited code=",
+        "resources_after": [
+          129430,
+          2,
+          0
+        ],
+        "seconds": 14.585
+      },
+      {
+        "command": "sync",
+        "exit_code": null,
+        "marker": "[files] sync=ok",
+        "resources_after": [
+          129430,
+          2,
+          0
+        ],
+        "seconds": 0.025
+      }
+    ],
+    "name": "assemble"
+  },
+  "boots": [
+    {
+      "baseline": [
+        129430,
+        2,
+        0
+      ],
+      "cases": [
+        {
+          "command": "trace off",
+          "exit_code": null,
+          "marker": "xsh: trace off",
+          "resources_after": [
+            129430,
+            2,
+            0
+          ],
+          "seconds": 0.067
+        },
+        {
+          "command": "exec demo f31",
+          "exit_code": 42,
+          "marker": "xsh: program exited with status ",
+          "resources_after": [
+            129430,
+            2,
+            0
+          ],
+          "seconds": 0.096
+        },
+        {
+          "command": "trace on",
+          "exit_code": null,
+          "marker": "xsh: trace on",
+          "resources_after": [
+            129430,
+            2,
+            0
+          ],
+          "seconds": 0.041
+        },
+        {
+          "command": "exec fault readonly",
+          "exit_code": null,
+          "marker": "kind=faulted code=0",
+          "resources_after": [
+            129430,
+            2,
+            0
+          ],
+          "seconds": 0.128
+        },
+        {
+          "command": "exec-file ${XOS_GUEST_ROOT}/out/b/xypm info xos.wc_source",
+          "exit_code": 0,
+          "marker": "kind=exited code=",
+          "resources_after": [
+            129430,
+            2,
+            0
+          ],
+          "seconds": 1.608
+        },
+        {
+          "command": "exec-file ${XOS_GUEST_ROOT}/out/b/wc ${XOS_GUEST_ROOT}/usr/share/xos.wc_source/wc.c",
+          "exit_code": 0,
+          "marker": "kind=exited code=",
+          "resources_after": [
+            129430,
+            2,
+            0
+          ],
+          "seconds": 0.781
+        },
+        {
+          "command": "exec-file ${XOS_GUEST_ROOT}/kernel/boot_media layout ${XOS_GUEST_ROOT}/kernel/kernel_boot.elf ${XOS_GUEST_ROOT}/kernel/kernel_layout.inc",
+          "exit_code": 1,
+          "marker": "kind=exited code=",
+          "resources_after": [
+            129430,
+            2,
+            0
+          ],
+          "seconds": 2.72
+        },
+        {
+          "command": "sync",
+          "exit_code": null,
+          "marker": "[files] sync=ok",
+          "resources_after": [
+            129430,
+            2,
+            0
+          ],
+          "seconds": 0.024
+        }
+      ],
+      "cpus": 1,
+      "name": "boot_1",
+      "qemu": "QEMU emulator version 11.1.2",
+      "vmtest": "pass"
+    },
+    {
+      "baseline": [
+        129429,
+        2,
+        0
+      ],
+      "cases": [
+        {
+          "command": "trace off",
+          "exit_code": null,
+          "marker": "xsh: trace off",
+          "resources_after": [
+            129429,
+            2,
+            0
+          ],
+          "seconds": 0.067
+        },
+        {
+          "command": "exec demo f31",
+          "exit_code": 42,
+          "marker": "xsh: program exited with status ",
+          "resources_after": [
+            129429,
+            2,
+            0
+          ],
+          "seconds": 0.076
+        },
+        {
+          "command": "trace on",
+          "exit_code": null,
+          "marker": "xsh: trace on",
+          "resources_after": [
+            129429,
+            2,
+            0
+          ],
+          "seconds": 0.056
+        },
+        {
+          "command": "exec fault readonly",
+          "exit_code": null,
+          "marker": "kind=faulted code=0",
+          "resources_after": [
+            129429,
+            2,
+            0
+          ],
+          "seconds": 0.12
+        },
+        {
+          "command": "exec-file ${XOS_GUEST_ROOT}/out/b/xypm info xos.wc_source",
+          "exit_code": 0,
+          "marker": "kind=exited code=",
+          "resources_after": [
+            129429,
+            2,
+            0
+          ],
+          "seconds": 2.555
+        },
+        {
+          "command": "exec-file ${XOS_GUEST_ROOT}/out/b/wc ${XOS_GUEST_ROOT}/usr/share/xos.wc_source/wc.c",
+          "exit_code": 0,
+          "marker": "kind=exited code=",
+          "resources_after": [
+            129429,
+            2,
+            0
+          ],
+          "seconds": 1.117
+        },
+        {
+          "command": "exec-file ${XOS_GUEST_ROOT}/kernel/boot_media layout ${XOS_GUEST_ROOT}/kernel/kernel_boot.elf ${XOS_GUEST_ROOT}/kernel/kernel_layout.inc",
+          "exit_code": 1,
+          "marker": "kind=exited code=",
+          "resources_after": [
+            129429,
+            2,
+            0
+          ],
+          "seconds": 2.896
+        },
+        {
+          "command": "sync",
+          "exit_code": null,
+          "marker": "[files] sync=ok",
+          "resources_after": [
+            129429,
+            2,
+            0
+          ],
+          "seconds": 0.026
+        }
+      ],
+      "cpus": 4,
+      "name": "boot_4",
+      "qemu": "QEMU emulator version 11.1.2",
+      "vmtest": "pass"
+    }
+  ],
+  "checkpoint_disk_sha256": "1463bbc454295326537cd3f1dfcf89c3c887d1e440c18619aa15bcef06b64f07",
+  "checkpoint_products": {
+    "ap_trampoline.o": {
+      "bytes": 2256,
+      "sha256": "28a53d4e39c5f169034623502ba88c8adbd3f0440cc63805c1a8c92a0ecfafc9"
+    },
+    "boot_media": {
+      "bytes": 2942920,
+      "sha256": "40935db20bf585a89baba6961dab79109d54e6cda3d43eac5b69ed2b9120f98e"
+    },
+    "entry.o": {
+      "bytes": 1920,
+      "sha256": "fc5d01714d910a72ca47aa4a477baaf74a5030e3c69791133936398401f37ae3"
+    },
+    "interrupts.o": {
+      "bytes": 7808,
+      "sha256": "74a1b156612cdda9b5b494c8e705ae803a465ed1e24e20a9a52c25798ad91315"
+    }
+  },
+  "comparison": {
+    "bootstrap_sha256": {
+      "boot_sector_iso.bin": "f2c4aa1f41676883082c46854b19b830a88338afe549b455e099e45c1743f910",
+      "kernel_boot.elf": "18eeab5c2fd97ff5e2b7efacaef98b03d940dae5b56533baa8d760528b4eb45d",
+      "kernel_layout.inc": "f3051613889db1ce63bf13f987eb7fe98e1678054ca99048cc6735fc56422781",
+      "kernel_loader_iso_file.bin": "2c31ff15e5aa23f322d277037fac028cf407fb107ce2aff01baa14b6e4296a54",
+      "xos-install.iso": "4f3b8fc0988b55bd6046062ab45ce113a6c413a334023a3243ccae61450ea557"
+    },
+    "identical_to_bootstrap": {
+      "boot_sector_iso.bin": true,
+      "kernel_layout.inc": true,
+      "kernel_loader_iso_file.bin": false,
+      "xos-install.iso": false
+    },
+    "reference_iso_sha256": "a87ed414e2fa475674814b4eef07cc8db705eeed25205b5995dc8ef5b283698b"
+  },
+  "kernel_reused_sha256": "18eeab5c2fd97ff5e2b7efacaef98b03d940dae5b56533baa8d760528b4eb45d",
+  "products": {
+    "boot_sector_iso.bin": {
+      "bytes": 512,
+      "sha256": "f2c4aa1f41676883082c46854b19b830a88338afe549b455e099e45c1743f910"
+    },
+    "kernel_layout.inc": {
+      "bytes": 318,
+      "sha256": "f3051613889db1ce63bf13f987eb7fe98e1678054ca99048cc6735fc56422781"
+    },
+    "kernel_loader_iso_file.bin": {
+      "bytes": 6365,
+      "sha256": "7d798be37cabcc7eed410215b3ee7bff1d3feea87ce669e3da37f30efe4dcb26"
+    },
+    "xos-install.iso": {
+      "bytes": 1388544,
+      "sha256": "a87ed414e2fa475674814b4eef07cc8db705eeed25205b5995dc8ef5b283698b"
+    }
+  },
+  "runner_sha256": "a7d3b2a305d900a513b05f2101bb31032a4e799549b1e513368f5128e30270df",
+  "status": "passed_native_bios_with_bootstrap_kernel",
+  "system": {
+    "build_id": "a869e4fb6ef42133",
+    "iso_sha256": "4f3b8fc0988b55bd6046062ab45ce113a6c413a334023a3243ccae61450ea557",
+    "sdk_manifest_sha256": "cb52fe442d4402d897574618166381144ffd0f145b44672465fc03402359dde6",
+    "source_sha256": "a869e4fb6ef42133c3afde23dbc0c36a15ff691c14ef1209fd2ce873d87775ce",
+    "system_manifest_sha256": "76fe0bbd36b97b38a3fdf928081306d91e793b6d53e3782418beed77bf73411e"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "2f3a17172b79de547cf55d77066ae34521e0c5f3293a6f3480780a637e96ed2c",
+    "descriptor_catalog.png": "b9e08b80427ae859c108dfdda7cc07ee3242b9b6b9f9619f45743f9939549ad7",
+    "icon_catalog.png": "7a84ae3bd4672371dd9a8ae338ee30b6be1f318bcd2ce575a86e4358bad2dccd",
+    "image_rejected.png": "f70ec0d92550c4b641096747d5b87c6256e23fae379ae8c198e4c9926fd75c25",
+    "install_catalog.png": "b6488bec08e4698f18eba050592864d27d34ebd95d582e7fc1f01b574e53a915",
+    "install_opened.png": "9df25f1b9bfd28ef00ef8c27b1526602b381409dee919a2e2865362e1d8df4ab",
+    "remove_catalog.png": "ba384c67db5e7d9d05cb8593f14d372c2d57e40dfa4c70d9b3485d96ab5a4459",
+    "runs.json": "a8aa779eed91d23080c6fd7bbf6eb77bb09ce1f7a9153d0305aced24700170f2",
+    "serial.txt": "ae23da47fdca4e6e8392b66fa02b32e5e5aebbbb3331c70dc9ec504db0b22559",
+    "upgrade_changed.png": "ec931439c7198b3b9edda24c92f8a5567762ed2b12668799cd66934af8f81e88"
+  }
+}

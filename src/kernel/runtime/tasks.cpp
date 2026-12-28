@@ -732,7 +732,7 @@ void copy_bytes(void* destination, const void* source, u64 length) {
     for (u64 i = 0; i < length; ++i) { to[i] = from[i]; }
 }
 
-// IPC payloads are non-overlapping snapshots. Copy full machine words with
+// IPC and user RAM snapshots do not overlap. Copy full machine words with
 // unaligned-safe compiler memcpy lowering, then handle the tail bytewise.
 void copy_ipc_payload(void* destination, const void* source, u32 length) {
     auto* to = static_cast<u8*>(destination);
@@ -829,7 +829,10 @@ void settle_demand_zero_pages(void* context, u32 count, bool publish);
 // readable anonymous page contributes zero bytes without committing a PTE.
 void copy_from_user(void* destination, u64 source, u64 length) {
     if (!active_process() || source < anonymous_vm::arena_begin || source >= anonymous_vm::arena_end) {
-        copy_bytes(destination, reinterpret_cast<const void*>(source), length);
+        if (source >= user_base && source < user_limit && length <= page_size)
+            copy_ipc_payload(destination, reinterpret_cast<const void*>(source), static_cast<u32>(length));
+        else
+            copy_bytes(destination, reinterpret_cast<const void*>(source), length);
         return;
     }
     auto* output = static_cast<u8*>(destination);
@@ -840,7 +843,7 @@ void copy_from_user(void* destination, u64 source, u64 length) {
         if (demand_zero_access(*active_process(), page, false) && vm_empty_user_leaf_in(active_process()->cr3, page, false)) {
             for (u64 offset = 0; offset < amount; ++offset) output[offset] = 0;
         } else {
-            copy_bytes(output, reinterpret_cast<const void*>(source), amount);
+            copy_ipc_payload(output, reinterpret_cast<const void*>(source), static_cast<u32>(amount));
         }
         output += amount;
         source += amount;
@@ -5217,7 +5220,8 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                     if (allocate_user_page(&physical) != memory_result::none) { allocated = false; break; }
                     grant.pages[i] = physical;
                     auto* bytes = static_cast<u8*>(physical_pointer(physical));
-                    for (u32 j = 0; j < page_size; ++j) { bytes[j] = 0; }
+                    // allocate_user_page already cleared the entire page,
+                    // including the final partial extent and source-less grants.
                     const u64 count = request.length - offset < page_size ? request.length - offset : page_size;
                     if (request.source && count) {
                         copy_from_user(bytes, request.source + offset, count);
@@ -6419,7 +6423,7 @@ void* process_syscall(interrupt_frame* frame) {
             process_record* receiver = task_by_pid(request.receiver_pid);
             auto controlled = [](const process_record* task) {
                 return task != nullptr && task->state != task_state::dead && !task->closing &&
-                    !task->replacement_pending &&
+                    !task->replacement_pending && !domains.process_child(task->pid) &&
                     (task == active_process() || (task->parent == active_process()->pid &&
                      completion_for(active_process()->pid, task->pid) != nullptr));
             };
@@ -7068,6 +7072,7 @@ void* process_syscall(interrupt_frame* frame) {
         if (task == nullptr) { result = process_error_denied; break; }
         const bool is_parent = task->parent == active_process()->pid;
         if (mode == process_authority_mode::budget_set) {
+            if (domains.process_child(task->pid)) { result = process_error_state; break; }
             result = budget_set(*task, third); break;
         }
         if (mode == process_authority_mode::budget_query) {
@@ -7125,6 +7130,7 @@ void* process_syscall(interrupt_frame* frame) {
         process_record* task = owned_process(first);
         if (task == nullptr) { result = process_error_denied; break; }
         if (task->state != task_state::building) { result = process_error_state; break; }
+        if (domains.process_child(task->pid)) { result = process_error_state; break; }
         if (second < process_tls_begin || second > process_tls_end - 16 || second % 16 != 0 ||
             !space_range_ok(task->cr3, second, 16, true)) { break; }
         main_thread(task).thread_pointer = second;
@@ -7302,7 +7308,8 @@ void* process_syscall(interrupt_frame* frame) {
         if (second == process_pipe_transfer_mode) {
             process_record* child = owned_process(first);
             if (child == nullptr) { result = process_error_denied; break; }
-            if (child->state != task_state::building || child->replacement_pending || child->fork_pending) {
+            if (child->state != task_state::building || child->replacement_pending || child->fork_pending ||
+                domains.process_child(child->pid)) {
                 result = process_error_state; break;
             }
             if (!user_range_ok(third, sizeof(process_pipe_transfer), false)) { break; }
@@ -7368,7 +7375,7 @@ void* process_syscall(interrupt_frame* frame) {
         if (second >= 3) { break; }
         process_record* child = owned_process(first);
         if (child == nullptr) { result = process_error_denied; break; }
-        if (child->state != task_state::building || child->replacement_pending) {
+        if (child->state != task_state::building || child->replacement_pending || domains.process_child(child->pid)) {
             result = process_error_state; break;
         }
         auto& destination = child->stdio[second];
@@ -7440,6 +7447,7 @@ void* process_syscall(interrupt_frame* frame) {
         process_record* task = owned_process(first);
         if (task == nullptr) { result = process_error_denied; break; }
         if (task->state != task_state::building) { result = process_error_state; break; }
+        if (domains.process_child(task->pid)) { result = process_error_state; break; }
         if (!user_range_ok(second, sizeof(process_page), false)) { break; }
         process_page page{}; copy_from_user(&page, second, sizeof(page));
         const bool stack_or_startup = page.address >= process_stack_bottom &&
@@ -7461,7 +7469,7 @@ void* process_syscall(interrupt_frame* frame) {
     case sys_process_start: {
         process_record* task = owned_process(first);
         if (task == nullptr) { result = process_error_denied; break; }
-        if (auto* binding = domains.target(first); binding && !binding->confirmed) { result=process_error_state; break; }
+        if (auto* binding = domains.target(first); binding && (!binding->confirmed || binding->process_child)) { result=process_error_state; break; }
         // A copied continuation must use fork_commit after authenticated files
         // cloning; the ordinary ELF start API cannot bypass that barrier.
         if (task->state != task_state::building || task->fork_pending || task->replacement_pending) {
@@ -7797,7 +7805,12 @@ void* process_syscall(interrupt_frame* frame) {
         } else {
             const block::result read_result = block::read(sector, block_buffer, static_cast<u32>(count));
             if (read_result != block::result::none) { result = block_status(read_result); break; }
-            copy_to_user(address, block_buffer, bytes);
+            if (address >= user_base && address < user_limit) {
+                commit_user_output();
+                copy_ipc_payload(reinterpret_cast<void*>(address), block_buffer, static_cast<u32>(bytes));
+            } else {
+                copy_to_user(address, block_buffer, bytes);
+            }
             result = 0;
         }
         break;

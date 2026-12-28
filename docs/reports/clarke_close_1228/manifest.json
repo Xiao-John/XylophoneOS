@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "files": {
+    "atlas.png": "07a81f2bb5d83a88d8ad6b56e123c86c545efbc7aaa9f12143a1212b79f7637b",
+    "checks.json": "cb2a68359c2fb64f201d45c7f2a54d5085f70a8e9dd7148a4725b4078b669be4",
+    "loading.serial.log.gz": "a4fdfcb9e6ceeeedeed0c6c75a35ade2eaae1ae1471e2419722ddbaf9206dc55",
+    "normal.serial.log.gz": "e3e8ac4111c714d7fbcde4b3d1e4a2855797969ac5b73daf98256c462a54d2ad",
+    "preparing.png": "dcaa934c43d37a81e2998470a16dfb88903fdc3c551d81fa60e8d8c0fd2945b4"
+  }
+}

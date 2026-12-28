@@ -1,0 +1,4 @@
+# Preserve the exact upstream notice, including the trailing space on line 21.
+licenses/noto_sans_sc_ofl.txt whitespace=-blank-at-eol
+# The pinned decoder patch ends with an empty context line.
+patches/resource_only.patch whitespace=-blank-at-eof

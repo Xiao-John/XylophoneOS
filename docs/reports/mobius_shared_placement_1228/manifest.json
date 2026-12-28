@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "3612b607fb4a4ae8dd7ba76e1a80d5a385e375e2ba118b9c386e78d4ae5db6d8",
+    "future.log.gz": "61982fec3094baf72ba2bb8e44020f75f18543eaed72b5c8a99214194de04cf5",
+    "placement.log.gz": "40723656faed2d7641bb965bfd6ea998828eb91638cc6a6d13567f3985db46f5",
+    "reopen.log.gz": "36c62da5b489290bb7603720080e1908f970983baff45bed6fb5ee7d84ca8f3e",
+    "results.json": "ff90c87730af06cf913502e328981637ce1ac5c61bd19d0d1bee0c12c99b3d3e",
+    "switch.log.gz": "b098c155ead6e06baefbf9fcabb617aed0d2771ddfdef839c1261572d1a9d0a7"
+  }
+}

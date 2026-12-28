@@ -39,10 +39,10 @@ int main(int argc,char **argv){
     std::printf("SSG_SESSION parent=%llu provider=%lld consumer=%lld instance=%s text_scope=%s\n",(unsigned long long)sdk::pid(),(long long)provider,(long long)client,instance,text_scope?"explicit":"denied");
     close_pipe(request.read_token);close_pipe(request.write_token);close_pipe(response.read_token);close_pipe(response.write_token);
     process_status client_status{},provider_status{};
-    const auto cw=sdk::wait(client,client_status);
+    const auto cw=sdk::wait(static_cast<u64>(client),client_status);
     std::printf("SSG_SESSION consumer_wait=%lld outcome=%u code=%lld\n",(long long)cw,unsigned(client_status.outcome),(long long)client_status.code);
     if(provider<0){std::printf("SSG_SESSION provider_spawn=FAIL code=%lld\n",(long long)provider);return 2;}
-    const auto pw=sdk::wait(provider,provider_status);
+    const auto pw=sdk::wait(static_cast<u64>(provider),provider_status);
     std::printf("SSG_SESSION provider_wait=%lld outcome=%u code=%lld\n",(long long)pw,unsigned(provider_status.outcome),(long long)provider_status.code);
     return cw==0 && pw==0 && client_status.outcome==process_outcome::exited && client_status.code==0 && provider_status.outcome==process_outcome::exited && provider_status.code==0?0:1;
 }

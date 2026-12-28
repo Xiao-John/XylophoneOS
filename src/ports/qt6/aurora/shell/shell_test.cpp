@@ -29,6 +29,20 @@
 static void require(bool condition, const char *message) {
     if (!condition) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
 }
+// Showing an unparented child consumes the launch activation and the
+// desktop role before the actual shell window exists.
+class startup_observer final : public QObject {
+public:
+    bool transient_window = false;
+    bool eventFilter(QObject *object, QEvent *event) override {
+        if (event->type() == QEvent::Show) {
+            auto *widget = qobject_cast<QWidget *>(object);
+            if (widget && widget->isWindow()) transient_window = true;
+        }
+        return false;
+    }
+};
+
 int main(int argc, char **argv) {
     QStandardPaths::setTestModeEnabled(true);
     QApplication app(argc, argv);
@@ -40,7 +54,11 @@ int main(int argc, char **argv) {
     QTemporaryDir profile;
     require(profile.isValid(), "test profile");
     app.setApplicationName(QFileInfo(profile.path()).fileName());
+    startup_observer startup;
+    app.installEventFilter(&startup);
     Background desktop;
+    app.removeEventFilter(&startup);
+    require(!startup.transient_window, "only the desktop may consume initial window activation");
     desktop.show();
     QTest::qWait(100);
     auto *dock = desktop.findChild<Docker *>();

@@ -773,6 +773,12 @@ device_request 与 device_output，无用户可选的地址或权利字段。详
 反向标准流。EFI 在 v1 交接页偏移 1600 放置 32 字节私有设备与时钟记录。字段、
 兼容和回退见 [Apple 平台交接](apple_virtualization.md#12-apple-机器交接与授权分配)。
 
+#### Apple VZ 私有启动拓扑
+
+已分配 Apple 交接页偏移 1632 起的 40 字节，按顺序为 u32 数量、u32 保留零、
+四项 u64 MPIDR 亲和标识，首项为启动 CPU 0。仅限配套 Apple EFI 和内核。
+公共 boot_info、syscall 与 XEW1 版本沿用现有定义。
+
 #### XEW 顺序请求通道
 
 Apple 构建包含一个可选的初始用户态 XEW 服务。仅存在唯一 modern Virtio socket

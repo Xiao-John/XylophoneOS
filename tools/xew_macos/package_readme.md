@@ -5,6 +5,23 @@
 在 Apple Silicon Mac 上解压整个目录，在终端进入本目录。运行时需要 macOS 的
 Virtualization.framework。包内的 `xew` 使用本地 ad hoc 签名，首次运行自动创建实例。
 
+## CPU 和内存
+
+启动时默认使用宿主可用逻辑处理器，最多 4 核。默认每核 256 MiB，至少 512 MiB。
+可通过 `XEW_CPUS` 选择 1 到 4 核，通过 `XEW_MEMORY_MIB` 选择 512 到 2048 MiB
+之间的 64 MiB 整数倍。实际配置受宿主 VZ 上限约束。常驻实例在下一次启动时应用设置。
+
+```sh
+XEW_CPUS=4 XEW_MEMORY_MIB=2048 ./xew start
+./xew exec hello
+./xew stop
+XEW_CPUS=1 XEW_MEMORY_MIB=512 ./xew run
+```
+
+多个 XOS 进程可以并行运行。同一进程的线程共用一个调度核心。
+常驻 `exec` 仍按请求顺序执行，在 Xsh 中可用 `spawn-file` 并发启动多个程序。
+使用早期单核客体时请显式选择 1 核和 512 MiB。
+
 ## 直接运行 XOS 程序
 
 ```sh

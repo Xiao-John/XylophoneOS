@@ -103,8 +103,18 @@ final class instance_files {
         let loader = VZEFIBootLoader()
         loader.variableStore = VZEFIVariableStore(url: paths[1])
         configuration.bootLoader = loader
-        configuration.cpuCount = 1
-        configuration.memorySize = 512 * 1024 * 1024
+        let environment = ProcessInfo.processInfo.environment
+        let cpuLimit = min(4, VZVirtualMachineConfiguration.maximumAllowedCPUCount)
+        let available = min(cpuLimit, ProcessInfo.processInfo.activeProcessorCount)
+        let memoryLimit = min(2048, Int(VZVirtualMachineConfiguration.maximumAllowedMemorySize >> 20))
+        guard let cpus = Int(environment["XEW_CPUS"] ?? String(available)),
+              cpus >= 1 && cpus <= cpuLimit,
+              let mib = Int(environment["XEW_MEMORY_MIB"] ?? String(min(memoryLimit, max(512, cpus * 256)))),
+              mib >= 512 && mib <= memoryLimit && mib % 64 == 0 else {
+            throw xew_error("invalid_config XEW_CPUS=1...\(cpuLimit) XEW_MEMORY_MIB=512...\(memoryLimit) step=64")
+        }
+        configuration.cpuCount = cpus
+        configuration.memorySize = UInt64(mib) << 20
         configuration.storageDevices = try [0, 3].map { index in
             let disk = try VZDiskImageStorageDeviceAttachment(url: paths[index], readOnly: index == 0)
             return VZVirtioBlockDeviceConfiguration(attachment: disk)

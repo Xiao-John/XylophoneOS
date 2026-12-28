@@ -11,4 +11,7 @@ inline constexpr u64 mmio64 = 0x100000000, mmio64_end = 0x500000000;
 inline constexpr u32 host_identity = 0x1a05106b;
 }
 
-namespace xos::platform { void set_boot_utc(u64 seconds); }
+namespace xos::platform {
+void set_cpu_topology(const apple_vz::cpu_topology& cpus);
+void set_boot_utc(u64 seconds);
+}

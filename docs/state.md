@@ -1,5 +1,12 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-28 · XEW Apple Silicon 多核
+
+Apple VZ 客体 `4dafe48136ee9d5c` 支持 1 至 4 核、512 到 2048 MiB，按进程并行。
+本机默认 4 核 1024 MiB。固定四进程计算交叉复测从单核平均 14.199 秒降到四核 6.042 秒。
+[配置](../tools/xew_macos/README.md) · [多核实测](reports/xew_smp/README.md) ·
+[工作记录](work_log/cadf8421_xew_apple_silicon_smp.md)
+
 ## 2026-12-28 · XEW 命令延迟
 
 Apple VZ 客体 `63f12c39c0172ca3` 对活动管道、控制台、socket 和块设备使用有限重试。

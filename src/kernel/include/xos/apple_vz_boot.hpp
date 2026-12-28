@@ -11,12 +11,18 @@ struct boot_record {
     u32 version, size;
     u64 esp_instance, utc_seconds;
 };
+struct cpu_topology {
+    u32 count, reserved;
+    u64 affinity[boot_cpu_capacity];
+};
 struct handoff {
     boot_info header;
     memory_region regions[max_memory_regions];
     boot_record record;
+    cpu_topology cpus;
 };
 static_assert(sizeof(boot_record) == 32 && __builtin_offsetof(handoff, record) == 1600);
+static_assert(sizeof(cpu_topology) == 40 && __builtin_offsetof(handoff, cpus) == 1632);
 static_assert(sizeof(handoff) <= 4096);
 inline bool valid(const boot_record& value) {
     return value.magic == boot_signature && value.version == 1 && value.size == sizeof(value) &&

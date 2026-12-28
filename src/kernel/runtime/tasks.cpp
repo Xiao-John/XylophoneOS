@@ -2265,7 +2265,7 @@ thread_record* pick_ready() {
         // Pending wake slots migrate with the thread. Old inbox records still
         // carry the former owner and cannot wake the transferred generation.
         ++scheduler_migrations;
-        if (scheduler_migrations <= 16) {
+        if (scheduler_migrations <= 16 && (XOS_PC_RUNTIME || process_trace_enabled)) {
             format::text("[sched] event=migrate pid="); format::decimal(steal->process->pid);
             format::text(" from="); format::decimal(source);
             format::text(" to="); format::decimal(local_core().cpu_id);
@@ -8488,11 +8488,7 @@ bool tasks_create_default() {
             if (thread.process == &task) thread.scheduler_wait.owner_cpu = placement;
         placement = (placement + 1) % cpu_capacity;
     }
-#if XOS_PC_RUNTIME
     release_application_processors(); // returns holding the shared kernel gate
-#else
-    kernel_gate_enter();
-#endif
     thread_record* first = pick_ready();
     if (first == nullptr) {
         format::text("[sched] event=no_ready_tasks result=halt\r\n");

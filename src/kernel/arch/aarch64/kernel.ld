@@ -25,7 +25,8 @@ SECTIONS {
         . = ALIGN(4096);
         bss_end = .;
         /* This gap is deliberately absent from the EL1 translation tables. */
-        . += 4096;
+        /* Three secondary stacks with their own unmapped guard pages. */
+        . += 3 * 20480 + 4096;
         kernel_stack_bottom = .;
         . += 16384;
         kernel_stack_top = .;

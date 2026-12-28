@@ -28,8 +28,8 @@ EFI 变量、磁盘、控制台和 guest agent。XOS 内核不依赖 Apple API�
 | isa | `aarch64` |
 | endian | little-endian |
 | boot | `VZEFIBootLoader` |
-| initial_cpu_count | 1 |
-| initial_memory | 512 MiB |
+| initial_cpu_count | 1–4，默认取宿主活动处理器数、VZ 上限和 4 的最小值 |
+| initial_memory | 512–2048 MiB，默认每核 256 MiB，至少 512 MiB，受 VZ 上限约束 |
 | console | Virtio console，双向 |
 | storage | Virtio block，单个可写工作盘 |
 | network | v1 禁用 |
@@ -52,15 +52,18 @@ xew_instance_config_v1 {
     path efi_variable_store;    // per-instance, private, writable
     path machine_identifier;    // per-instance VZGenericMachineIdentifier bytes
     path work_disk;              // regular file, writable, distinct from ESP
-    u32 memory_mib;              // 512 in v1
-    u32 cpu_count;               // 1 in v1
+    u32 memory_mib;              // 512..2048, multiples of 64
+    u32 cpu_count;               // 1..4
     u32 flags;                   // 0 in v1
     u32 reserved;
 }
 ```
 
 以上是目标配置的逻辑字段。当前 CLI 以固定 profile 和四个路径传入，
-不解析任意二进制配置。默认实例先在同级私有目录中创建，整组齐备后独占改名。
+通过 `XEW_CPUS` 和 `XEW_MEMORY_MIB` 覆盖默认资源配置。非法值在启动前返回
+`invalid_config`。配置按 VM 代生效，常驻期间的客户端环境不改变正在运行的机器。
+使用初版单核 EFI 时，显式设置 `XEW_CPUS=1 XEW_MEMORY_MIB=512`。
+默认实例先在同级私有目录中创建，整组齐备后独占改名。
 相同机器标识文件通过非阻塞锁串行运行。VZ 自行管理镜像和 EFI 变量的锁。
 配置校验在创建 `VZVirtualMachine` 前完成。失败不创建运行中的实例，不格式化工作盘，
 也不替换已有 EFI variable store。
@@ -240,7 +243,7 @@ EFI 变量、机器标识与工作盘一同独占发布。已有实例直接沿�
 - Hyper-V Gen2
 - 透明宿主目录挂载
 - 任意断电安全
-- 多核 guest 资格
+- 同一进程的线程跨核并行、CPU 热插拔
 - 图形桌面
 - 宿主直接调用 XOS 内核对象
 
@@ -251,7 +254,18 @@ EFI 变量、机器标识与工作盘一同独占发布。已有实例直接沿�
 32 字节记录。字段依次为 u64 magic、u32 version=1、u32 size=32、u64 ESP PCI
 instance（根总线 BDF + 1）、u64 UTC 秒数（全 1 表示不可用）。载入器检查
 固件提供的 GICv3、CNTV 和 ECAM 布局，解析启动设备路径。内核只消费规范化结果。
+偏移 1632 处跟随 40 字节私有拓扑，包含 u32 CPU 数量、u32 保留零和四个 u64 MPIDR
+亲和标识。EFI 检查 MADT 启用的 GICC 唯一且包含亲和标识 0，把它排在首位，
+并核对 GICR 跨度每核 128 KiB。多核还要求 FADT 声明 PSCI HVC。EL1 以 64 位读取
+GICR_TYPER，按亲和标识匹配各核，核验最后一帧及 SGI 目标范围。
 该私有交接要求成套 EFI 和内核，原生 virt 仍用原交接页及入口。
+
+次级 CPU 经 PSCI CPU_ON 启动，建立各自的 EL1 栈和向量入口，启用 SIMD、GICv3
+接口和 CNTV。各核 PPI 27 触发抢占，只有 CPU 0 推进全局时钟。跨核唤醒使用 SGI 1。
+所有核心就绪后启动核在持有内核锁时释放次级核心。共享调度器按进程分配，
+空闲核可以接管未在执行且可迁移的进程。线程跟随进程，内核入口串行，用户态并行。
+每核在切换 TTBR0 时刷新本地 TLB，页表更新沿用内部共享域失效和完成屏障。
+常驻 XEW1 保持单请求顺序，Xsh 的 `spawn-file` 支持并发提交。
 
 sys112 v1 op12 沿用空输入和原 device_output。Apple profile 由构建时显式选择可信
 DMA。初始 console 和 Files 按内核认证身份分别取得唯一 modern Virtio console

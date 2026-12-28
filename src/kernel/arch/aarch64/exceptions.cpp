@@ -68,6 +68,9 @@ extern "C" void* arm_exception(interrupt_frame* frame) {
                 reload_timer();
                 platform::complete_interrupt(token);
                 result = timer_entry(frame);
+            } else if (id == reschedule_vector && online_cpu_count() > 1) {
+                platform::complete_interrupt(token);
+                result = reschedule_entry(frame);
             } else if (id < 1020) {
                 if (id < 256) platform::irq_mask(static_cast<u8>(id));
                 platform::complete_interrupt(token);

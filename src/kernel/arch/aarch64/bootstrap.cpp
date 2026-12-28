@@ -65,7 +65,8 @@ bool verified(u64 physical, u64 flags) {
         (read & address_mask) == physical && ((write & 1) != 0) == ((flags & read_only) != 0);
 }
 u64 image_flags(u64 p) {
-    return p < pa(rodata_start) ? rx : p < pa(data_start) ? ro : p == pa(bss_end) ? 0 : rw;
+    if (p >= pa(bss_end) && (p - pa(bss_end)) % 20480 == 0) return 0;
+    return p < pa(rodata_start) ? rx : p < pa(data_start) ? ro : rw;
 }
 }
 

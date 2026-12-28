@@ -83,4 +83,5 @@ docs/reports/xew_resident/*_serial.log whitespace=-blank-at-eol,cr-at-eol
 docs/reports/xew_package/*_serial.log whitespace=-blank-at-eol,cr-at-eol
 docs/reports/xew_console/*_serial.log whitespace=-blank-at-eol,cr-at-eol
 docs/reports/xew_stdin/*_serial.log whitespace=-blank-at-eol,cr-at-eol
+docs/reports/xew_smp/*_serial.log whitespace=-blank-at-eol,cr-at-eol
 docs/reports/aarch64_indirect_preemption/*.log whitespace=-blank-at-eol,cr-at-eol

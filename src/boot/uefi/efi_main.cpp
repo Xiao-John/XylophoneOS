@@ -413,7 +413,7 @@ extern "C" xos::uefi::efi_status XOS_EFI_API efi_main(xos::uefi::efi_handle imag
             return efi_invalid_parameter;
         }
 #if XOS_APPLE_VZ
-        if (!apple::acpi_view{boot_data->regions, region_count}.matches(acpi_root))
+        if (!apple::acpi_view{boot_data->regions, region_count}.matches(acpi_root, &boot_data->cpus))
             return efi_invalid_parameter;
 #endif
         boot_data->header.region_count = region_count;

@@ -47,6 +47,9 @@ arm_vectors:
     cmp x1, #8
     b.lo .Ldispatch
     adrp x1, kernel_stack_top
+    mrs x2, tpidr_el1
+    mov x3, #20480
+    msub x1, x2, x3, x1
     mov sp, x1
 .Ldispatch:
     bl arm_exception

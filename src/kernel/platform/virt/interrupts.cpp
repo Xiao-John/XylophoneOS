@@ -56,3 +56,8 @@ void irq_mask(u8 irq) {
 }
 void timer_interrupt() { clock::timer_interrupt(); }
 } // namespace xos::platform
+
+namespace xos::platform {
+bool signal_cpu(u32) { return false; }
+bool secondary_interrupts_init(u32) { return false; }
+}

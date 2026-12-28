@@ -5,6 +5,7 @@
 #include "../../core/cow_snapshot.hpp"
 #include "../../core/tlb_rendezvous.hpp"
 #include "bootstrap.hpp"
+#include "cpu.hpp"
 #include "translation.hpp"
 
 namespace xos {
@@ -32,7 +33,7 @@ bool arena(u64 root, u64 va) {
 }
 bool mutable_root(u64 root) {
     return root == arch::kernel_address_space() ||
-        spaces.may_mutate(root, 0) == tlb::result::complete;
+        spaces.may_mutate(root, arch::current_cpu_id()) == tlb::result::complete;
 }
 table& entries(u64 entry) { return *static_cast<table*>(physical_pointer(entry & address_mask)); }
 
@@ -176,8 +177,8 @@ u64 release_tables(u64 root, u32 level) {
 memory_result begin_local_vm_update(u64 space, local_vm_update& update) {
     if (update.root) return result::invalid;
     tlb::ticket ticket{};
-    if (spaces.begin_local(space, 0, ticket) != tlb::result::complete) return result::out_of_memory;
-    update = {space, ticket.identity, ticket.generation, 0};
+    if (spaces.begin_local(space, arch::current_cpu_id(), ticket) != tlb::result::complete) return result::out_of_memory;
+    update = {space, ticket.identity, ticket.generation, arch::current_cpu_id()};
     return result::none;
 }
 bool end_local_vm_update(local_vm_update& update) {
@@ -479,9 +480,10 @@ u64 create_address_space() {
     (void)release_page(page);
     return 0;
 }
+bool paging_register_cpu(u32 cpu) { return spaces.add_cpu(cpu, 1) == tlb::result::complete; }
 bool activate_address_space(u64 root) {
     if (!root || root % page_size || root >= max_managed_phys) return false;
-    return spaces.switch_space(0, 1, root == kernel_address_space() ? 0 : root, [root]() {
+    return spaces.switch_space(current_cpu_id(), 1, root == kernel_address_space() ? 0 : root, [root]() {
         asm volatile("dsb ishst\n msr ttbr0_el1, %0\n isb\n tlbi vmalle1\n dsb ish\n isb"
                      :: "r"(root) : "memory");
         return true;

@@ -25,6 +25,7 @@ bool initialize_resources(const boot_info& info, const memory_region* regions) {
     using namespace apple_vz;
     const auto& record = reinterpret_cast<const handoff*>(&info)->record;
     if (state != resource_state::empty || !regions || !info.region_count || !valid(record)) return false;
+    platform::set_cpu_topology(reinterpret_cast<const handoff*>(&info)->cpus);
     platform::set_boot_utc(record.utc_seconds);
     state = resource_state::building;
     if (!protect(0, mmio32) || !protect(mmio32_end, mmio64 - mmio32_end)) return false;

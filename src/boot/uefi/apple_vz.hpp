@@ -63,7 +63,9 @@ inline bool prepare(efi_system_table* st, efi_handle device, apple_vz::boot_reco
     return apple_vz::valid(record);
 }
 
-inline bool madt_matches(const u8* table, u32 size) {
+inline bool madt_matches(const u8* table, u32 size, apple_vz::cpu_topology* result) {
+    apple_vz::cpu_topology topology{};
+    u32 span = 0;
     bool distributor = false, redistributor = false;
     u32 cpus = 0;
     for (u32 pos = 44; pos < size;) {
@@ -74,21 +76,29 @@ inline bool madt_matches(const u8* table, u32 size) {
         if (entry[0] == 11) {
             if (length < 76) return false;
             if (entry[12] & 1) {
-                if (little(entry + 68, 8)) return false;
-                ++cpus;
+                const u64 id = little(entry + 68, 8);
+                if (cpus >= boot_cpu_capacity || (id & ~0xff00ffffffull)) return false;
+                for (u32 i = 0; i < cpus; ++i) if (topology.affinity[i] == id) return false;
+                if (!id && cpus) {
+                    topology.affinity[cpus++] = topology.affinity[0];
+                    topology.affinity[0] = 0;
+                } else topology.affinity[cpus++] = id;
             }
         } else if (entry[0] == 12) {
             if (distributor || length < 24 || entry[20] != 3 ||
                 little(entry + 8, 8) != apple_vz::distributor) return false;
             distributor = true;
         } else if (entry[0] == 14) {
-            if (redistributor || length < 16 || little(entry + 4, 8) != apple_vz::redistributor ||
-                little(entry + 12, 4) != 0x20000) return false;
+            if (redistributor || length < 16 || little(entry + 4, 8) != apple_vz::redistributor) return false;
+            span = static_cast<u32>(little(entry + 12, 4));
             redistributor = true;
         }
         pos += length;
     }
-    return distributor && redistributor && cpus == 1;
+    if (!distributor || !redistributor || !cpus || topology.affinity[0] || span != cpus * 0x20000) return false;
+    topology.count = cpus;
+    if (result) *result = topology;
+    return true;
 }
 
 struct acpi_view {
@@ -110,7 +120,7 @@ struct acpi_view {
         size = static_cast<u32>(little(data + 4, 4));
         return size >= 36 && contains(address, size) && acpi_checksum_ok(data, size) ? data : nullptr;
     }
-    bool matches(const acpi_rsdp* root) const {
+    bool matches(const acpi_rsdp* root, apple_vz::cpu_topology* cpus = nullptr) const {
         const auto* bytes = reinterpret_cast<const u8*>(root);
         if (!contains(reinterpret_cast<u64>(root), sizeof(*root)) ||
             !sig4_equal(bytes, "RSD ") || !sig4_equal(bytes + 4, "PTR ") ||
@@ -119,14 +129,19 @@ struct acpi_view {
         u32 size = 0;
         const auto* xsdt = table(root->xsdt_address, size);
         if (!xsdt || !sig4_equal(xsdt, "XSDT") || (size - 36) % 8 || size > 36 + 256 * 8) return false;
-        bool timer = false, gic = false, pci = false;
+        bool timer = false, gic = false, pci = false, fadt = false, psci_hvc = false;
+        apple_vz::cpu_topology topology{};
         for (u32 pos = 36; pos < size; pos += 8) {
             u32 length = 0;
             const auto* entry = table(little(xsdt + pos, 8), length);
             if (!entry) return false;
             if (sig4_equal(entry, "APIC")) {
-                if (gic || !madt_matches(entry, length)) return false;
+                if (gic || !madt_matches(entry, length, &topology)) return false;
                 gic = true;
+            } else if (sig4_equal(entry, "FACP")) {
+                if (fadt) return false;
+                fadt = true;
+                psci_hvc = length >= 131 && (little(entry + 129, 2) & 3) == 3;
             } else if (sig4_equal(entry, "GTDT")) {
                 if (timer || length < 72 || little(entry + 64, 4) != 27 || (entry[68] & 3)) return false;
                 timer = true;
@@ -136,7 +151,9 @@ struct acpi_view {
                 pci = true;
             }
         }
-        return timer && gic && pci;
+        if (!timer || !gic || !pci || (topology.count > 1 && !psci_hvc)) return false;
+        if (cpus) *cpus = topology;
+        return true;
     }
 };
 }

@@ -35,6 +35,9 @@ Swift 6、macOS SDK、Virtualization.framework 与 codesign。运行 `make xew` 
 和 `./xew stop`。仅重编译示例时才需要包外的 Python、Clang 和 LLD。
 `make smoke_xew` 校验独立路径重建和 SDK 清单，在临时实例上复测交互、常驻终端重连与两种命令模式，
 并用 macOS `ditto` 将 ZIP 解到源码树外，核对首次工作盘、SDK 编译、运行及冷启动读回。
+多核验收使用 `python3 tests/xew_smp.py --output build/xew_smp_checks`，输出须指向新目录。
+脚本通过独立 SDK 编译定量计算程序，验证资源配置、内存页数、各核进入 EL0、
+跨进程并行、时钟和回收。用 `--cpus 1 2 3 4 4 1` 重复两端配置。
 只构建客体可调用 `python3 scripts/build_aarch64.py --platform apple_vz --trusted-virtio`。
 配置和使用见 [XEW](../tools/xew_macos/README.md)。
 

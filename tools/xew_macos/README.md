@@ -3,7 +3,24 @@
 # XEW · XOS Everywhere
 
 在 Apple Silicon Mac 的终端里运行 AArch64 XOS。后端为 Apple Virtualization.framework，
-使用 1 个虚拟 CPU、512 MiB 内存、UEFI、Virtio 控制台和独立工作盘。
+使用 UEFI、Virtio 控制台和独立工作盘。
+
+## CPU 和内存
+
+启动时默认使用宿主可用逻辑处理器，最多 4 核。默认每核 256 MiB，至少 512 MiB。
+可通过 `XEW_CPUS` 选择 1 到 4 核，通过 `XEW_MEMORY_MIB` 选择 512 到 2048 MiB
+之间的 64 MiB 整数倍。实际配置受宿主 VZ 上限约束。常驻实例在下一次启动时应用设置。
+
+```sh
+XEW_CPUS=4 XEW_MEMORY_MIB=2048 ./xew start
+./xew exec hello
+./xew stop
+XEW_CPUS=1 XEW_MEMORY_MIB=512 ./xew run
+```
+
+多个 XOS 进程可以并行运行。同一进程的线程共用一个调度核心。
+常驻 `exec` 仍按请求顺序执行，在 Xsh 中可用 `spawn-file` 并发启动多个程序。
+使用早期单核客体时请显式选择 1 核和 512 MiB。
 
 ## 使用独立包
 

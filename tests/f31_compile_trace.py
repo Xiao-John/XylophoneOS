@@ -84,26 +84,50 @@ def verify(folder, progress=None):
             name = stage['name'] + ('_serial.txt' if public else '_serial.log')
             units.extend(replay(report, stage, (folder / name).read_bytes()))
     require(units, 'no C++ compilation')
-    if progress:
-        delta = json.loads((progress / 'progress.json').read_bytes())
-        require(delta['previous_disk'] == report['disk_sha256'], 'different parent disk')
+    disk = report['disk_sha256']
+    prior = report['products']
+    for path in ([progress] if isinstance(progress, Path) else progress or []):
+        delta = json.loads((path / 'progress.json').read_bytes())
+        require(delta['previous_disk'] == disk, 'different parent disk')
+        require(re.fullmatch('[0-9a-f]{64}', delta['disk_sha256']) and delta['disk_sha256'] != disk,
+                'invalid next disk')
+        disk = delta['disk_sha256']
         stage = delta['stage']
-        require(stage['name'] == plan[done][0], 'unexpected next stage')
-        units.extend(replay(report, stage, (progress / (stage['name'] + '_serial.txt')).read_bytes()))
+        require(done < len(plan) and stage['name'].startswith('compile_')
+                and stage['name'] == plan[done][0], 'unexpected next stage')
+        units.extend(replay(report, stage, (path / (stage['name'] + '_serial.txt')).read_bytes()))
         objects = delta['objects']
         expected = {n for _, _, group in plan[:done + 1] for n in group if n.endswith('.o')}
         require(set(objects) == expected, 'incomplete object comparison')
         for key, obj in objects.items():
-            if key in report['products']:
-                require(obj['guest']['sha256'] == report['products'][key]['sha256'], 'prior object changed')
-            require(obj['guest']['stripped_sha256'] == obj['host_recipe']['stripped_sha256'],
-                    'host recipe mismatch')
+            guest = obj['guest']
+            if key in prior:
+                require(all(guest[k] == v for k, v in prior[key].items()), 'prior object changed')
+            for item in (guest, obj['host_recipe'], obj['bootstrap']):
+                for prefix in ('', 'stripped_'):
+                    size = item[prefix + 'bytes']
+                    require(type(size) is int and size > 0 and re.fullmatch('[0-9a-f]{64}', item[prefix + 'sha256']),
+                            'invalid object metadata')
+            stripped = ('stripped_sha256', 'stripped_bytes')
+            require(obj['recipe_matches_guest'] is True
+                    and all(guest[k] == obj['host_recipe'][k] for k in stripped), 'host recipe mismatch')
+            require(obj['bootstrap_matches_guest'] is all(guest[k] == obj['bootstrap'][k] for k in stripped),
+                    'inconsistent bootstrap comparison')
+            if 'bootstrap_id_offsets' in obj:
+                offsets = obj['bootstrap_id_offsets']
+                require(all(type(i) is int and 0 <= i <= guest['stripped_bytes'] - 16 for i in offsets)
+                        and offsets == sorted(set(offsets)) and bool(offsets) != obj['bootstrap_matches_guest']
+                        and obj['bootstrap_with_native_id_sha256'] == guest['stripped_sha256'],
+                        'invalid build ID substitution')
+        prior = {key: obj['guest'] for key, obj in objects.items()}
+        done += 1
     return units
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('checkpoint', type=Path)
-    parser.add_argument('--progress', type=Path)
+    parser.add_argument('--progress', type=Path, action='append',
+                        help='next synced compile checkpoint, repeat in build order')
     args = parser.parse_args()
     print('PASS', *verify(args.checkpoint, args.progress))

@@ -3,6 +3,7 @@
 """Regression cases for native compiler serial replay."""
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 from f31_compile_trace import replay, verify
@@ -14,6 +15,39 @@ class CompileTrace(unittest.TestCase):
 
     def test_baseline(self):
         self.assertEqual(verify(self.root), ['unit_00.o', 'unit_01.o'])
+
+    def test_ordered_checkpoints(self):
+        first = self.root.parent / 'f31_compile_1228'
+        second = self.root.parent / 'f31_core_1228'
+        units = [f'unit_{n:02d}.o' for n in range(6)]
+        self.assertEqual(verify(self.root, first), units[:4])
+        self.assertEqual(verify(self.root, [first, second]), units)
+        for paths in ([second], [first, first], [second, first]):
+            with self.subTest(paths=paths), self.assertRaisesRegex(PackageError, 'parent disk'):
+                verify(self.root, paths)
+
+    def test_invalid_successor(self):
+        first = self.root.parent / 'f31_compile_1228'
+        second = self.root.parent / 'f31_core_1228'
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            name = 'compile_0_2_serial.txt'
+            (folder / name).write_bytes((second / name).read_bytes())
+            for marker, mutate in (
+                    ('next disk', lambda d: d.update(disk_sha256=d['previous_disk'])),
+                    ('next stage', lambda d: d['stage'].update(name='compile_0_3')),
+                    ('prior object', lambda d: d['objects']['unit_02.o']['guest'].update(sha256='0' * 64)),
+                    ('incomplete object', lambda d: d['objects'].pop('unit_04.o')),
+                    ('host recipe', lambda d: d['objects']['unit_05.o']['host_recipe'].update(stripped_bytes=1)),
+                    ('metadata', lambda d: d['objects']['unit_05.o']['guest'].update(sha256='bad')),
+                    ('substitution', lambda d: d['objects']['unit_04.o'].update(bootstrap_id_offsets=[-1])),
+                    ('bootstrap', lambda d: d['objects']['unit_02.o'].update(bootstrap_matches_guest=True))):
+                with self.subTest(marker=marker):
+                    delta = json.loads((second / 'progress.json').read_bytes())
+                    mutate(delta)
+                    (folder / 'progress.json').write_text(json.dumps(delta))
+                    with self.assertRaisesRegex(PackageError, marker):
+                        verify(self.root, [first, folder])
 
     def test_mutated_trace(self):
         report = json.loads((self.root / 'checkpoint.json').read_bytes())

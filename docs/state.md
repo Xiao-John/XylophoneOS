@@ -1,5 +1,13 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-28 · XEW macOS 内存压力
+
+Apple VZ 客体 `70aaeadd26421c5e` 优先借出用户进程曾经用过的空闲段。
+借出 512 MiB 后客体映射脏页减少 511.7 MiB，驻留量保持 684.7 MiB。
+常驻控制器已监听系统内存压力。注入事件实测警告缩容与同代次唤醒，
+严重压力下空闲实例同步停机、VZ 进程退出、冷启动文件读回。
+[实测](reports/xew_pressure/README.md) · [工作记录](work_log/d5f4c19b_xew_memory_pressure.md)
+
 ## 2026-12-28 · XEW Virtio balloon
 
 Apple VZ 客体 `07e5da6b332cb38a` 已接入常驻在线调节和空闲借页。

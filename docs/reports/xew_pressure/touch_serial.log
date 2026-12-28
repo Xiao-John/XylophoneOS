@@ -1,0 +1,33 @@
+xew: Ctrl-] detaches this terminal. The VM keeps running.
+[files] ready hello.elf bytes=13304
+
+Welcome to Xshell | XylophoneOS
+AArch64 native   help: commands   trace on: diagnostics
+
+xsh> spawn-file /xew/touch
+[smp] event=user_enter cpu=6 pid=2
+xsh: started pid=5
+xsh> [smp] event=user_enter cpu=1 pid=5
+spawn-file /xew/touch
+xsh: started pid=6
+xsh> [smp] event=user_enter cpu=2 pid=6
+spawn-file /xew/touch
+[smp] event=user_enter cpu=9 pid=4
+xsh: started pid=7
+[smp] event=user_enter cpu=3 pid=7
+xsh> spawn-file /xew/touch
+touch done
+xsh: started pid=8
+xsh> [smp] event=user_enter cpu=5 pid=8
+wait 5
+touch done
+touch done
+xsh: program exited with status 0
+xsh> wait 6
+xsh: program exited with status 0
+xsh> wait 7
+xsh: program exited with status 0
+xsh> wait 8
+touch done
+xsh: program exited with status 0
+xsh> 

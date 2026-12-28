@@ -166,6 +166,7 @@ F09 存储后端记录：[f03281e5 — Files block backend and user-space modern
 | 611bd0f3 | `611bd0f3_xew_relocatable_apple_silicon_bundle.md` | XEW Apple Silicon 独立包、稀疏盘还原、解压后编译和冷启动读回 |
 | 1937c3ce | `1937c3ce_xew_resident_xsh_console_attachment.md` | XEW 常驻 Xsh 接入、编辑器重连、子进程交还与升级读回 |
 | 8b40de17 | [8b40de17_xew_virtio_balloon.md](8b40de17_xew_virtio_balloon.md) | XEW Virtio balloon、在线内存调节与宿主物理记账 |
+| d5f4c19b | [d5f4c19b_xew_memory_pressure.md](d5f4c19b_xew_memory_pressure.md) | XEW 借页选择、宿主脏页和内存压力响应 |
 | 7c240f86 | [7c240f86_xew_adaptive_resources_and_parallel_threads.md](7c240f86_xew_adaptive_resources_and_parallel_threads.md) | XEW 资源配置、同进程线程并行、空闲暂停与内存释放 |
 | cadf8421 | `cadf8421_xew_apple_silicon_smp.md` | XEW Apple Silicon 多核启动、进程调度与内存配置 |
 | ccabcbf0 | `ccabcbf0_xew_command_latency.md` | XEW 命令和终端延迟、有限重试与 Apple VZ 交叉实测 |

@@ -32,6 +32,18 @@ def sample(pid, start):
                 physical_bytes=info[9], started=info[10])
 
 
+def guest_mapping(pid):
+    # Retain just the aggregate row, without process paths or VM addresses.
+    output = subprocess.check_output(["vmmap", "-resident", str(pid)], text=True)
+    rows = [row.strip() for row in output.splitlines()
+            if re.match(r"^App-Specific Tag 1\s+1\.0G\s", row)]
+    require(len(rows) == 1, "missing or ambiguous 1 GiB VZ mapping")
+    fields = rows[0].split()
+    def mib(value):
+        return float(value[:-1]) * {"K": 1 / 1024, "M": 1, "G": 1024}[value[-1]]
+    return dict(row=rows[0], resident_mib=mib(fields[4]), dirty_mib=mib(fields[5]))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
@@ -71,12 +83,17 @@ def main():
                 require(transcript(0).count(b"touch done") == 4, "incomplete writes")
             invoke(env, "exec", "hello", stdout=b"hello from file\n")
             report["after_exit"] = sample(pid, start)
+            report["mapping_before"] = guest_mapping(pid)
             report["inflate"] = invoke(env, "memory", "512")[0].decode().strip()
             require("loan_pages=131072 " in report["inflate"], "short loan")
             report["samples"] = []
             for delay in (.2, 1, 4, 6):
                 time.sleep(delay)
                 report["samples"].append(sample(pid, start))
+            report["mapping_after"] = guest_mapping(pid)
+            delta = report["mapping_before"]["dirty_mib"] - report["mapping_after"]["dirty_mib"]
+            report["cleaned_mib"] = round(delta, 2)
+            require(delta > 448, f"insufficient backed memory reclaimed: {delta} MiB")
             report["deflate"] = invoke(env, "memory", "1024")[0].decode().strip()
             require("loan_pages=0 " in report["deflate"], "incomplete return")
             report["after_return"] = sample(pid, start)

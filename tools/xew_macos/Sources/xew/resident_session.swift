@@ -23,6 +23,10 @@ final class resident_session {
     private let idle_mib: UInt32
     private let idle_seconds: Int
     private let stop_on_idle: Bool
+    private let pressure_policy: String
+    private var pressure_source: DispatchSourceMemoryPressure?
+    private var pressure: DispatchSource.MemoryPressureEvent = .normal
+    private var pressure_handled = false
     private var idle_task: Task<Void, Never>?
     private var waiting: (control_request, control_peer)?
     private var stop_client: control_peer?
@@ -38,6 +42,10 @@ final class resident_session {
               (0...86400).contains(seconds) else { throw xew_error("invalid_config XEW_IDLE_SECONDS=0...86400") }
         guard let idle = UInt32(environment["XEW_IDLE_MEMORY_MIB"] ?? "512"),
               idle == 0 || (512...49152).contains(idle) else { throw xew_error("invalid_config XEW_IDLE_MEMORY_MIB") }
+        pressure_policy = environment["XEW_MEMORY_PRESSURE"] ?? "auto"
+        guard ["auto", "balloon", "off"].contains(pressure_policy) else {
+            throw xew_error("invalid_config XEW_MEMORY_PRESSURE=auto|balloon|off")
+        }
         idle_mib = idle
         idle_seconds = seconds
         console = try resident_console()
@@ -65,6 +73,7 @@ final class resident_session {
         }
         try server.listen()
         self.server = server
+        observe_pressure()
         phase = "running"
         schedule_rest()
         try FileHandle.standardOutput.write(contentsOf: Data("\(description)\n".utf8))
@@ -79,22 +88,71 @@ final class resident_session {
         }
     }
 
+    private func observe_pressure() {
+        guard pressure_policy != "off" else { return }
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.normal, .warning, .critical], queue: .main)
+        pressure_source = source
+        source.setEventHandler { [weak self] in
+            guard let self, let event = self.pressure_source?.data else { return }
+            self.pressure_changed(event)
+        }
+        source.activate()
+    }
+
+    private func pressure_changed(_ event: DispatchSource.MemoryPressureEvent) {
+        pressure = event.contains(.critical) ? .critical : event.contains(.warning) ? .warning : .normal
+        pressure_handled = false
+        schedule_rest()
+    }
+
+    private var release_instance: Bool { pressure == .critical && pressure_policy == "auto" }
+
     // Only sleep a parked agent. An attached or detached shell may have
     // background jobs, and input may still be on its way to the guest.
     private func schedule_rest() {
         idle_task?.cancel()
         idle_task = nil
-        guard idle_seconds > 0, phase == "running", active == nil, !console.capturing else { return }
-        let seconds = idle_seconds
+        guard let vm, active == nil, !console.capturing else { return }
+        let urgent = pressure != .normal && !pressure_handled &&
+            (release_instance || ((!stop_on_idle || idle_seconds == 0) && current_mib > 512 && !vm.machine.memoryBalloonDevices.isEmpty))
+        guard (phase == "running" && idle_seconds > 0) ||
+              (urgent && (phase == "running" || phase == "asleep")) else { return }
+        let seconds = urgent ? 1 : idle_seconds
         idle_task = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
-            self?.rest()
+            guard !Task.isCancelled, let self else { return }
+            if urgent && self.phase == "asleep" { self.reclaim_asleep() }
+            else { self.rest(urgent: urgent) }
+        }
+    }
+
+    // VZ needs a running guest to service either the balloon or Files sync.
+    // A request arriving during resume takes precedence over reclamation.
+    private func reclaim_asleep() {
+        guard let vm, vm.machine.canResume else { return }
+        phase = "waking"
+        vm.machine.resume { [weak self, weak vm] result in
+            guard let self, let vm, self.phase == "waking" else { return }
+            if case .failure(let error) = result {
+                self.phase = "asleep"
+                self.waiting?.1.respond(control_reply("virtualization_error \(error_summary(error))", 1))
+                self.waiting = nil
+            } else if self.waiting != nil {
+                self.restore_working_set(vm)
+            } else if self.pressure == .normal {
+                self.phase = "sleeping"
+                self.pause_idle(vm)
+            } else {
+                self.phase = "running"
+                self.rest(urgent: true)
+            }
+            vm.stop_if_ready()
         }
     }
 
     private func memory_status(_ vm: vm_session) -> String {
         let enabled = !vm.machine.memoryBalloonDevices.isEmpty
-        return "balloon=\(enabled ? "on" : "off") memory_mib=\(current_mib) maximum_mib=\(vm.maximum_mib) working_mib=\(working_mib) loan_pages=\((vm.maximum_mib - current_mib) * 256) free_before=\(free_before) free_after=\(free_after)"
+        return "balloon=\(enabled ? "on" : "off") memory_mib=\(current_mib) maximum_mib=\(vm.maximum_mib) working_mib=\(working_mib) loan_pages=\((vm.maximum_mib - current_mib) * 256) free_before=\(free_before) free_after=\(free_after) pressure=\(pressure.rawValue)"
     }
 
     private func resize(_ vm: vm_session, _ target: UInt32, then: @escaping () -> Void) {
@@ -129,17 +187,20 @@ final class resident_session {
         }
     }
 
-    private func rest() {
+    private func rest(urgent: Bool) {
         guard let vm, phase == "running", active == nil, !console.capturing else { return }
         guard !console.pending_input else { schedule_rest(); return }
-        if stop_on_idle {
+        if urgent { pressure_handled = true }
+        let should_stop = urgent ? release_instance : stop_on_idle
+        if should_stop {
             phase = "stopping"
             vm.sync_and_stop()
             return
         }
         guard vm.machine.canPause else { schedule_rest(); return }
         phase = "sleeping"
-        let target = idle_mib == 0 || vm.machine.memoryBalloonDevices.isEmpty ? current_mib : min(current_mib, idle_mib)
+        let limit: UInt32 = urgent ? 512 : idle_mib
+        let target = limit == 0 || vm.machine.memoryBalloonDevices.isEmpty ? current_mib : min(current_mib, limit)
         resize(vm, target) { [weak self, weak vm] in
             guard let self, let vm, self.phase == "sleeping" else { return }
             self.pause_idle(vm)
@@ -184,6 +245,7 @@ final class resident_session {
         resize(vm, working_mib) { [weak self, weak vm] in
             guard let self, let vm, self.phase == "waking" else { return }
             self.phase = "running"
+            self.pressure_handled = false
             self.schedule_rest()
             defer { vm.stop_if_ready() }
             guard let (next, peer) = self.waiting else { return }
@@ -377,6 +439,8 @@ final class resident_session {
 
     // Called after the VM and the machine file lock have been released.
     func complete(_ status: Int32) {
+        pressure_source?.cancel()
+        pressure_source = nil
         idle_task?.cancel()
         waiting?.1.respond(control_reply("agent_closed VM stopped", 125))
         waiting = nil

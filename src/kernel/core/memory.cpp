@@ -22,6 +22,19 @@ u32 firmware_count;
 u32 unique_user_pages, total_user_references;
 u32 managed_pages, free_page_count, allocated_page_count;
 u32 next_alloc_hint;
+// One hint per physical MiB. A final user release means at least one page
+// was backed. A cold hole in a sparse VM may have no host backing at all.
+u64 released_user[(max_managed_phys >> 20) / 64];
+u32 released_words;
+u64 cold_ceiling;
+void note_release(u64 physical, bool user) {
+    const u32 slot = static_cast<u32>(physical >> 20);
+    const u64 end = u64{slot + 1} << 20;
+    if (end > cold_ceiling) cold_ceiling = end;
+    if (!user) return;
+    released_user[slot / 64] |= u64{1} << (slot % 64);
+    if (released_words <= slot / 64) released_words = slot / 64 + 1;
+}
 u64 usable_bytes, managed_high, first_allocatable, metadata_bytes;
 i64 self_test_allocations = -1;
 constexpr u32 invalid_index = ~u32{0};
@@ -197,6 +210,9 @@ bool physical_range_overlaps_ram(u64 physical, u64 bytes) {
 
 void memory_init(const boot_info& info, const memory_region* regions) {
     bank_count = 0; firmware_count = 0;
+    for (auto& word : released_user) word = 0;
+    released_words = 0;
+    cold_ceiling = max_managed_phys;
     metadata_extent_count = 0; bitmap_bytes = 0;
     unique_user_pages = 0; total_user_references = 0;
     managed_pages = 0; free_page_count = 0; allocated_page_count = 0; next_alloc_hint = 0;
@@ -329,15 +345,32 @@ memory_result release_page(u64 physical) {
     if (index == invalid_index || !bit_test(bitmap_bytes, index) || user_reference(index))
         return memory_result::invalid;
     release_claim(index);
+    note_release(physical, false);
     return memory_result::none;
 }
-// Reserve a whole aligned MiB from the high end without touching its
+// Reserve a whole aligned MiB without touching its
 // contents. Ordinary allocation zeroes frames before their next use.
-memory_result lend_free_extent(u64 ceiling, u64* physical) {
+memory_result lend_free_extent(u64* physical) {
     constexpr u32 pages = 256;
     constexpr u64 bytes = pages * page_size;
     if (!physical || free_page_count < 32768 + pages || !allocation_budget(pages))
         return memory_result::out_of_memory;
+    // Hints never confer ownership. Recheck the complete physical range,
+    // including holes and any pages reallocated since the last release.
+    while (released_words) {
+        auto& word = released_user[released_words - 1];
+        if (!word) { --released_words; continue; }
+        const u32 bit = 63u - static_cast<u32>(__builtin_clzll(word));
+        word &= ~(u64{1} << bit);
+        const u64 base = u64{(released_words - 1) * 64 + bit} * bytes;
+        const u32 index = page_index(base);
+        if (index == invalid_index || page_index(base + bytes - page_size) != index + pages - 1 ||
+            find_page_by_usage(index, index + pages, true) != invalid_index) continue;
+        claim(index, pages, false);
+        *physical = base;
+        return memory_result::none;
+    }
+    const u64 ceiling = cold_ceiling;
     for (u32 i = bank_count; i; --i) {
         const auto& b = banks[i - 1];
         const u64 end = b.begin + u64{b.pages} * page_size;
@@ -347,6 +380,7 @@ memory_result lend_free_extent(u64 ceiling, u64* physical) {
             const u32 index = b.index + static_cast<u32>((cursor - b.begin) / page_size);
             if (find_page_by_usage(index, index + pages, true) != invalid_index) continue;
             claim(index, pages, false);
+            cold_ceiling = cursor;
             *physical = cursor;
             return memory_result::none;
         }
@@ -397,6 +431,7 @@ memory_result release_user_page(u64 physical) {
     --references; --total_user_references;
     if (!references) {
         --unique_user_pages;
+        note_release(physical, true);
         release_claim(index);
     }
     return memory_result::none;

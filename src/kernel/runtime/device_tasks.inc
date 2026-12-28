@@ -191,8 +191,7 @@ i64 device_extent(u64 token, bool lend, device_output& out) {
     if (lend) {
         if (loan_count == 49152) return device_resources;
         u64 base;
-        const u64 ceiling = loan_count ? u64{loans[loan_count - 1]} << 20 : max_managed_phys;
-        if (lend_free_extent(ceiling, &base) != memory_result::none) return device_resources;
+        if (lend_free_extent(&base) != memory_result::none) return device_resources;
         loans[loan_count++] = static_cast<u32>(base >> 20);
         out.offset = base;
         out.length = 1ull << 20;

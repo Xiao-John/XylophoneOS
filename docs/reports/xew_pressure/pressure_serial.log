@@ -1,0 +1,11 @@
+xew: Ctrl-] detaches this terminal. The VM keeps running.
+[smp] event=user_enter cpu=7 pid=2
+[files] ready hello.elf bytes=13304
+
+Welcome to Xshell | XylophoneOS
+AArch64 native   help: commands   trace on: diagnostics
+
+xsh> [smp] event=user_enter cpu=9 pid=2
+stats
+[resources] free=251878 tasks=4 completions=0
+xsh> 

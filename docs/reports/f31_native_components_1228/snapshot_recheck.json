@@ -1,0 +1,8 @@
+{
+  "output": "PASS components 2bec1d71b39e82400b6b2985aa7696e8d0d97b73 e1eb5cc5f4089db7 3203 verified sources",
+  "runner_sha256": "f4ce81ced4e23df9303d6c812b88ba50935b16b80a0a27938396a31ad8612add",
+  "scope": "--system fresh source export verification",
+  "source_files_verified": 3203,
+  "source_sha256": "e1eb5cc5f4089db76e0a46b4749cb15d027116a836eaf8132560cde5d1787697",
+  "system_manifest_sha256": "e1cd620001526f3cbd895eaa31e621ea6e0cbfebe06fae3e372212b466fafe3b"
+}

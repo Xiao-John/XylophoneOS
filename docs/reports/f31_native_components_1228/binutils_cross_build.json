@@ -1,0 +1,70 @@
+{
+  "system": {
+    "build_id": "b0e0576d66bdbb10",
+    "iso_sha256": "35e415d0ca18b25e952e366d4b736938259b53e8f5ba300c90643754123d53a3",
+    "sdk_manifest_sha256": "1725a1a43c526ac3daa80c8f91947741387a607273fa448e1a29caf01f7624d8",
+    "source_sha256": "b0e0576d66bdbb103697b10068ca70c495eceec0d488ebc791b480f578d1ac86",
+    "system_manifest_sha256": "ce9c9aeb471976ad65e6552a512a1bf00ad76440edd4bc55effc9c054c4ae01f"
+  },
+  "tools": {
+    "builder_sha256": "7d121cd7582b33fdfe2e0d5d79f51f3961fde02707b5add555d9d54d8f25b375",
+    "elf_checker_sha256": "ff357fdbce0150297904e54a0bd40cec44d057b8bc8b3a3230a4881aa8afcb12",
+    "manifest_sha256": "1fc924bb52438586b6e9ea78215f39e256d59edbba484fc6727190160a020432",
+    "sdk_inputs": {
+      "crt0_posix.o": "ae1b634b195299ec632b47cb2e97662a134138bf6be761f5080cc84709ade010",
+      "lib/libc.a": "283fa07ad205c80af92e955a91da027435d8a8a90cb7e27933f57925cc5baa22",
+      "lib/libm.a": "4cfdd6324f6776d025923ee369fad51236a9ee5730c8143a6b3b03b963eefd80",
+      "lib/libxos.a": "3eca417b647ad13f4c94c45a62509faa17e0aebf0a680792ce74ed907ef77892",
+      "lib/libxos_loader.a": "58cda0639d73cc07b521c7d71b2a23411e216652515b0381a30d2da85a8f64c4",
+      "user.ld": "c7e1f0da8040f873336f211aa52b8f56b374ce447d4defed89934602c58dc0bc"
+    },
+    "source_sha256": "154ab23b60070e8f27013c22977f1129425d67d1e8acd6e13010e617811e4cff",
+    "tools": {
+      "ar": {
+        "path": "usr/bin/x86_64-elf-ar",
+        "sha256": "91476cbf8afa52f6af0f2328f0b21535e5778c0c763f4a280f41e33e00fecca5",
+        "upstream_version": "2.47"
+      },
+      "as": {
+        "path": "usr/bin/x86_64-elf-as",
+        "sha256": "35a1482c80841a38781cbc275bfcf672b09775276c545d688695b8e2cff1d1e6",
+        "upstream_version": "2.47"
+      },
+      "ld": {
+        "path": "usr/bin/x86_64-elf-ld",
+        "sha256": "47bd7379d1cf79d5d0343d139540e575d32f71e3b69de7f30a153b01221f3c9e",
+        "upstream_version": "2.47"
+      },
+      "nm": {
+        "path": "usr/bin/x86_64-elf-nm",
+        "sha256": "03fc0baa509061ed69afe6f8f77e70438d5e7470f7e1481b268e5ce97e655bb9",
+        "upstream_version": "2.47"
+      },
+      "objcopy": {
+        "path": "usr/bin/x86_64-elf-objcopy",
+        "sha256": "310f59b97bde78f8e173e4809e7f7932ba954e7eee5e2ac8a35676a65f188f98",
+        "upstream_version": "2.47"
+      },
+      "objdump": {
+        "path": "usr/bin/x86_64-elf-objdump",
+        "sha256": "a10a1d76436490460c37c73426f1311b46bafa64b0e6b3f77128b80010109fb8",
+        "upstream_version": "2.47"
+      },
+      "ranlib": {
+        "path": "usr/bin/x86_64-elf-ranlib",
+        "sha256": "ef2bcc26695e79f11129e32c4e7bafac30c193e0999eaacf83886390985c5a7e",
+        "upstream_version": "2.47"
+      },
+      "readelf": {
+        "path": "usr/bin/x86_64-elf-readelf",
+        "sha256": "3c502794a035a2f00827690980c09ca0503a0efdc8b0c6fda66ed18652e8cd92",
+        "upstream_version": "2.47"
+      },
+      "strip": {
+        "path": "usr/bin/x86_64-elf-strip",
+        "sha256": "774845929789771ccdd5fcc926e00e8ef83dce81b9a1456514803571659610ca",
+        "upstream_version": "2.47"
+      }
+    }
+  }
+}

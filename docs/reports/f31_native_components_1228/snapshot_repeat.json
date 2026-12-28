@@ -1,0 +1,33 @@
+{
+  "build_id": "e1eb5cc5f4089db7",
+  "compared": {
+    "kernel_boot.elf": {
+      "equal": true,
+      "original": "8e123b4093a61a2bd8fa597b32bf754df95654f41674f2885eab4db65888b2a4",
+      "repeat": "8e123b4093a61a2bd8fa597b32bf754df95654f41674f2885eab4db65888b2a4"
+    },
+    "sdk/lib/libxos.a": {
+      "equal": true,
+      "original": "3eca417b647ad13f4c94c45a62509faa17e0aebf0a680792ce74ed907ef77892",
+      "repeat": "3eca417b647ad13f4c94c45a62509faa17e0aebf0a680792ce74ed907ef77892"
+    },
+    "sdk/lib/libxos_loader.a": {
+      "equal": true,
+      "original": "58cda0639d73cc07b521c7d71b2a23411e216652515b0381a30d2da85a8f64c4",
+      "repeat": "58cda0639d73cc07b521c7d71b2a23411e216652515b0381a30d2da85a8f64c4"
+    },
+    "sdk/manifest.json": {
+      "equal": false,
+      "original": "a0630076ec12a172098093f9cb7057ffe8a15c819b5074bc1fe2e9e30a268239",
+      "repeat": "4ecced5f81da138da8c3e36eada41952acf4d1175f3f3bce078eba76132254f5"
+    },
+    "xos-install.iso": {
+      "equal": true,
+      "original": "e55d7065fd9af2309a460b616835287a1613f54d2c4493f8a9fd3fa15be0d22b",
+      "repeat": "e55d7065fd9af2309a460b616835287a1613f54d2c4493f8a9fd3fa15be0d22b"
+    }
+  },
+  "runner_sha256": "fc604b547fe647d392b946f82d3c0e298cfd6744ea0e18bd25e36c1fd7c589c2",
+  "source_sha256": "e1eb5cc5f4089db76e0a46b4749cb15d027116a836eaf8132560cde5d1787697",
+  "sources": 3203
+}

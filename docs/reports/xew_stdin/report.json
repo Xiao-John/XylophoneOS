@@ -1,0 +1,729 @@
+{
+  "system": {
+    "profile": "apple_vz_aarch64_v1",
+    "build_id": "70945694ec042836",
+    "binary": "96c02e1e3dcf38257b32649778d5a862c7cb528e4defc08ab792863abc2d3e45",
+    "host_manifest": "4c647a04ad21f12e481ea51edb402c31a13fa5da38c0d5188ffa8d2420435b4a",
+    "tools": {
+      "macos_sdk": "27.3",
+      "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+      "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+    },
+    "macos": "27.3",
+    "os_build": "26C62",
+    "runners": {
+      "xew_macos_smoke.py": "626936d2dca1a84aa663653c4c18e0f81da3096198693a4056a231986b68154c",
+      "xew_agent_checks.py": "7061c3d5f38f391cc5696663f61c22ead523378356346f573d378621f3b92d38",
+      "xew_resident_checks.py": "baff892bbd7bd76587eec5a28a0924e8d2c6a39071266920285d03a3545863fa",
+      "xew_console_checks.py": "4e64e3ae8c2f0b355e10e0dc5b6eafe21338f2f7df266f186f6664911bdc8459",
+      "xew_stdin_checks.py": "8e602e4113a8ffc3f1eb23555b89b17e35f81c8687b798d9f7b87fd202d39515",
+      "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+      "f22_demand_zero_guest.py": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+      "aarch64_boot_smoke.py": "463103c51249c874964d327f1b8e75254a18a80561e2d8ffb21ed3fe76da13d7",
+      "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+      "shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+      "work_disk.py": "93dcccf4c46a6479f062df8572ee06a103d0c81b2894710d72e998ca5630879b"
+    },
+    "sdk": "2a5235e85756bd2705f11e9e9e5e43338ae0a3c8153ba4c8dd9b5827c44026da",
+    "manifest": "8f49eaa5ed91cac0ef0f553cbdc785b8f6c6468f211ae918a64fadd95ec01159",
+    "esp": "5ec717cfa51a0040f69038463d33dff48bad2e508c80e766deaa4ecc14dc8fc6",
+    "efi": "34871c1d1746b16df9137a2cc2ee5ec5756da38f90c5f6699cb8c865b5c9c144",
+    "kernel": "9455bbe4bd77b6b1cde66b7005c54d639d413cd926e1115a366bb7f127bc61f3",
+    "disk_template": "a8ca3fbecd2c9d1e66630c26ecaaccc2710ea7ab8ad6406e4da84e3108f0a372",
+    "cat": "f0a3c8397998db992223d12a2ab5389d21b33a6367e58b8e3edfd316183fd23f",
+    "virtualization_entitlement": true
+  },
+  "status": "passed",
+  "checks": [
+    {
+      "name": "identity_config_aliases_and_partial_instance",
+      "status": "passed"
+    },
+    {
+      "name": "command_validation_before_provisioning",
+      "status": "passed"
+    },
+    {
+      "name": "stdin_size_argv_and_read_errors_before_provisioning",
+      "status": "passed"
+    },
+    {
+      "name": "first_run_tty_paste_busy_ctrl_bracket_and_restore",
+      "status": "passed"
+    },
+    {
+      "name": "agent_identity_argv_streams_and_exit",
+      "status": "passed"
+    },
+    {
+      "name": "sdk_child_authority_eof_reap_back_pressure_and_fault",
+      "status": "passed"
+    },
+    {
+      "name": "binary_limit_empty_replace_and_absent_export",
+      "status": "passed"
+    },
+    {
+      "name": "running_sigterm_deadline_and_reopen",
+      "status": "passed"
+    },
+    {
+      "name": "xypm_recovery_blocks_launch_and_transfers",
+      "status": "passed"
+    },
+    {
+      "name": "isolated_resident_idle_pause_resume_and_graceful_stop",
+      "status": "passed"
+    },
+    {
+      "name": "recovery_blocks_console_and_preserves_running_agent",
+      "status": "passed"
+    },
+    {
+      "name": "resident_ordering_74_reaps_maximum_file_and_cold_readback",
+      "status": "passed"
+    },
+    {
+      "name": "stale_generation_busy_force_client_loss_and_reopen",
+      "status": "passed"
+    },
+    {
+      "name": "crash_record_stale_socket_recovery_and_later_sync",
+      "status": "passed"
+    },
+    {
+      "name": "stdin_cold_binary_default_eof_empty_launch_and_fault",
+      "status": "passed"
+    },
+    {
+      "name": "stdin_resident_full_frame_three_pipes_early_close_and_reuse",
+      "status": "passed"
+    },
+    {
+      "name": "stdin_unread_pipe_deadline_and_reopen",
+      "status": "passed"
+    },
+    {
+      "name": "attach_exclusive_tty_partial_line_history_and_same_generation",
+      "status": "passed"
+    },
+    {
+      "name": "editor_utf8_draft_reconnect_busy_stop_and_signal_restore",
+      "status": "passed"
+    },
+    {
+      "name": "foreground_escape_background_wait_sync_and_cold_readback",
+      "status": "passed"
+    },
+    {
+      "name": "console_force_disconnect_restore_and_reopen",
+      "status": "passed"
+    },
+    {
+      "name": "agent_file_read_by_interactive_xsh",
+      "status": "passed"
+    },
+    {
+      "name": "el0_preemption_ipc_context_and_isolation",
+      "spinner_ticks": [
+        32,
+        39
+      ],
+      "live_pids": [
+        2,
+        7,
+        8,
+        9
+      ],
+      "resources": [
+        121272,
+        4,
+        0
+      ],
+      "probe_reclaim_trace": true,
+      "status": "passed"
+    },
+    {
+      "name": "process_loader_wait_faults_and_reap",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "elf_rejections": 4,
+      "isolated_faults": 3,
+      "pressure_pages": 65536,
+      "killed_pid": 91,
+      "foreground_cancelled": true,
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "reject_unassigned_svc",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "relocated_sdk",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "realtime_ns": 1798375041520000000,
+      "host_start_ns": 1798375039856665000,
+      "host_end_ns": 1798375042450521000,
+      "flushes": 14,
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "indirect_branch_preemption",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "mixed_tls_alignment_and_worker_reuse",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "demand_zero_basic",
+      "mode": "basic",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_CPU_OK",
+        "F22_DEMAND_COPYIN_OK",
+        "F22_DEMAND_COPYOUT_OK",
+        "F22_DEMAND_BAD_TAIL_OK",
+        "F22_DEMAND_LIFECYCLE_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_budget",
+      "mode": "budget",
+      "entrance": "exec-driver",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_BUDGET_ROLLBACK_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_wait_word",
+      "mode": "wait_word",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_WAIT_WORD_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_fork",
+      "mode": "fork",
+      "entrance": "exec-driver",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "exit_code": 0,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FORK_OK"
+      ]
+    },
+    {
+      "name": "demand_zero_fault_read_only",
+      "mode": "fault_read_only",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_READ_ONLY"
+      ]
+    },
+    {
+      "name": "demand_zero_fault_nx",
+      "mode": "fault_nx",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_NX"
+      ]
+    },
+    {
+      "name": "demand_zero_fault_decommit",
+      "mode": "fault_decommit",
+      "entrance": "exec-file",
+      "status": "passed",
+      "resources_before": [
+        121294,
+        3,
+        0
+      ],
+      "vector": 14,
+      "address": 17592186044416,
+      "resources_after": [
+        121294,
+        3,
+        0
+      ],
+      "markers": [
+        "F22_DEMAND_FAULT_DECOMMIT"
+      ]
+    },
+    {
+      "name": "cold_restart_and_relaunch",
+      "status": "passed",
+      "before": [
+        121294,
+        3,
+        0
+      ],
+      "realtime_ns": 1798375051040000000,
+      "host_start_ns": 1798375049699701000,
+      "host_end_ns": 1798375052630231000,
+      "flushes": 16,
+      "after": [
+        121294,
+        3,
+        0
+      ]
+    }
+  ],
+  "programs": {
+    "native": {
+      "source": "a127212402ce1c9d29414372fa3bea7b88d39949d8d54c298d5056e867ea10c4",
+      "elf": "57f4c14b06de7515fb9ed4e9ebe9460e9e3b90c69f937e8ba4dd9c2054873908"
+    },
+    "indirect": {
+      "source": "5efc5a8c05f2fb732a7f4544422b5da8f5df86b04ad073d0e527210def931d3c",
+      "elf": "85461a81d4fbdb6c39689d761351182aa09ad0278a0b509bb83fe42997f27697"
+    },
+    "layout": {
+      "source": "fc5814570e577551d61fd9a74c866cdb5f148bf10102665003f4fdb7d9c9ce67",
+      "elf": "cf90ad7d46cbbfbd1064a8a794cd10b6521a373a24b6b4c9a7541820a64c3640"
+    },
+    "demand": {
+      "source": "0a57fef94bf84889abfa12cdc2f593f12ac2d3fd9b52ce55974bac65d902fc15",
+      "elf": "3de89ccc3e448c4effb5d985d8f0cebe3d272497891aa76b1c91649ab1189136"
+    },
+    "command": {
+      "source": "a2ff2d4caca5b1139d6b0df309337c04debfa9b189bb4834bc066039b62f6f9e",
+      "elf": "c8fa115efb81103460028a5451aa436f93aec02ee2693ee153f45baff218643f"
+    }
+  },
+  "local_rejections": 22,
+  "terminal_exit": "generation=9173F8D8-7929-4E44-A0B1-1C110465EDA2 mode=interactive reason=forced_stop sync=unconfirmed vm_status=130 time_ns=78760287382250",
+  "stdin": {
+    "commands": [
+      {
+        "name": "cold_binary",
+        "redirected": true,
+        "exit": 0,
+        "elapsed_ms": 1198,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stdout_bytes": 61440,
+        "stdout_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "default_eof",
+        "redirected": false,
+        "exit": 0,
+        "elapsed_ms": 1184,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stdout_bytes": 0,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "empty",
+        "redirected": true,
+        "exit": 0,
+        "elapsed_ms": 1065,
+        "stdin_bytes": 0,
+        "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_bytes": 0,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "missing",
+        "redirected": true,
+        "exit": 127,
+        "elapsed_ms": 1310,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stdout_bytes": 0,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_bytes": 25,
+        "stderr_sha256": "f987554ddc1598321513a3dc7aa037ad2891fbc6c4c107294befd49e2ab7fed0",
+        "status": "passed"
+      },
+      {
+        "name": "fault",
+        "redirected": true,
+        "exit": 126,
+        "elapsed_ms": 877,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stdout_bytes": 33,
+        "stdout_sha256": "30136c2cfca9b81d3e3873aa97193aaa0817a38a1a875043fc7683c19a098d25",
+        "stderr_bytes": 40,
+        "stderr_sha256": "7b120bbc0ceaa65f5b9fdb01360a52daeac4b1374f30a136d7696ecdb7c2a734",
+        "status": "passed"
+      },
+      {
+        "name": "maximum_frame",
+        "redirected": true,
+        "exit": 0,
+        "elapsed_ms": 432,
+        "stdin_bytes": 60905,
+        "stdin_sha256": "599ed6e12e004f4af3dfed8d63a9eb5adf8e9339818974edd5ffdc9a0e88e246",
+        "stdout_bytes": 0,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "resident_1",
+        "redirected": true,
+        "exit": 0,
+        "elapsed_ms": 191,
+        "stdin_bytes": 1,
+        "stdin_sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+        "stdout_bytes": 1,
+        "stdout_sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "resident_4095",
+        "redirected": true,
+        "exit": 0,
+        "elapsed_ms": 189,
+        "stdin_bytes": 4095,
+        "stdin_sha256": "02eb925ab7d50a3333adc330ce64d365f863e21a4c9605b5455211c65f600cb1",
+        "stdout_bytes": 4095,
+        "stdout_sha256": "02eb925ab7d50a3333adc330ce64d365f863e21a4c9605b5455211c65f600cb1",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "resident_4096",
+        "redirected": true,
+        "exit": 0,
+        "elapsed_ms": 196,
+        "stdin_bytes": 4096,
+        "stdin_sha256": "c8f5d0341d54d951a71b136e6e2afcb14d11ed8489a7ae126a8fee0df6ecf193",
+        "stdout_bytes": 4096,
+        "stdout_sha256": "c8f5d0341d54d951a71b136e6e2afcb14d11ed8489a7ae126a8fee0df6ecf193",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "resident_4097",
+        "redirected": true,
+        "exit": 0,
+        "elapsed_ms": 284,
+        "stdin_bytes": 4097,
+        "stdin_sha256": "1e973d029df2b2c66cb42a942c5edb45966f02abaff29fe99410e44d271d0efc",
+        "stdout_bytes": 4097,
+        "stdout_sha256": "1e973d029df2b2c66cb42a942c5edb45966f02abaff29fe99410e44d271d0efc",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "resident_61440",
+        "redirected": true,
+        "exit": 0,
+        "elapsed_ms": 663,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stdout_bytes": 61440,
+        "stdout_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "all_ff",
+        "redirected": true,
+        "exit": 0,
+        "elapsed_ms": 458,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "b8950b5aa548301df35d9f33f872c439c35067b8c8a6510093271c88d1972fcd",
+        "stdout_bytes": 61440,
+        "stdout_sha256": "b8950b5aa548301df35d9f33f872c439c35067b8c8a6510093271c88d1972fcd",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "alternating_pipes",
+        "redirected": true,
+        "exit": 23,
+        "elapsed_ms": 600,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stdout_bytes": 32752,
+        "stdout_sha256": "cd93f582d8f5776f4c05e72e36b0ec4b07ae1e8348d9fb12d487732cbc230c13",
+        "stderr_bytes": 32752,
+        "stderr_sha256": "cd93f582d8f5776f4c05e72e36b0ec4b07ae1e8348d9fb12d487732cbc230c13",
+        "status": "passed"
+      },
+      {
+        "name": "child_closed",
+        "redirected": true,
+        "exit": 37,
+        "elapsed_ms": 288,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stdout_bytes": 8193,
+        "stdout_sha256": "db8e82fcacaeceb336ecb8be90fad31da698c72a6c10fd1ea68a2e5874b78b17",
+        "stderr_bytes": 13,
+        "stderr_sha256": "d42d2ff04e09ebc044057dc29a6934cd2df11250c117e0721d70f798c66dbebc",
+        "status": "passed"
+      },
+      {
+        "name": "output_limit",
+        "redirected": true,
+        "exit": 125,
+        "elapsed_ms": 467,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stdout_bytes": 0,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_bytes": 24,
+        "stderr_sha256": "ab4056472ea8d579cce907c28a9bcd91d8e74799f9b64e910b9bd0ba033c9cfa",
+        "status": "passed"
+      },
+      {
+        "name": "literal_name",
+        "redirected": false,
+        "exit": 0,
+        "elapsed_ms": 196,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stdout_bytes": 16,
+        "stdout_sha256": "5688f2dd7d1560e1c6f3797a3260488fd7cac979beccb64d7e69e22895d0dfba",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      },
+      {
+        "name": "literal_name_redirected",
+        "redirected": true,
+        "exit": 0,
+        "elapsed_ms": 305,
+        "stdin_bytes": 61440,
+        "stdin_sha256": "bbea17f92768ba8c2f4e1ff38b978c89e20392ef5e41754a0ea79e022d5a1378",
+        "stdout_bytes": 16,
+        "stdout_sha256": "5688f2dd7d1560e1c6f3797a3260488fd7cac979beccb64d7e69e22895d0dfba",
+        "stderr_bytes": 0,
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "passed"
+      }
+    ],
+    "wide_limit": 60905,
+    "cold_exit": "generation=5A04C876-2AC1-4E0E-808C-6FB169C3230E mode=command reason=agent_stop sync=confirmed vm_status=0 time_ns=78871327829375",
+    "generation": "6184E5C5-D18C-4F3D-94FD-D0E5A8B46466",
+    "resident_exit": "generation=6184E5C5-D18C-4F3D-94FD-D0E5A8B46466 mode=resident reason=agent_stop sync=confirmed vm_status=0 time_ns=78881686680083",
+    "timeout_trace": "stdin_timeout_serial.log",
+    "timeout_exit": "generation=9506520D-025D-4A24-A0B9-C7AEA8A6C4CD mode=command reason=channel_failure sync=unconfirmed vm_status=125 time_ns=78912562557000"
+  },
+  "resident": {
+    "idle_ms": 59860,
+    "cold_hello": {
+      "samples_ms": [
+        988.92,
+        1181.54,
+        1069.74,
+        1050.19,
+        952.53
+      ],
+      "median_ms": 1050.19
+    },
+    "resident_hello": {
+      "samples_ms": [
+        250.6,
+        256.55,
+        262.58,
+        215.3,
+        251.35
+      ],
+      "median_ms": 251.35
+    },
+    "children_started_and_reaped": 74,
+    "first_and_last_pid": [
+      5,
+      78
+    ]
+  },
+  "boots": [
+    {
+      "name": "terminal",
+      "status": "passed",
+      "tty": true,
+      "pci_instances": [
+        49,
+        57,
+        41
+      ],
+      "exit": 130
+    },
+    {
+      "name": "install",
+      "status": "passed",
+      "tty": false,
+      "pci_instances": [
+        49,
+        57,
+        41
+      ],
+      "exit": 143
+    },
+    {
+      "name": "execute",
+      "status": "passed",
+      "tty": false,
+      "pci_instances": [
+        49,
+        57,
+        41
+      ],
+      "exit": 143
+    },
+    {
+      "name": "restart",
+      "status": "passed",
+      "tty": false,
+      "pci_instances": [
+        49,
+        57,
+        41
+      ],
+      "exit": 143
+    }
+  ],
+  "console": {
+    "free_before": 121131,
+    "free_after": 121131,
+    "saved_sha256": "0a9fad953927fdc6dc289e8dcaea2e128cc8610884a012f1f60c034912065206",
+    "cold_sha256": "0a9fad953927fdc6dc289e8dcaea2e128cc8610884a012f1f60c034912065206",
+    "exit": "generation=52D60D72-671F-41C0-B328-BCBB526EB1D6 mode=resident reason=agent_stop sync=confirmed vm_status=0 time_ns=78919552520208",
+    "forced_exit": "generation=682191FA-83CE-4C1D-A5B5-4524DCFE84A0 mode=resident reason=forced_stop sync=unconfirmed vm_status=143 time_ns=78921147864750"
+  }
+}

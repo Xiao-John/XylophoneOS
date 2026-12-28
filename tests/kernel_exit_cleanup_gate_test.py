@@ -14,14 +14,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', type=Path, default=ROOT / 'src/kernel/arch/x86_64/tasks.cpp')
+    parser.add_argument('--source', type=Path, default=ROOT / 'src/kernel/runtime/tasks.cpp')
     args = parser.parse_args()
     source = args.source.read_text()
     body = definition(source, 'case sys_process_begin_exit: {')
     fork_admission = definition(source, 'bool fork_admission_open(')
     for signature in ('i64 prepare_fork(', 'case sys_process_fork_commit: {'):
         gate = definition(source, signature)
-        if '!fork_admission_open(*current)' not in gate:
+        if '!fork_admission_open(*active_process())' not in gate:
             raise AssertionError('fork path must check parent admission: ' + signature)
     dispatch = ('i64 dispatch(u64 first, u64 second = 0) {\n'
                 'i64 result = process_error_invalid;\n'

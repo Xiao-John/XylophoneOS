@@ -91,8 +91,11 @@ FRESULT injected_write(FIL* file, const void* buffer, UINT length, UINT* written
 
 xos::file_session_info kernel_sessions[xos::file::max_sessions];
 xos::process_guard_info kernel_guard;
-#ifndef xos_file_fixture_external_syscall
 namespace xos::sdk {
+// The simulated system uses x86-64 images even when the test host is ARM.
+// Clients can replace the syscall transport while sharing the Files target.
+u16 target_elf_machine() { return elf::machine_x86_64; }
+#ifndef xos_file_fixture_external_syscall
 i64 syscall(u64 number, u64 first, u64 second, u64) {
     if (number == sys_process_guard) {
         *reinterpret_cast<process_guard_info*>(second) = kernel_guard;
@@ -103,8 +106,8 @@ i64 syscall(u64 number, u64 first, u64 second, u64) {
     }
     return 0;
 }
-}
 #endif
+}
 
 namespace {
 using namespace xos;

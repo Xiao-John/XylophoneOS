@@ -9,6 +9,11 @@ name: Open PR combination validation
       - 'src/kernel/platform/pc/pci.cpp'
       - 'src/kernel/core/io_permission_mailbox.hpp'
       - 'src/user/services/files.cpp'
+      - 'tests/file_semantics.py'
+      - 'tests/file_identity_host.py'
+      - 'tests/file_recovery_faults.py'
+      - 'tests/fixtures/file_semantics/**'
+      - 'tests/fixtures/recovery/recovery_faults.cpp'
       - 'src/user/audio/pcm_core.*'
       - 'src/user/pumpkin/native_ipc.cpp'
   push:
@@ -45,6 +50,8 @@ jobs:
       - name: Files and bounded application services
         run: |
           python3 tests/file_semantics.py
+          python3 tests/file_identity_host.py
+          python3 tests/file_recovery_faults.py
           python3 tests/pcm_core_host.py
           python3 tests/pumpkin_daemon_loop_host.py --sanitize
       - name: Combined performance, desktop and source-lock regressions

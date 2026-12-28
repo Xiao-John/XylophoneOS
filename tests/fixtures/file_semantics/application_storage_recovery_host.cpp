@@ -122,6 +122,8 @@ i64 syscall(u64 number, u64 first, u64 second, u64) {
 }
 extern "C" void xos_file_session_lock() { check(!lock_depth++, "one SDK session lock"); }
 extern "C" void xos_file_session_unlock() { check(lock_depth-- == 1, "release SDK session lock"); }
+// Mach-O needs the fallback symbol. Only the full session exchange is valid here.
+extern "C" xos::u32 xos_file_request_id() { std::abort(); }
 extern "C" xos::i64 xos_file_session_lock_until(xos::u64 deadline) {
     check(deadline == 1000, "finite recovery deadline enters lock"); xos_file_session_lock(); return 0;
 }

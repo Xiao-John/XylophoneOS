@@ -33,15 +33,15 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--sanitize", action="store_true")
     args = parser.parse_args()
-    source_path = ROOT / "src/kernel/arch/x86_64/tasks.cpp"
+    source_path = ROOT / "src/kernel/runtime/tasks.cpp"
     source = source_path.read_text()
     constants = "\n".join(re.search(r"constexpr u32 " + name + r" = [^;]+;", source).group()
                           for name in ("process_capacity", "system_thread_capacity", "max_endpoints", "file_message_bytes")) + "\n"
     records = constants + "\n".join(definition(source, name).rstrip() + ";"
         for name in ("enum class task_state", "struct stdio_route", "struct pipe_reference",
                      "struct ipc_v1_delegation_permission", "struct vm2_release_transaction",
-                     "struct process_record", "struct endpoint_record", "struct ipc_name_record",
-                     "struct thread_record"))
+                     "struct process_record {", "struct endpoint_record", "struct ipc_name_record",
+                     "struct thread_record :"))
     functions = "\n".join(definition(source, signature) for signature in (
         "char state_label(const process_record& task) {",
         "endpoint_record* endpoint_for(u64 handle) {", "process_record* task_by_pid(u64 pid) {",
@@ -50,7 +50,7 @@ def main():
     dispatch = """
 i64 observe_call(interrupt_frame& frame) {
     i64 result = static_cast<i64>(observe_native::result::invalid);
-    switch (frame.rax) {
+    switch (frame.result) {
 """ + definition(source, "case sys_observe: {").replace("frame->", "frame.") + """
     }
     return result;

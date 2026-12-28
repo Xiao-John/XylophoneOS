@@ -1,0 +1,2324 @@
+{
+  "domain_1": {
+    "activity_wait_cpus": [
+      0
+    ],
+    "baseline_free_pages_tasks_completions": [
+      129366,
+      3,
+      1
+    ],
+    "build_id": "0ecae54bd3606f7f",
+    "cases": [
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe ",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/copy_roundtrip normal",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/native_bypass killed",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/bad_stack killed",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/pages_tls pages_tls",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/write_exit timeout",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/write_exit broker_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/write_exit controller_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_main_first",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_auto_abort",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_broker_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_controller_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_timeout",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_revoke",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_group_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_final_status",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_normal",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_timeout",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_unmap",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_protect",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_broker_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_controller_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_multi",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm",
+        "status": "passed_first_attempt"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_read_fault",
+        "status": "passed_first_attempt"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_none_fault",
+        "status": "passed_first_attempt"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_unmap_fault",
+        "status": "passed_first_attempt"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/context_frames context_frames",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_interrupt_first",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_wake_first",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_delay_timeout",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_delay_interrupt",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_delay_broker_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_update",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_update_same",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_update_interrupt",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/shared_pages shared_pages",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/shared_pages shared_pages_write_fault",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/shared_pages shared_pages_none_fault",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/shared_pages shared_pages_exec_fault",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129366,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/shared_pages shared_pages_revoke",
+        "status": "passed"
+      },
+      {
+        "command": "exec-file /bin/write_exit",
+        "status": "passed_unbound_syscall_refused"
+      }
+    ],
+    "cpus": 1,
+    "deadline_captures": [
+      {
+        "captures": [],
+        "case": "/bin/word_wait word_delay_timeout"
+      },
+      {
+        "captures": [
+          [
+            3,
+            0,
+            0,
+            154
+          ],
+          [
+            1,
+            0,
+            0,
+            154
+          ]
+        ],
+        "case": "/bin/word_wait word_delay_interrupt"
+      },
+      {
+        "captures": [],
+        "case": "/bin/word_wait word_delay_broker_exit"
+      }
+    ],
+    "elfs": {
+      "bad_stack.elf": "08499caca8f6948c6b31022518e868952ffbe9166bb66216ac025921f4a8be8d",
+      "context_frames.elf": "482c1eaf89116d920be825a65d3e0071151871459f9d0ea2c510720bdd29a7bc",
+      "contexts.elf": "c56f8367f8cef4dd99b5f26c730bab0545a217ca83850ad0167f516e8b97a228",
+      "copy_roundtrip.elf": "5b91ec94c7878b46163ae72b63665e7bd114187495a9b9e7937d7601f99cbb8f",
+      "domain_probe.elf": "fa899c67736659976acfda01fcb9c53702de37e97ab05fda4239292b18d28032",
+      "live_vm.elf": "6b578c24daa7a438d86e94bb6e535ecb760b29e7792a2870fdb72a821053c687",
+      "native_bypass.elf": "d5ea75c45cc90b871516b33802357c3c8ae4ae6f74d94599b53652a5dc70c455",
+      "pages_tls.elf": "94b9ecd786cb50e30084fe3e5d2347b1ff18bc9191b30ba06ba8d7d966d7dc1b",
+      "shared_pages.elf": "add4e744b7fbc22327e791202353e4c5b7f33b481760cc87d8642c03ff73b2c8",
+      "unknown_call.elf": "9665d0cf990b218c2bb30834cfcfe4accfe473132c57119b955e08bf3a0d51aa",
+      "word_wait.elf": "f9ce8cd0261f6e2a9c24e49f98434ecdc7cef9643b1e42bb70c80284c2f0908a",
+      "write_exit.elf": "c7d7a515002c90b60a37e0a7502e84fbfe83ffb86a70d6eb6eb38c80a5e7e6c1"
+    },
+    "frame_restores": [
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "frame_worker_rounds": 8,
+    "iso_sha256": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+    "link_inputs": {
+      "crt0.o": "0c48797ec7e1f6490e9b1ce04d46ace590ebe4506e086ef9a6ae2ef3eea31fbc",
+      "libc.a": "283fa07ad205c80af92e955a91da027435d8a8a90cb7e27933f57925cc5baa22",
+      "libgcc.a": "1d1755feabef4fbe34527df8f94f44e67f3fc2ce3b1d58dbf824ec858c994dfa",
+      "libm.a": "4cfdd6324f6776d025923ee369fad51236a9ee5730c8143a6b3b03b963eefd80",
+      "libxos.a": "f42e2b644c3c2ad95483b9bb047db9437425d5e3f7445c87359eec24b452590e",
+      "libxos_loader.a": "2eda22a4383b852e9a72c51eecb5192fbe27361997099aff80411757fe6d8ebd",
+      "user.ld": "c7e1f0da8040f873336f211aa52b8f56b374ce447d4defed89934602c58dc0bc"
+    },
+    "live_vm_page_updates": [
+      {
+        "case": "/bin/live_vm live_vm",
+        "first_attempt_failures": [],
+        "first_attempt_passes": 42,
+        "recovered_passes": 0,
+        "status": "passed_first_attempt",
+        "tlb_wait_failed": [],
+        "total": 42,
+        "updates": []
+      },
+      {
+        "case": "/bin/live_vm live_vm_read_fault",
+        "first_attempt_failures": [],
+        "first_attempt_passes": 12,
+        "recovered_passes": 0,
+        "status": "passed_first_attempt",
+        "tlb_wait_failed": [],
+        "total": 12,
+        "updates": []
+      },
+      {
+        "case": "/bin/live_vm live_vm_none_fault",
+        "first_attempt_failures": [],
+        "first_attempt_passes": 13,
+        "recovered_passes": 0,
+        "status": "passed_first_attempt",
+        "tlb_wait_failed": [],
+        "total": 13,
+        "updates": []
+      },
+      {
+        "case": "/bin/live_vm live_vm_unmap_fault",
+        "first_attempt_failures": [],
+        "first_attempt_passes": 16,
+        "recovered_passes": 0,
+        "status": "passed_first_attempt",
+        "tlb_wait_failed": [],
+        "total": 16,
+        "updates": []
+      }
+    ],
+    "not_run": [
+      "dynamic_loader",
+      "wechat",
+      "signals",
+      "linux_clone_futex",
+      "exec",
+      "shared_cow_pager",
+      "same_process_parallel_smp",
+      "128_live_contexts",
+      "physical_allocation_failure_injection",
+      "smp",
+      "100_cycle_stress",
+      "binding_capacity",
+      "copy_quota"
+    ],
+    "sanitized_environment": [],
+    "scope": "controlled_contexts_mainline_integration",
+    "sdk_manifest_sha256": "646cb145fc433b06ddffd2ea91dd443d47e26c3272091811c29236bf5cd3503a",
+    "shared_pages": [
+      {
+        "address": 0,
+        "case": "/bin/shared_pages shared_pages",
+        "code": 0,
+        "events": [
+          "F14_SHARED_PROFILE 8 192 1023 4096 1",
+          "F14_SHARED_INITIAL_NONE 12345 0",
+          "F14_SHARED_ALIASES 125 222 333",
+          "F14_SHARED_REBUILT 888 666",
+          "F14_SHARED_ACTION 0",
+          "F14_SHARED_RELEASE 777",
+          "F14_SHARED_STATUS 125 1 0 0 0 0"
+        ],
+        "instruction": 0,
+        "outcome": 1,
+        "pid": 125,
+        "vector": 0
+      },
+      {
+        "address": 1375739904,
+        "case": "/bin/shared_pages shared_pages_write_fault",
+        "code": 0,
+        "events": [
+          "F14_SHARED_PROFILE 8 192 1023 4096 1",
+          "F14_SHARED_INITIAL_NONE 12345 0",
+          "F14_SHARED_ALIASES 128 222 333",
+          "F14_SHARED_REBUILT 888 666",
+          "F14_SHARED_ACTION 1",
+          "[task] event=fault pid=128 vector=14 rip=0x0000000040000128 cr2=0x0000000052002000 result=killed tid=180",
+          "F14_SHARED_STATUS 128 2 0 14 1375739904 1073742120",
+          "F14_SHARED_RELEASE 666"
+        ],
+        "instruction": 1073742120,
+        "outcome": 2,
+        "pid": 128,
+        "vector": 14
+      },
+      {
+        "address": 1375731712,
+        "case": "/bin/shared_pages shared_pages_none_fault",
+        "code": 0,
+        "events": [
+          "F14_SHARED_PROFILE 8 192 1023 4096 1",
+          "F14_SHARED_INITIAL_NONE 12345 0",
+          "F14_SHARED_ALIASES 131 222 333",
+          "F14_SHARED_REBUILT 888 666",
+          "F14_SHARED_ACTION 2",
+          "[task] event=fault pid=131 vector=14 rip=0x0000000040000134 cr2=0x0000000052000000 result=killed tid=183",
+          "F14_SHARED_STATUS 131 2 0 14 1375731712 1073742132",
+          "F14_SHARED_RELEASE 666"
+        ],
+        "instruction": 1073742132,
+        "outcome": 2,
+        "pid": 131,
+        "vector": 14
+      },
+      {
+        "address": 1375731712,
+        "case": "/bin/shared_pages shared_pages_exec_fault",
+        "code": 0,
+        "events": [
+          "F14_SHARED_PROFILE 8 192 1023 4096 1",
+          "F14_SHARED_INITIAL_NONE 12345 0",
+          "F14_SHARED_ALIASES 134 222 333",
+          "F14_SHARED_REBUILT 888 666",
+          "F14_SHARED_ACTION 3",
+          "[task] event=fault pid=134 vector=14 rip=0x0000000052000000 cr2=0x0000000052000000 result=killed tid=186",
+          "F14_SHARED_STATUS 134 2 0 14 1375731712 1375731712",
+          "F14_SHARED_RELEASE 666"
+        ],
+        "instruction": 1375731712,
+        "outcome": 2,
+        "pid": 134,
+        "vector": 14
+      },
+      {
+        "address": 0,
+        "case": "/bin/shared_pages shared_pages_revoke",
+        "code": -9,
+        "events": [
+          "F14_SHARED_PROFILE 8 192 1023 4096 1",
+          "F14_SHARED_INITIAL_NONE 12345 0",
+          "F14_SHARED_ALIASES 137 222 333",
+          "F14_SHARED_REBUILT 888 666",
+          "F14_SHARED_ACTION 4",
+          "F14_SHARED_RELEASE 666",
+          "F14_SHARED_STATUS 137 3 -9 0 0 0"
+        ],
+        "instruction": 0,
+        "outcome": 3,
+        "pid": 137,
+        "vector": 0
+      }
+    ],
+    "source_commit": "fecad076526b672e23f5cb9d078060e97ee77916",
+    "source_sha256": "0ecae54bd3606f7f3c87769c0b9d3ad80943f63685078225609bb67f330f93f1",
+    "sources": {
+      "src/user/mwh/page_update.hpp": "e7d073d180e1791186c42f18cc842a0c252c13f64998faf27e488c45ae8cf737",
+      "tests/fixtures/mwh/bad_stack.S": "48a65b8c9821c13e23db06090cbb7bdd2e68a05cc5fefdfda5da6f7f33914481",
+      "tests/fixtures/mwh/context_frames.S": "41f7019bf83e7f5f27161a321e487d5bec254490deeee295d02b7c1cc06cc910",
+      "tests/fixtures/mwh/context_frames_broker.hpp": "82727bb11078226383f5d27064650131256a978fccfc60051c6f96ade1bb8655",
+      "tests/fixtures/mwh/contexts.S": "92b32df6132b4fbdcebd3783664122a824c70030baf4ff92f6d2819792b0b9e1",
+      "tests/fixtures/mwh/copy_roundtrip.S": "d8167612d49139f39a1fa6a1ffd2dd645a8721717841d02a3011b50e4ddb17c2",
+      "tests/fixtures/mwh/domain_probe.cpp": "0f2422229095d3fd7f2ab860f33532ccfe338ce95e05ab125dc07b1cdc2d1539",
+      "tests/fixtures/mwh/linux_probe.ld": "7e69c8d072946efe3187f9862fd1e6fb616739bc565b13bbf015afc7376c3c9b",
+      "tests/fixtures/mwh/live_vm.S": "1c8d2e04cb33835d06165a15c0341436ac62e772b8caa672af4fa4405f178573",
+      "tests/fixtures/mwh/native_bypass.S": "c5fcdc3d9be24f38024b2769ec5689710dd60b6072ac9cbe1380ce8bc7b44506",
+      "tests/fixtures/mwh/pages_tls.S": "354160b513e8d17fc234d931a06016f6e16127ad2cc5173361295ac503326c4a",
+      "tests/fixtures/mwh/shared_pages.S": "bc01ea7b029919170a4656bba6f23acdbfc5a1eec67b5022a6a8281fb6ea1b7f",
+      "tests/fixtures/mwh/shared_pages_broker.hpp": "ffe5d9f2e7dc909c61d415c3f7c22a1e36f67edb9c7f389f9ce570fb33804f36",
+      "tests/fixtures/mwh/unknown_call.S": "03d0cb3aa74a348979cd9a8785b752736b3d9bd5a5aa1c53a49a0cdc7095af18",
+      "tests/fixtures/mwh/word_updates_broker.hpp": "56c701090b027bb8ebefc29cd809edf6e0ed60a11f05c0d4f547a854fe6a6d5b",
+      "tests/fixtures/mwh/word_wait.S": "2fe35d693b784e12667f8d345464260ea6ed38698963bf1771cbcf0063e994d7",
+      "tests/fixtures/mwh/write_exit.S": "30557931d912a72312b1fc3f89bc282569c18200dce47c947885303cd19de74d",
+      "tests/mwh_execution_domain_guest.py": "a18eeb62d50cd86d971edf1c45f41a6b806d109de98ef4088712b8c7685597ea"
+    },
+    "status": "passed_subset",
+    "strict_page_updates": false,
+    "system_manifest_sha256": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6",
+    "tools": {
+      "qemu-system-x86_64": "QEMU emulator version 11.1.2",
+      "x86_64-elf-as": "GNU assembler (GNU Binutils) 2.47.20260726",
+      "x86_64-elf-g++": "x86_64-elf-g++ (GCC) 16.2.0",
+      "x86_64-elf-ld": "GNU ld (GNU Binutils) 2.47.20260726"
+    },
+    "word_interrupt_captures": [
+      {
+        "captures": [
+          [
+            2,
+            0,
+            0,
+            142
+          ],
+          [
+            1,
+            0,
+            0,
+            142
+          ]
+        ],
+        "case": "/bin/word_wait word_interrupt_first"
+      },
+      {
+        "captures": [
+          [
+            1,
+            0,
+            0,
+            146
+          ]
+        ],
+        "case": "/bin/word_wait word_wake_first"
+      },
+      {
+        "captures": [],
+        "case": "/bin/word_wait word_update"
+      },
+      {
+        "captures": [],
+        "case": "/bin/word_wait word_update_same"
+      },
+      {
+        "captures": [
+          [
+            2,
+            0,
+            0,
+            172
+          ],
+          [
+            1,
+            0,
+            0,
+            172
+          ]
+        ],
+        "case": "/bin/word_wait word_update_interrupt"
+      }
+    ]
+  },
+  "domain_4": {
+    "activity_wait_cpus": [
+      0,
+      2,
+      3
+    ],
+    "baseline_free_pages_tasks_completions": [
+      129365,
+      3,
+      1
+    ],
+    "build_id": "0ecae54bd3606f7f",
+    "cases": [
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe ",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/copy_roundtrip normal",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/native_bypass killed",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/bad_stack killed",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/pages_tls pages_tls",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/write_exit timeout",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/write_exit broker_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/write_exit controller_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_main_first",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_auto_abort",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_broker_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_controller_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_timeout",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_revoke",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_group_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/contexts contexts_final_status",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_normal",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_timeout",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_unmap",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_protect",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_broker_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_controller_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_multi",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm",
+        "status": "passed_first_attempt"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_read_fault",
+        "status": "passed_first_attempt"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_none_fault",
+        "status": "passed_first_attempt"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/live_vm live_vm_unmap_fault",
+        "status": "passed_first_attempt"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/context_frames context_frames",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_interrupt_first",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_wake_first",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_delay_timeout",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_delay_interrupt",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_delay_broker_exit",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_update",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_update_same",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/word_wait word_update_interrupt",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/shared_pages shared_pages",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/shared_pages shared_pages_write_fault",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/shared_pages shared_pages_none_fault",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/shared_pages shared_pages_exec_fault",
+        "status": "passed"
+      },
+      {
+        "after": [
+          129365,
+          3,
+          1
+        ],
+        "command": "exec-driver /bin/domain_probe /bin/shared_pages shared_pages_revoke",
+        "status": "passed"
+      },
+      {
+        "command": "exec-file /bin/write_exit",
+        "status": "passed_unbound_syscall_refused"
+      }
+    ],
+    "cpus": 4,
+    "deadline_captures": [
+      {
+        "captures": [],
+        "case": "/bin/word_wait word_delay_timeout"
+      },
+      {
+        "captures": [
+          [
+            3,
+            3,
+            3,
+            154
+          ],
+          [
+            1,
+            3,
+            3,
+            154
+          ]
+        ],
+        "case": "/bin/word_wait word_delay_interrupt"
+      },
+      {
+        "captures": [],
+        "case": "/bin/word_wait word_delay_broker_exit"
+      }
+    ],
+    "elfs": {
+      "bad_stack.elf": "08499caca8f6948c6b31022518e868952ffbe9166bb66216ac025921f4a8be8d",
+      "context_frames.elf": "482c1eaf89116d920be825a65d3e0071151871459f9d0ea2c510720bdd29a7bc",
+      "contexts.elf": "c56f8367f8cef4dd99b5f26c730bab0545a217ca83850ad0167f516e8b97a228",
+      "copy_roundtrip.elf": "5b91ec94c7878b46163ae72b63665e7bd114187495a9b9e7937d7601f99cbb8f",
+      "domain_probe.elf": "fa899c67736659976acfda01fcb9c53702de37e97ab05fda4239292b18d28032",
+      "live_vm.elf": "6b578c24daa7a438d86e94bb6e535ecb760b29e7792a2870fdb72a821053c687",
+      "native_bypass.elf": "d5ea75c45cc90b871516b33802357c3c8ae4ae6f74d94599b53652a5dc70c455",
+      "pages_tls.elf": "94b9ecd786cb50e30084fe3e5d2347b1ff18bc9191b30ba06ba8d7d966d7dc1b",
+      "shared_pages.elf": "add4e744b7fbc22327e791202353e4c5b7f33b481760cc87d8642c03ff73b2c8",
+      "unknown_call.elf": "9665d0cf990b218c2bb30834cfcfe4accfe473132c57119b955e08bf3a0d51aa",
+      "word_wait.elf": "f9ce8cd0261f6e2a9c24e49f98434ecdc7cef9643b1e42bb70c80284c2f0908a",
+      "write_exit.elf": "c7d7a515002c90b60a37e0a7502e84fbfe83ffb86a70d6eb6eb38c80a5e7e6c1"
+    },
+    "frame_restores": [
+      [
+        3,
+        3,
+        1
+      ],
+      [
+        3,
+        0,
+        2
+      ],
+      [
+        2,
+        3,
+        1
+      ]
+    ],
+    "frame_worker_rounds": 8,
+    "iso_sha256": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+    "link_inputs": {
+      "crt0.o": "0c48797ec7e1f6490e9b1ce04d46ace590ebe4506e086ef9a6ae2ef3eea31fbc",
+      "libc.a": "283fa07ad205c80af92e955a91da027435d8a8a90cb7e27933f57925cc5baa22",
+      "libgcc.a": "1d1755feabef4fbe34527df8f94f44e67f3fc2ce3b1d58dbf824ec858c994dfa",
+      "libm.a": "4cfdd6324f6776d025923ee369fad51236a9ee5730c8143a6b3b03b963eefd80",
+      "libxos.a": "f42e2b644c3c2ad95483b9bb047db9437425d5e3f7445c87359eec24b452590e",
+      "libxos_loader.a": "2eda22a4383b852e9a72c51eecb5192fbe27361997099aff80411757fe6d8ebd",
+      "user.ld": "c7e1f0da8040f873336f211aa52b8f56b374ce447d4defed89934602c58dc0bc"
+    },
+    "live_vm_page_updates": [
+      {
+        "case": "/bin/live_vm live_vm",
+        "first_attempt_failures": [],
+        "first_attempt_passes": 42,
+        "recovered_passes": 0,
+        "status": "passed_first_attempt",
+        "tlb_wait_failed": [],
+        "total": 42,
+        "updates": [
+          [
+            0,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            0,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ]
+        ]
+      },
+      {
+        "case": "/bin/live_vm live_vm_read_fault",
+        "first_attempt_failures": [],
+        "first_attempt_passes": 12,
+        "recovered_passes": 0,
+        "status": "passed_first_attempt",
+        "tlb_wait_failed": [],
+        "total": 12,
+        "updates": [
+          [
+            2,
+            0,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            2,
+            0,
+            8,
+            1375731712,
+            0
+          ]
+        ]
+      },
+      {
+        "case": "/bin/live_vm live_vm_none_fault",
+        "first_attempt_failures": [],
+        "first_attempt_passes": 13,
+        "recovered_passes": 0,
+        "status": "passed_first_attempt",
+        "tlb_wait_failed": [],
+        "total": 13,
+        "updates": [
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ]
+        ]
+      },
+      {
+        "case": "/bin/live_vm live_vm_unmap_fault",
+        "first_attempt_failures": [],
+        "first_attempt_passes": 16,
+        "recovered_passes": 0,
+        "status": "passed_first_attempt",
+        "tlb_wait_failed": [],
+        "total": 16,
+        "updates": [
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            7,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            8,
+            1375731712,
+            0
+          ],
+          [
+            3,
+            2,
+            9,
+            1375731712,
+            0
+          ]
+        ]
+      }
+    ],
+    "not_run": [
+      "dynamic_loader",
+      "wechat",
+      "signals",
+      "linux_clone_futex",
+      "exec",
+      "shared_cow_pager",
+      "same_process_parallel_smp",
+      "128_live_contexts",
+      "physical_allocation_failure_injection",
+      "100_cycle_stress",
+      "binding_capacity",
+      "copy_quota"
+    ],
+    "remote_resumes": [
+      [
+        3,
+        2,
+        1
+      ],
+      [
+        2,
+        0,
+        1
+      ],
+      [
+        2,
+        3,
+        2
+      ],
+      [
+        0,
+        3,
+        1
+      ],
+      [
+        3,
+        0,
+        1
+      ],
+      [
+        0,
+        2,
+        1
+      ]
+    ],
+    "sanitized_environment": [],
+    "scope": "controlled_contexts_mainline_integration",
+    "sdk_manifest_sha256": "646cb145fc433b06ddffd2ea91dd443d47e26c3272091811c29236bf5cd3503a",
+    "shared_pages": [
+      {
+        "address": 0,
+        "case": "/bin/shared_pages shared_pages",
+        "code": 0,
+        "events": [
+          "F14_SHARED_PROFILE 8 192 1023 4096 1",
+          "F14_SHARED_INITIAL_NONE 12345 0",
+          "F14_SHARED_ALIASES 125 222 333",
+          "F14_SHARED_REBUILT 888 666",
+          "F14_SHARED_ACTION 0",
+          "F14_SHARED_RELEASE 777",
+          "F14_SHARED_STATUS 125 1 0 0 0 0"
+        ],
+        "instruction": 0,
+        "outcome": 1,
+        "pid": 125,
+        "vector": 0
+      },
+      {
+        "address": 1375739904,
+        "case": "/bin/shared_pages shared_pages_write_fault",
+        "code": 0,
+        "events": [
+          "F14_SHARED_PROFILE 8 192 1023 4096 1",
+          "F14_SHARED_INITIAL_NONE 12345 0",
+          "F14_SHARED_ALIASES 128 222 333",
+          "F14_SHARED_REBUILT 888 666",
+          "F14_SHARED_ACTION 1",
+          "[task] event=fault pid=128 vector=14 rip=0x0000000040000128 cr2=0x0000000052002000 result=killed tid=180",
+          "F14_SHARED_STATUS 128 2 0 14 1375739904 1073742120",
+          "F14_SHARED_RELEASE 666"
+        ],
+        "instruction": 1073742120,
+        "outcome": 2,
+        "pid": 128,
+        "vector": 14
+      },
+      {
+        "address": 1375731712,
+        "case": "/bin/shared_pages shared_pages_none_fault",
+        "code": 0,
+        "events": [
+          "F14_SHARED_PROFILE 8 192 1023 4096 1",
+          "F14_SHARED_INITIAL_NONE 12345 0",
+          "F14_SHARED_ALIASES 131 222 333",
+          "F14_SHARED_REBUILT 888 666",
+          "F14_SHARED_ACTION 2",
+          "[task] event=fault pid=131 vector=14 rip=0x0000000040000134 cr2=0x0000000052000000 result=killed tid=183",
+          "F14_SHARED_STATUS 131 2 0 14 1375731712 1073742132",
+          "F14_SHARED_RELEASE 666"
+        ],
+        "instruction": 1073742132,
+        "outcome": 2,
+        "pid": 131,
+        "vector": 14
+      },
+      {
+        "address": 1375731712,
+        "case": "/bin/shared_pages shared_pages_exec_fault",
+        "code": 0,
+        "events": [
+          "F14_SHARED_PROFILE 8 192 1023 4096 1",
+          "F14_SHARED_INITIAL_NONE 12345 0",
+          "F14_SHARED_ALIASES 134 222 333",
+          "F14_SHARED_REBUILT 888 666",
+          "F14_SHARED_ACTION 3",
+          "[task] event=fault pid=134 vector=14 rip=0x0000000052000000 cr2=0x0000000052000000 result=killed tid=186",
+          "F14_SHARED_STATUS 134 2 0 14 1375731712 1375731712",
+          "F14_SHARED_RELEASE 666"
+        ],
+        "instruction": 1375731712,
+        "outcome": 2,
+        "pid": 134,
+        "vector": 14
+      },
+      {
+        "address": 0,
+        "case": "/bin/shared_pages shared_pages_revoke",
+        "code": -9,
+        "events": [
+          "F14_SHARED_PROFILE 8 192 1023 4096 1",
+          "F14_SHARED_INITIAL_NONE 12345 0",
+          "F14_SHARED_ALIASES 137 222 333",
+          "F14_SHARED_REBUILT 888 666",
+          "F14_SHARED_ACTION 4",
+          "F14_SHARED_RELEASE 666",
+          "F14_SHARED_STATUS 137 3 -9 0 0 0"
+        ],
+        "instruction": 0,
+        "outcome": 3,
+        "pid": 137,
+        "vector": 0
+      }
+    ],
+    "source_commit": "fecad076526b672e23f5cb9d078060e97ee77916",
+    "source_sha256": "0ecae54bd3606f7f3c87769c0b9d3ad80943f63685078225609bb67f330f93f1",
+    "sources": {
+      "src/user/mwh/page_update.hpp": "e7d073d180e1791186c42f18cc842a0c252c13f64998faf27e488c45ae8cf737",
+      "tests/fixtures/mwh/bad_stack.S": "48a65b8c9821c13e23db06090cbb7bdd2e68a05cc5fefdfda5da6f7f33914481",
+      "tests/fixtures/mwh/context_frames.S": "41f7019bf83e7f5f27161a321e487d5bec254490deeee295d02b7c1cc06cc910",
+      "tests/fixtures/mwh/context_frames_broker.hpp": "82727bb11078226383f5d27064650131256a978fccfc60051c6f96ade1bb8655",
+      "tests/fixtures/mwh/contexts.S": "92b32df6132b4fbdcebd3783664122a824c70030baf4ff92f6d2819792b0b9e1",
+      "tests/fixtures/mwh/copy_roundtrip.S": "d8167612d49139f39a1fa6a1ffd2dd645a8721717841d02a3011b50e4ddb17c2",
+      "tests/fixtures/mwh/domain_probe.cpp": "0f2422229095d3fd7f2ab860f33532ccfe338ce95e05ab125dc07b1cdc2d1539",
+      "tests/fixtures/mwh/linux_probe.ld": "7e69c8d072946efe3187f9862fd1e6fb616739bc565b13bbf015afc7376c3c9b",
+      "tests/fixtures/mwh/live_vm.S": "1c8d2e04cb33835d06165a15c0341436ac62e772b8caa672af4fa4405f178573",
+      "tests/fixtures/mwh/native_bypass.S": "c5fcdc3d9be24f38024b2769ec5689710dd60b6072ac9cbe1380ce8bc7b44506",
+      "tests/fixtures/mwh/pages_tls.S": "354160b513e8d17fc234d931a06016f6e16127ad2cc5173361295ac503326c4a",
+      "tests/fixtures/mwh/shared_pages.S": "bc01ea7b029919170a4656bba6f23acdbfc5a1eec67b5022a6a8281fb6ea1b7f",
+      "tests/fixtures/mwh/shared_pages_broker.hpp": "ffe5d9f2e7dc909c61d415c3f7c22a1e36f67edb9c7f389f9ce570fb33804f36",
+      "tests/fixtures/mwh/unknown_call.S": "03d0cb3aa74a348979cd9a8785b752736b3d9bd5a5aa1c53a49a0cdc7095af18",
+      "tests/fixtures/mwh/word_updates_broker.hpp": "56c701090b027bb8ebefc29cd809edf6e0ed60a11f05c0d4f547a854fe6a6d5b",
+      "tests/fixtures/mwh/word_wait.S": "2fe35d693b784e12667f8d345464260ea6ed38698963bf1771cbcf0063e994d7",
+      "tests/fixtures/mwh/write_exit.S": "30557931d912a72312b1fc3f89bc282569c18200dce47c947885303cd19de74d",
+      "tests/mwh_execution_domain_guest.py": "a18eeb62d50cd86d971edf1c45f41a6b806d109de98ef4088712b8c7685597ea"
+    },
+    "status": "passed_subset",
+    "strict_page_updates": false,
+    "syscall_cpus": [
+      0,
+      2,
+      3
+    ],
+    "system_manifest_sha256": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6",
+    "tools": {
+      "qemu-system-x86_64": "QEMU emulator version 11.1.2",
+      "x86_64-elf-as": "GNU assembler (GNU Binutils) 2.47.20260726",
+      "x86_64-elf-g++": "x86_64-elf-g++ (GCC) 16.2.0",
+      "x86_64-elf-ld": "GNU ld (GNU Binutils) 2.47.20260726"
+    },
+    "word_interrupt_captures": [
+      {
+        "captures": [
+          [
+            2,
+            0,
+            3,
+            142
+          ],
+          [
+            1,
+            3,
+            3,
+            142
+          ]
+        ],
+        "case": "/bin/word_wait word_interrupt_first"
+      },
+      {
+        "captures": [
+          [
+            1,
+            0,
+            0,
+            146
+          ]
+        ],
+        "case": "/bin/word_wait word_wake_first"
+      },
+      {
+        "captures": [],
+        "case": "/bin/word_wait word_update"
+      },
+      {
+        "captures": [],
+        "case": "/bin/word_wait word_update_same"
+      },
+      {
+        "captures": [
+          [
+            2,
+            2,
+            0,
+            172
+          ],
+          [
+            1,
+            0,
+            0,
+            172
+          ]
+        ],
+        "case": "/bin/word_wait word_update_interrupt"
+      }
+    ]
+  },
+  "pc_f22": {
+    "binding": {
+      "build_id": "0ecae54bd3606f7f",
+      "iso_sha256": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+      "probe_sha256": "5ef22079f6cd86c65ee035b922bf402134c3300da80a9f1d03e27e869fed242b",
+      "probe_source_sha256": "0a57fef94bf84889abfa12cdc2f593f12ac2d3fd9b52ce55974bac65d902fc15",
+      "runner_sha256": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+      "sdk_manifest_sha256": "646cb145fc433b06ddffd2ea91dd443d47e26c3272091811c29236bf5cd3503a",
+      "system_manifest_sha256": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6"
+    },
+    "checks": [
+      {
+        "entrance": "exec-file",
+        "exit_code": 0,
+        "markers": [
+          "F22_DEMAND_CPU_OK",
+          "F22_DEMAND_COPYIN_OK",
+          "F22_DEMAND_COPYOUT_OK",
+          "F22_DEMAND_BAD_TAIL_OK",
+          "F22_DEMAND_LIFECYCLE_OK"
+        ],
+        "mode": "basic",
+        "resources_after": [
+          129366,
+          3,
+          1
+        ],
+        "resources_before": [
+          129366,
+          3,
+          1
+        ],
+        "status": "passed"
+      },
+      {
+        "entrance": "exec-driver",
+        "exit_code": 0,
+        "markers": [
+          "F22_DEMAND_BUDGET_ROLLBACK_OK"
+        ],
+        "mode": "budget",
+        "resources_after": [
+          129366,
+          3,
+          1
+        ],
+        "resources_before": [
+          129366,
+          3,
+          1
+        ],
+        "status": "passed"
+      },
+      {
+        "entrance": "exec-file",
+        "exit_code": 0,
+        "markers": [
+          "F22_DEMAND_WAIT_WORD_OK"
+        ],
+        "mode": "wait_word",
+        "resources_after": [
+          129366,
+          3,
+          1
+        ],
+        "resources_before": [
+          129366,
+          3,
+          1
+        ],
+        "status": "passed"
+      },
+      {
+        "entrance": "exec-driver",
+        "exit_code": 0,
+        "markers": [
+          "F22_DEMAND_FORK_OK"
+        ],
+        "mode": "fork",
+        "resources_after": [
+          129366,
+          3,
+          1
+        ],
+        "resources_before": [
+          129366,
+          3,
+          1
+        ],
+        "status": "passed"
+      },
+      {
+        "address": 17592186044416,
+        "entrance": "exec-file",
+        "markers": [
+          "F22_DEMAND_FAULT_READ_ONLY"
+        ],
+        "mode": "fault_read_only",
+        "resources_after": [
+          129366,
+          3,
+          1
+        ],
+        "resources_before": [
+          129366,
+          3,
+          1
+        ],
+        "status": "passed",
+        "vector": 14
+      },
+      {
+        "address": 17592186044416,
+        "entrance": "exec-file",
+        "markers": [
+          "F22_DEMAND_FAULT_NX"
+        ],
+        "mode": "fault_nx",
+        "resources_after": [
+          129366,
+          3,
+          1
+        ],
+        "resources_before": [
+          129366,
+          3,
+          1
+        ],
+        "status": "passed",
+        "vector": 14
+      },
+      {
+        "address": 17592186044416,
+        "entrance": "exec-file",
+        "markers": [
+          "F22_DEMAND_FAULT_DECOMMIT"
+        ],
+        "mode": "fault_decommit",
+        "resources_after": [
+          129366,
+          3,
+          1
+        ],
+        "resources_before": [
+          129366,
+          3,
+          1
+        ],
+        "status": "passed",
+        "vector": 14
+      }
+    ],
+    "qemu_command": [
+      "${QEMU}",
+      "-machine",
+      "pc-i440fx-10.0",
+      "-accel",
+      "tcg",
+      "-cpu",
+      "qemu64,+rdrand",
+      "-m",
+      "512M",
+      "-smp",
+      "1",
+      "-nic",
+      "none",
+      "-vga",
+      "std",
+      "-rtc",
+      "base=utc,clock=host",
+      "-cdrom",
+      "${SYSTEM}/xos-install.iso",
+      "-boot",
+      "order=d,strict=on",
+      "-no-reboot",
+      "-monitor",
+      "none",
+      "-serial",
+      "stdio",
+      "-display",
+      "none",
+      "-drive",
+      "file=${WORK_DISK},format=raw,if=ide,index=0,media=disk,cache=writeback"
+    ],
+    "qemu_version": "QEMU emulator version 11.1.2",
+    "status": "passed"
+  },
+  "pc_time": {
+    "checks": [
+      {
+        "command": "exec-driver /bin/cpu_time.elf",
+        "exit_code": 0,
+        "name": "cpu_time_1",
+        "output": "exec-driver /bin/cpu_time.elf\n[process] event=started pid=10 parent=7\r\n[process] pid=10 address_space=0x00000000004a0000\r\n[loader] started pid=10 file=/bin/cpu_time.elf\n[process] event=wait_blocked parent=7 child=10\r\n[cpu-time] busy_user_ns=45622321 busy_system_ns=299771 resolution_ns=2\n[cpu-time] sleep_elapsed_ns=100000000 sleep_cpu_ns=3273757\n[process] event=fork_prepared pid=11 parent=10 depth=1 pages=101\r\n[process] event=fork_committed pid=11 parent=10\r\n[task] event=reclaimed pid=11 pages=13\r\n[cpu-time] waited_child_user_ns=44987195 waited_child_system_ns=636204\n[cpu-time] process_thread_sleep_wait_times_clock=PASS\n[task] event=reclaimed pid=10 pages=108\r\n[wait] pid=10 kind=exited code=0\nxsh> ",
+        "resources_after": [
+          129441,
+          2,
+          0
+        ],
+        "resources_before": [
+          129441,
+          2,
+          0
+        ],
+        "shell": "xsh",
+        "status": "passed"
+      },
+      {
+        "command": "exec-driver /bin/cpu_time.elf",
+        "exit_code": 0,
+        "name": "cpu_time_2",
+        "output": "exec-driver /bin/cpu_time.elf\n[process] event=started pid=12 parent=7\r\n[process] pid=12 address_space=0x00000000004a0000\r\n[loader] started pid=12 file=/bin/cpu_time.elf\n[process] event=wait_blocked parent=7 child=12\r\n[cpu-time] busy_user_ns=44252864 busy_system_ns=117536 resolution_ns=2\n[cpu-time] sleep_elapsed_ns=100000000 sleep_cpu_ns=2590107\n[process] event=fork_prepared pid=13 parent=12 depth=1 pages=101\r\n[process] event=fork_committed pid=13 parent=12\r\n[task] event=reclaimed pid=13 pages=13\r\n[cpu-time] waited_child_user_ns=44985038 waited_child_system_ns=262029\n[cpu-time] process_thread_sleep_wait_times_clock=PASS\n[task] event=reclaimed pid=12 pages=108\r\n[wait] pid=12 kind=exited code=0\nxsh> ",
+        "resources_after": [
+          129441,
+          2,
+          0
+        ],
+        "resources_before": [
+          129441,
+          2,
+          0
+        ],
+        "shell": "xsh",
+        "status": "passed"
+      }
+    ],
+    "inputs": {
+      "build_id": "0ecae54bd3606f7f",
+      "compiler_sha256": "078530461bdb61bcd19fcb0da101c24d34ab19a924b31c4fc7b54bd5d7607b6f",
+      "iso_sha256": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+      "probe_sha256": "817e012cb5aff38d1ecde5bddd42fa5670f6c0c01fa246586eba688fef8bf77e",
+      "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+      "sdk_manifest_sha256": "646cb145fc433b06ddffd2ea91dd443d47e26c3272091811c29236bf5cd3503a",
+      "sources": {
+        "tests/cpu_time_guest.py": "e9a66ac283b0c9b8b7281a8d754ff69e2f589ded0272db8a634b258913452140",
+        "tests/fixtures/cpu_time_probe.cpp": "bc4872540cc547fa32a60f720b8c3f77e1e020432e0b83f4f9e738a639265fc0"
+      },
+      "system_manifest_sha256": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6"
+    },
+    "qemu_version": "QEMU emulator version 11.1.2",
+    "scope": "ordinary native guest, single vCPU, TCG",
+    "status": "passed"
+  },
+  "smp_1": {
+    "baseline": [
+      129322,
+      5,
+      1
+    ],
+    "build_id": "0ecae54bd3606f7f",
+    "checks": [
+      "requested_CPUs_online_and_user_supervisor_progress",
+      "exec demo smp",
+      "exec slow",
+      "exec fault readonly"
+    ],
+    "cpus": 1,
+    "image_sha256": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+    "scope": "startup and process-lifetime smoke; not mixed-load qualification",
+    "status": "passed"
+  },
+  "smp_2": {
+    "baseline": [
+      129321,
+      5,
+      1
+    ],
+    "build_id": "0ecae54bd3606f7f",
+    "checks": [
+      "requested_CPUs_online_and_user_supervisor_progress",
+      "exec demo smp",
+      "exec slow",
+      "exec fault readonly"
+    ],
+    "cpus": 2,
+    "image_sha256": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+    "scope": "startup and process-lifetime smoke; not mixed-load qualification",
+    "status": "passed"
+  },
+  "smp_4": {
+    "baseline": [
+      129321,
+      5,
+      1
+    ],
+    "build_id": "0ecae54bd3606f7f",
+    "checks": [
+      "requested_CPUs_online_and_user_supervisor_progress",
+      "exec demo smp",
+      "exec slow",
+      "exec fault readonly"
+    ],
+    "cpus": 4,
+    "image_sha256": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+    "scope": "startup and process-lifetime smoke; not mixed-load qualification",
+    "status": "passed"
+  }
+}

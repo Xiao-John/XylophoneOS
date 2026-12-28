@@ -1,0 +1,136 @@
+{
+  "cases": {
+    "bios_A_1cpu": {
+      "build_id": "0ecae54bd3606f7f",
+      "cpus": 1,
+      "log": "bios_A_1cpu.log",
+      "slot": "A",
+      "status": "passed"
+    },
+    "bios_A_4cpu": {
+      "build_id": "0ecae54bd3606f7f",
+      "cpus": 4,
+      "log": "bios_A_4cpu.log",
+      "slot": "A",
+      "status": "passed"
+    },
+    "bios_B_1cpu": {
+      "build_id": "a3cdd633ec51da99",
+      "cpus": 1,
+      "log": "bios_B_1cpu.log",
+      "slot": "B",
+      "status": "passed"
+    },
+    "bios_B_4cpu": {
+      "build_id": "a3cdd633ec51da99",
+      "cpus": 4,
+      "log": "bios_B_4cpu.log",
+      "slot": "B",
+      "status": "passed"
+    }
+  },
+  "inputs": {
+    "pc_uefi_manifest": "c8c4f4123c39802353e920680c7b0ab1d47083e4b3dd9b6ae5f68772c3db3af9",
+    "x86_64_A": {
+      "build_id": "0ecae54bd3606f7f",
+      "kernel": "6d9a99ec16441686851c3201610da2c5573a0faa228d47aaa3b1a35dacbbcabe",
+      "manifest": "954054719055e885326d9d066569832397e5487f7a975534159e38c5e7fc27c6",
+      "sdk": "646cb145fc433b06ddffd2ea91dd443d47e26c3272091811c29236bf5cd3503a"
+    },
+    "x86_64_B": {
+      "build_id": "a3cdd633ec51da99",
+      "kernel": "0dff953768a9446d63a7f84546720f17a90b81906eacd5c53d7593b0f82496d4",
+      "manifest": "d87a6ce123c8a3cbd75aa1f86992da4b51c13ac2b0992e1fc43dc7e5667b2814",
+      "sdk": "b570cb18984f2117774fe6ff3849895801d28372c4adcbaada9aad564a6218d8"
+    },
+    "x86_64_loader": "c6d550c0357c579e72162f2cb2cb7f0946b3f3a76908c07be40ac49869330499"
+  },
+  "packages": {
+    "direct": "10566ed1ee89a6289fd44626b217ebbf17e5eb1efbb0e966cda70d6a0125aa2b",
+    "grub": "9c788d3533fd433d4014777a2c1af9233716986ed7ce4e0049b2b02dc60d4a6f"
+  },
+  "runner": "84b15b983dfd7d646fb8341db577762862b29918550ca94cf8f89bac62305a06",
+  "slots": {
+    "A": {
+      "common_load_image": {
+        "entry": 1048576,
+        "segments": [
+          {
+            "alignment": 4096,
+            "file_size": 321801,
+            "flags": 5,
+            "memory_size": 321801,
+            "physical": 1048576,
+            "sha256": "8ddf52fb78a5db2e3fa40897268b8447a6a1ace1b6f11d9bedb022e4a2f873ff",
+            "virtual": 1048576
+          },
+          {
+            "alignment": 4096,
+            "file_size": 854814,
+            "flags": 4,
+            "memory_size": 854814,
+            "physical": 1372160,
+            "sha256": "ce66ae89d8f769f4ed39c5a5dde7a5e9a88b925ee4fcd2a5e3e3b45265328907",
+            "virtual": 1372160
+          },
+          {
+            "alignment": 4096,
+            "file_size": 25768,
+            "flags": 6,
+            "memory_size": 2011136,
+            "physical": 2228224,
+            "sha256": "8c9bb675b2a788fc3ae123c34b92195160ae824f96bd0eb1c45b7ec6f37b2b1e",
+            "virtual": 2228224
+          }
+        ]
+      },
+      "full_iso": "488af603b3382f3172ba31521098a80918dd54c8bffc8ec9d13a5e4900c86766",
+      "full_kernel": "6d9a99ec16441686851c3201610da2c5573a0faa228d47aaa3b1a35dacbbcabe",
+      "full_loader": "f31a23cee34df3403ef62d0e6af1a9499f8ea6812b1e861127600664142f5f7c",
+      "original_loader_reproduced": true,
+      "standard_iso": "ad66af7f5cacfea4b78a9da565b1fe802089641f59f6b55be5728ba7c3797a2f",
+      "standard_kernel": "2f977c4cdd52053bf78b9eba6e8fdcd5744cc89e5ca7db42787c5ec845723556"
+    },
+    "B": {
+      "common_load_image": {
+        "entry": 1048576,
+        "segments": [
+          {
+            "alignment": 4096,
+            "file_size": 321801,
+            "flags": 5,
+            "memory_size": 321801,
+            "physical": 1048576,
+            "sha256": "8ddf52fb78a5db2e3fa40897268b8447a6a1ace1b6f11d9bedb022e4a2f873ff",
+            "virtual": 1048576
+          },
+          {
+            "alignment": 4096,
+            "file_size": 854814,
+            "flags": 4,
+            "memory_size": 854814,
+            "physical": 1372160,
+            "sha256": "f014f64837dd841f89e621c4dd000aca3c27187845e0896dc6d52955e472225d",
+            "virtual": 1372160
+          },
+          {
+            "alignment": 4096,
+            "file_size": 25768,
+            "flags": 6,
+            "memory_size": 2011136,
+            "physical": 2228224,
+            "sha256": "8c9bb675b2a788fc3ae123c34b92195160ae824f96bd0eb1c45b7ec6f37b2b1e",
+            "virtual": 2228224
+          }
+        ]
+      },
+      "full_iso": "dc7a062dd2e483593c6b3e302e9291b3c2fd20dc75b670bc543c312ee680020c",
+      "full_kernel": "0dff953768a9446d63a7f84546720f17a90b81906eacd5c53d7593b0f82496d4",
+      "full_loader": "11e2d098ecea42375efe70662953d088419c7a5cdcae8d8a4948807ed842e56e",
+      "original_loader_reproduced": true,
+      "standard_iso": "45b6bc2ca5fa034eedbed56469cbdcdf7e4a97d006b01aa685ac2f53e16893b8",
+      "standard_kernel": "4b65be0af7084a3618f1f2feae2393ead2b0e8e3913aca16ac4677ec0d662db2"
+    }
+  },
+  "status": "passed"
+}

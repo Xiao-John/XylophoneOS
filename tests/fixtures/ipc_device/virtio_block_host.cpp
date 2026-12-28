@@ -32,6 +32,7 @@ struct model {
     unsigned claims = 0, allocations = 0, closes = 0, resets = 0, quarantines = 0, requests = 0, flushes = 0;
     bool claimed = false, closed = false, reject_features = false, refuse_reset = false, refuse_initial_reset = false;
     bool unstable_config = false, deny_claim = false, malformed_dma = false, reset_seen_before_dma = false;
+    u32 delay_checks = 0, pending_checks = 0;
     bool resize_on_notify = false;
     bool defer_index = false, pending_index = false;
     u32 block_size_on_notify = 0;
@@ -175,6 +176,8 @@ struct model {
             *reinterpret_cast<u16*>(m.memory + vb::used_offset + 2) = m.completions;
             m.pending_index = false;
         }
+        // Complete just after a miss on the used ring.
+        if (m.pending_checks && !--m.pending_checks) m.notify();
         return m.time;
     }
     static void wait(void* context) { static_cast<model*>(context)->time += 100000000; }
@@ -200,11 +203,33 @@ struct model {
             return;
         } else if (offset == 20 && value == 11 && m.reject_features) value = 3;
         m.put(offset, bytes, value);
-        if (offset == 4096 + 8) m.notify();
+        if (offset == 4096 + 8) {
+            if (m.delay_checks) m.pending_checks = m.delay_checks;
+            else m.notify();
+        }
     }
     vb::transport transport() { return {this, control, now, wait, read, write}; }
 };
 
+void delayed_completion() {
+#ifdef XOS_VZ_BLOCK_RECHECKS
+    constexpr u32 budget = XOS_VZ_BLOCK_RECHECKS;
+#else
+    constexpr u32 budget = 1;
+#endif
+    model m; vb::driver driver;
+    require(driver.open(m.transport()) == 0, "delayed setup");
+    const auto start = m.time;
+    m.delay_checks = budget + 1;
+    require(driver.flush() == 0 && m.flushes == 1 && m.time == start + 100000000,
+            "one sleep after bounded rechecks, no resubmission");
+    if (budget) {
+        m.delay_checks = budget;
+        require(driver.flush() == 0 && m.flushes == 2 && m.time == start + 100000000,
+                "fresh recheck budget on next request");
+    }
+    require(driver.close() == 0, "delayed close");
+}
 void success_paths() {
     model m; vb::driver driver; u8 buffer[4096]{};
     m.put(20, 1, 15); m.put(28, 2, 1); // Firmware's old enabled queue.
@@ -580,7 +605,7 @@ int main(int argc, char** argv) {
         std::printf("VIRTIO_BLOCK_FATFS_PASS mode=%s assertions=%u\n", argv[1], assertions);
         return 0;
     }
-    success_paths(); reject_profiles(); logical_block_paths(); bad_completions(); geometry_lifetime(); observation_paths();
+    delayed_completion(); success_paths(); reject_profiles(); logical_block_paths(); bad_completions(); geometry_lifetime(); observation_paths();
     fatfs_backend(false, false);
     std::printf("VIRTIO_BLOCK_HOST_PASSED assertions=%u logical_block_bytes=512,4096 queue_wrap=65536\n", assertions);
 }

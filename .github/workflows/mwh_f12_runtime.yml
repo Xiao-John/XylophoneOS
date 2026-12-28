@@ -7,6 +7,8 @@ on:
       - "config/toolchain.json"
       - "scripts/**"
       - "src/kernel/arch/x86_64/**"
+      - "src/kernel/runtime/**"
+      - "src/kernel/include/xos/task_backend.hpp"
       - "src/kernel/core/execution_domain.hpp"
       - "src/kernel/core/vm_areas.hpp"
       - "src/kernel/include/xos/memory.hpp"

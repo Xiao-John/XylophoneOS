@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "host": {
+    "binary": "502a351698d3571dfbd7a1a76ab17b9c9245999bb901ffa92bbfa6c830ec622a",
+    "macos": "27.3",
+    "os_build": "26C62",
+    "profile": "apple_vz_aarch64_v1"
+  },
+  "probe": {
+    "source": "5efc5a8c05f2fb732a7f4544422b5da8f5df86b04ad073d0e527210def931d3c",
+    "elf": "85461a81d4fbdb6c39689d761351182aa09ad0278a0b509bb83fe42997f27697"
+  },
+  "return_state_fixture": "3b3a27ef79c21ab103c05d101cdc9fe05adeb37d9a19d4af6c1fd98dc13b744a",
+  "original": {
+    "build_id": "9b40b19ae8fe217f",
+    "manifest": "41040bbbd498a7b5c3291d098dea12eb5740b6e1009f15cf6f12d9b8791e97ce",
+    "kernel": "7e5e54ffa2f60b60b0df6f6fb14a2315bee5c50e15904436e0beabae1f4dd1cb",
+    "esp": "7e8ff51d3b7669648c1fc4fd2811baa9a8fefe5270ae0082765909b6c8918c62",
+    "sdk": "c7311de5cd681f224e075ca92c9533d0905106a11f3b2f0f933a388a33be915b",
+    "task_backend": "ffc5e8388daf11da4dec9d7eb2e28c45cda07f66d549b9132a41746f959e0c90",
+    "exceptions": "913176532fe7fa91299f6c530741e4f10f9e02038122833526439d1b448bf553"
+  },
+  "original_failure": "wrong or missing final exit status: b'exec-driver /bin/demand_zero.elf fork\\n[task] event=invalid_user_return pid=8 result=killed tid=8\\r\\nxsh: cannot open file: /bin/demand_zero.elf (error=-7)\\nxsh> '",
+  "original_probe_exits": [
+    126,
+    126,
+    126
+  ],
+  "diagnostic_original": {
+    "build_id": "08b1e9e4eb7e9e23",
+    "manifest": "c5bf1aecbd709d6cb116e3758a2ffbb7aeaf4a3a4e2f64a12a46f5ea5b2ad3d9",
+    "kernel": "c2b0900253de15ddb66a9ff53590e96be072d01342712fd178646e12c43d068d",
+    "esp": "5f34d29fa664d27631c9ede6c1b428e6addbb7d0d1e772936d7c2f87336b6f96",
+    "sdk": "9422a560c01be92cea90364e2c9a10be6cf0f7ccf7db7ad81725c8aa129220cf",
+    "task_backend": "ffc5e8388daf11da4dec9d7eb2e28c45cda07f66d549b9132a41746f959e0c90",
+    "exceptions": "903e22b1028866eeac14fdb5f0ec5bef3f26c6d672af61f9521bc2f57d1caf1c"
+  },
+  "diagnostic_original_probe_exits": [
+    126,
+    126,
+    126
+  ],
+  "diagnostic_fixed": {
+    "build_id": "80ffc222f84fb604",
+    "manifest": "467eb52a669030b71e9033e4fd2f790fad7ce0a1dc1255daeb351918b1c4a289",
+    "kernel": "c663b81de0c7bc8145370e89db6ccc313ecc6266ccf5bc780527168c953b8766",
+    "esp": "19302468ced2b49730cead141f4af5eb295eb89f5382105daaee0425ca39f683",
+    "sdk": "ea4271e4461b7ebaa1bd02e0c30e26a326386c678b0daa14c626311ea97764b4",
+    "task_backend": "1d305bd2157cc0e6f2b6266f24c08c001ebbdc873f1bc04f052b00fcc46232e2",
+    "exceptions": "903e22b1028866eeac14fdb5f0ec5bef3f26c6d672af61f9521bc2f57d1caf1c"
+  },
+  "observed_irq_targets": [
+    {
+      "elr": "0x40000068",
+      "spsr": "0x20000800",
+      "count": 12
+    },
+    {
+      "elr": "0x4000006c",
+      "spsr": "0x20000400",
+      "count": 19
+    }
+  ],
+  "apple": {
+    "build_id": "114787866495cdef",
+    "manifest": "f65201b94514c00957166847894da2d7c7279343f9784790cd3ce4b5e074b77b",
+    "kernel": "56f804b644ff7e9db942226abf65ff2dc2ea52620e78ee38b50981defb75c76a",
+    "esp": "4fb900f8cb5e998d85ebe8891c50b8f384a1e80494e8738cadd7d10caf62ff97",
+    "sdk": "bca58b03b90715437a1fd9175c07ac96a52994337501d3599f2d1841bf55a14c",
+    "task_backend": "1d305bd2157cc0e6f2b6266f24c08c001ebbdc873f1bc04f052b00fcc46232e2",
+    "exceptions": "913176532fe7fa91299f6c530741e4f10f9e02038122833526439d1b448bf553"
+  },
+  "apple_checks": {
+    "identity_config_aliases_and_partial_instance": "passed",
+    "command_validation_before_provisioning": "passed",
+    "first_run_tty_paste_busy_ctrl_bracket_and_restore": "passed",
+    "agent_identity_argv_streams_and_exit": "passed",
+    "sdk_child_authority_eof_reap_back_pressure_and_fault": "passed",
+    "binary_limit_empty_replace_and_absent_export": "passed",
+    "running_sigterm_deadline_and_reopen": "passed",
+    "xypm_recovery_blocks_launch_and_transfers": "passed",
+    "isolated_resident_idle_pause_resume_and_graceful_stop": "passed",
+    "resident_ordering_74_reaps_maximum_file_and_cold_readback": "passed",
+    "stale_generation_busy_force_client_loss_and_reopen": "passed",
+    "crash_record_stale_socket_recovery_and_later_sync": "passed",
+    "agent_file_read_by_interactive_xsh": "passed",
+    "el0_preemption_ipc_context_and_isolation": "passed",
+    "process_loader_wait_faults_and_reap": "passed",
+    "reject_unassigned_svc": "passed",
+    "relocated_sdk": "passed",
+    "indirect_branch_preemption": "passed",
+    "mixed_tls_alignment_and_worker_reuse": "passed",
+    "demand_zero_basic": "passed",
+    "demand_zero_budget": "passed",
+    "demand_zero_wait_word": "passed",
+    "demand_zero_fork": "passed",
+    "demand_zero_fault_read_only": "passed",
+    "demand_zero_fault_nx": "passed",
+    "demand_zero_fault_decommit": "passed",
+    "cold_restart_and_relaunch": "passed"
+  },
+  "filetest": {
+    "old_files": {
+      "status": "passed",
+      "count": 150,
+      "build_id": "08b1e9e4eb7e9e23",
+      "before": "[resources] free=121296 tasks=3 completions=0",
+      "after": "[resources] free=121296 tasks=3 completions=0"
+    },
+    "new_files": {
+      "status": "passed",
+      "count": 150,
+      "build_id": "114787866495cdef",
+      "before": "[resources] free=121296 tasks=3 completions=0",
+      "after": "[resources] free=121296 tasks=3 completions=0"
+    }
+  },
+  "virt": {
+    "trusted": {
+      "build_id": "379d5648eb01a1f9",
+      "trusted": true,
+      "manifest": "160e764669b1e7a2b522b93ab672fb5c8056611b7aef71aff7ebeec7df1a5861",
+      "sdk": "42e50e2ea85ea43c726d2b70b1f6985e952e9445dfb2cf50e653492721d883e6",
+      "kernel": "c3e0bbf19aa6b25463a903005db42650bd645ec3813adcb09d20327a5fddab3d",
+      "efi": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa"
+    },
+    "maintenance": {
+      "build_id": "e033ff756472367c",
+      "trusted": false,
+      "manifest": "e63d8c6b6aa4244776d59228dfdc2ecb46ed6eadce9c622c6761178742b8a1c2",
+      "sdk": "b14c535a86973af915de260a9c2eab666a2cd12359e74666f3fb1bac68a5b574",
+      "kernel": "f33f3ac8f5376c6c075364d1d4d0baae70cc4b49bdf111189f2017e451cd0c2d",
+      "efi": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa"
+    },
+    "qemu": "QEMU emulator version 11.1.2",
+    "cpu": "cortex-a57",
+    "boots": 5,
+    "checks": {
+      "el0_preemption_ipc_context_and_isolation": "passed",
+      "process_loader_wait_faults_and_reap": "passed",
+      "reject_unassigned_svc": "passed",
+      "relocated_sdk": "passed",
+      "indirect_branch_preemption": "passed",
+      "mixed_tls_alignment_and_worker_reuse": "passed",
+      "demand_zero_basic": "passed",
+      "demand_zero_budget": "passed",
+      "demand_zero_wait_word": "passed",
+      "demand_zero_fork": "passed",
+      "demand_zero_fault_read_only": "passed",
+      "demand_zero_fault_nx": "passed",
+      "demand_zero_fault_decommit": "passed",
+      "cold_restart_and_relaunch": "passed"
+    },
+    "firmware_cases_per_build": 3
+  },
+  "runners": {
+    "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+    "aarch64_sdk_host.py": "7cc2d0cdce357f99e8b7c368ad7b822184d11262be6e63dfdc49f7b906c8ac42"
+  },
+  "preemption_observations": {
+    "apple": [
+      {
+        "name": "el0_preemption_ipc_context_and_isolation",
+        "spinner_ticks": [
+          38,
+          49
+        ],
+        "live_pids": [
+          2,
+          7,
+          8,
+          9
+        ],
+        "resources": [
+          121274,
+          4,
+          0
+        ],
+        "probe_reclaim_trace": true,
+        "status": "passed"
+      },
+      {
+        "name": "indirect_branch_preemption",
+        "status": "passed",
+        "before": [
+          121296,
+          3,
+          0
+        ],
+        "after": [
+          121296,
+          3,
+          0
+        ]
+      }
+    ],
+    "virt": [
+      {
+        "name": "el0_preemption_ipc_context_and_isolation",
+        "spinner_ticks": [
+          53,
+          61
+        ],
+        "live_pids": [
+          2,
+          7,
+          8,
+          9
+        ],
+        "resources": [
+          120201,
+          4,
+          0
+        ],
+        "probe_reclaim_trace": true,
+        "status": "passed"
+      },
+      {
+        "name": "indirect_branch_preemption",
+        "status": "passed",
+        "before": [
+          120223,
+          3,
+          0
+        ],
+        "after": [
+          120223,
+          3,
+          0
+        ]
+      }
+    ]
+  }
+}

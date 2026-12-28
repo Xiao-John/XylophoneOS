@@ -1,0 +1,86 @@
+{
+  "status": "passed",
+  "boots": [
+    {
+      "name": "relocated",
+      "status": "passed",
+      "serial": "relocated_serial.log",
+      "host": "relocated_host.log",
+      "pci_instances": [
+        49,
+        57,
+        41
+      ],
+      "tty": false,
+      "exit": 143
+    }
+  ],
+  "checks": [
+    {
+      "name": "reproducible_zip_inventory_signature_and_sdk",
+      "status": "passed"
+    },
+    {
+      "name": "corrupted_short_linked_seed_and_nonzero_tail_rejected",
+      "status": "passed"
+    },
+    {
+      "name": "first_run_sparse_and_exact_work_disk",
+      "status": "passed"
+    },
+    {
+      "name": "relocated_sdk_command_import_export_and_reboot",
+      "status": "passed"
+    },
+    {
+      "name": "moved_install_reuses_existing_instance_without_seed",
+      "status": "passed"
+    },
+    {
+      "name": "relocated_xsh_cold_readback",
+      "status": "passed"
+    }
+  ],
+  "system": {
+    "profile": "apple_vz_aarch64_v1",
+    "build_id": "114787866495cdef",
+    "binary": "502a351698d3571dfbd7a1a76ab17b9c9245999bb901ffa92bbfa6c830ec622a",
+    "host_manifest": "23c86be33d427b1fb4544a0b9faa2947eb6b0a885bd6a423cddd329705cec11b",
+    "tools": {
+      "macos_sdk": "27.3",
+      "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+      "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+    },
+    "macos": "27.3",
+    "os_build": "26C62",
+    "runners": {
+      "xew_macos_smoke.py": "b101e0e9c7258f50d63c1ed39302f1b5a5aa3eef62212c78c1c203f51349a194",
+      "xew_agent_checks.py": "282cd41f8bc7089d3a11d9f1c6c70c4cc7f2fd22da6ea1b08bd6865d7b0b469c",
+      "xew_resident_checks.py": "520b52fe3ef6b3bae47b77867dcbf60948c571aae2fd5b47edb27b083ddd752a",
+      "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+      "f22_demand_zero_guest.py": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+      "aarch64_boot_smoke.py": "463103c51249c874964d327f1b8e75254a18a80561e2d8ffb21ed3fe76da13d7",
+      "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+      "shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+      "work_disk.py": "93dcccf4c46a6479f062df8572ee06a103d0c81b2894710d72e998ca5630879b"
+    },
+    "sdk": "bca58b03b90715437a1fd9175c07ac96a52994337501d3599f2d1841bf55a14c",
+    "manifest": "f65201b94514c00957166847894da2d7c7279343f9784790cd3ce4b5e074b77b",
+    "esp": "4fb900f8cb5e998d85ebe8891c50b8f384a1e80494e8738cadd7d10caf62ff97",
+    "efi": "34871c1d1746b16df9137a2cc2ee5ec5756da38f90c5f6699cb8c865b5c9c144",
+    "kernel": "56f804b644ff7e9db942226abf65ff2dc2ea52620e78ee38b50981defb75c76a",
+    "disk_template": "c50d76770c74406f29dc13da08086822f182d7c95e164543a176a2602aa14064",
+    "virtualization_entitlement": true
+  },
+  "runner": "d93dce8a562b56ef4153ce7621eda6ed11a57c1c478c2037234b87b5b324d749",
+  "packager": "fe360308b46eefb57a4667294ae65d7c15aca5150df2a1a20f27b219d2ceab92",
+  "archive": "7611d16e21a67f1dc85c703a6558ef784399eb5b9ffd1f0dc5fb6f28d8c2a277",
+  "archive_bytes": 975323,
+  "members": 102,
+  "unpacked_bytes": 40981299,
+  "logical_bytes": 536870912,
+  "allocated_bytes": 2097152,
+  "restored_sha256": "c50d76770c74406f29dc13da08086822f182d7c95e164543a176a2602aa14064",
+  "probe": "a6869bf58900735fcf9925ed57fef807e77be6d1cc40041248b3bcb39fbe7946"
+}

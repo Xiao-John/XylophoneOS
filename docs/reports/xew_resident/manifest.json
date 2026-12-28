@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "a8d3ae0adfe3e19653413cdefd7aa50e423a535c9edc5a5f44a0b237d16086a5",
+    "execute_host.log": "ad7d2fad63924db8121a7660bd6e6e721236e71315be8a7de41e47e1f8552c18",
+    "execute_probe_serial.log": "1ab9e99d579b7f0efeedaaeb08f0c9e479b1c076e5679018b00d15ad1ff94900",
+    "execute_serial.log": "e1be2caf5e8c2a32a5acc7f3f704dc29bc06287eeb5a9c965c82165dd7e1f466",
+    "install_host.log": "72e0ade37f2a8953bf6c133cf1ceec276f1fdf15240cbb5213f0d3cfaab4cb9a",
+    "install_serial.log": "1857085cf0a92387d8324a8f47a3b5a897205da78390768c1a449e5239e7598c",
+    "process_timeout_serial.log": "70e0df4a5fbc3e0603040915d1adc94ef7c9b4b8bc8c40349e9a28ed939ace12",
+    "report.json": "9642be4928010e80ea32da4f660e60c2b12fc3320583c83deff04c9132ff15f5",
+    "resident_serial.log": "d2efe0754d7cfe4f426dca7fce601fde3942dde9d018e46c68fba32fee5859ef",
+    "restart_host.log": "01c293b62ceea9570fd901176a80b87037546f9cf43d2ac281e319dd8b389bcb",
+    "restart_serial.log": "829e8ac99b157d80148aefc3d26b2ce7f87b4e86a88ace38db4a136dbaa6bdaf",
+    "running_sigterm_serial.log": "01ac04fa8630472e08490c7afdfea1d40b1b2e8182107200e15340138ddb9af4",
+    "terminal_host.log": "5f0ecc4ae5e544a48bdc3a802123a28e046cd4e718a1cd6fcc280169469f9dc4",
+    "terminal_serial.log": "718a3393e82d30d37f1a48ca107c2dc8134fa1eac10b0a7302fed5cfa2c490a5"
+  }
+}

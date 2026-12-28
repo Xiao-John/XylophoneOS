@@ -4,7 +4,7 @@
 #include <xos/abi_types.hpp>
 
 namespace xos::ui {
-void init();
+void init(bool allow_bootstrap = true);
 bool available();
 // XOSBND1 staged XPKs (DU4): paths under /var/cache/xypm/incoming/
 bool boot_bundle_present();

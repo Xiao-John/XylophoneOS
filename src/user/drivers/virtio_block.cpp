@@ -301,7 +301,13 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
     observation_.increment(observation_.submitted);
     if (type == 4) observation_.increment(observation_.flush_submitted);
     store(notify_, notify_offset_, 2, 0);
+#ifdef XOS_VZ_BLOCK_RECHECKS
+    // VZ often completes just after the first used-index read. Keep the
+    // normal device checks and deadline on every retry, including flush.
+    u32 rechecks = XOS_VZ_BLOCK_RECHECKS;
+#else
     bool first_poll = true;
+#endif
     for (;;) {
         if (!alive()) return fail(device_unknown);
         if (load(common_, 20, 1) != 15) return fail(device_unknown);
@@ -329,6 +335,9 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
             return 0;
         }
         if (io_.now(io_.context) >= deadline) return fail(device_unknown);
+#ifdef XOS_VZ_BLOCK_RECHECKS
+        if (rechecks) { --rechecks; continue; }
+#else
         // Short completions can arrive between the first check and a timer
         // tick. Probe only DMA memory, once per request, then revalidate the
         // device and descriptor through the normal completion path.
@@ -337,6 +346,7 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
             for (u32 probe = 0; probe < 16384 && *used_index == used_; ++probe) {}
             continue;
         }
+#endif
         io_.wait(io_.context);
     }
 }

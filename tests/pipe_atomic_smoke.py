@@ -50,7 +50,7 @@ def main():
         if sha(image)!=manifest['artifacts']['xos-install.iso']['sha256'] or sdk_manifest['build_id']!=manifest['build_id']:
             raise AssertionError('kernel/SDK receipt mismatch')
         source=ROOT/'tests/fixtures/dash_c1/pipe_atomic.c'
-        for path in (source,Path(__file__).resolve(),ROOT/'src/kernel/arch/x86_64/tasks.cpp',
+        for path in (source,Path(__file__).resolve(),ROOT/'src/kernel/runtime/tasks.cpp',
                      ROOT/'src/user/libc/newlib_syscalls.cpp',ROOT/'src/shared/include/xos/process_abi.hpp'):
             report['sources'][str(path.relative_to(ROOT))]=sha(path)
         captured=args.artifacts/'pipe_atomic.c';shutil.copy2(source,captured)

@@ -1,6 +1,6 @@
 # 架构边界、启动契约与 UEFI 时机
 
-E01–E08-1 实施记录，2026-10-24。当前仅实现 x86-64 / QEMU PC / BIOS。
+E01–E08-1 的历史基线为 x86-64 / QEMU PC / BIOS。当前双目标均可通过 UEFI 启动并进入共享任务运行时。
 E08-1 的资源/文件会话更新见 e08.md；下文 E03/E05 段落保留阶段历史。
 E08-2 新进程布局和运行时边界见 e08.md；应用 ELF 解析仍仅在用户态。
 2026-11-29 底层扩充的当前机制见
@@ -13,23 +13,91 @@ E08-2 新进程布局和运行时边界见 e08.md；应用 ELF 解析仍仅在�
 | 位置 | 负责 | 不应渗入通用代码的内容 |
 |---|---|---|
 | `src/boot/x86/` | BIOS 装载、E820 整理、A20、模式切换与临时页表 | BIOS 中断、CHS、启动扇区布局 |
+| `src/boot/uefi/` | 双目标固件入口、内核 ELF 装载、规范化内存图与移交 | Boot Services、文件协议和原始描述符 |
+| `src/kernel/arch/aarch64/` | EL1/EL0 切换、异常向量、页表、TLS 和 FP/SIMD 现场 | AArch64 指令、寄存器和描述符位 |
+| `src/kernel/platform/virt/` | virt 早期 PL011、GICv2、PL031 采样与 PCI 资源检查 | 设备地址与 MMIO 寄存器布局 |
 | `src/kernel/arch/x86_64/` | 内核入口、链接布局、CPU 操作和端口指令封装 | 寄存器、汇编、页表位与异常栈格式 |
 | `src/kernel/platform/pc/` | 当前 PC 的 COM1/VGA 调试输出 | 设备地址、端口号、VGA 文本格式 |
 | `src/kernel/include/xos/` | 真实使用的整型、启动信息与窄平台接口 | 不包含 BIOS/UEFI 原始结构或 x86 类型 |
 | `src/kernel/core/` | 启动信息验证、通用内核行为 | 不含内联汇编，不直接访问设备 |
+| `src/kernel/runtime/` | 共享调度、IPC、VM、设备授权和进程/线程生命周期 | 由所选后端解释用户现场与地址转换 |
 | `config/` | 工具版本、目标选择、调试入口 | 不把宿主 CPU 特征自动带进客体 |
 
-目前只有 `debug_init/debug_write` 和 `arch::name/halt` 等确实有实现的窄接口，
-没有空 HAL、通用驱动框架或未使用回调。构建显式选择 core、x86_64 和 pc 的源文件。
+两种架构共用 `core/kernel_main.cpp` 和 `core/boot_info.cpp`，检查内存图、BSS 和
+初始化数据。链接时选定的 `platform::continue_boot` 建立平台中断、计时和内存环境，
+再由 `runtime/tasks.cpp` 启动用户任务。任务运行时通过架构后端读取或恢复当前现场。
+PC 的 `xos64>` 接收 `run` 后启动任务，virt 直接进入用户态 Xsh。
 
-每次 `make smoke` 将全部通用 C++ 文件编译成 AArch64 ELF 对象，作为耦合检查。
-没有 AArch64 引导器或平台实现；这不是第二条 OS 开发线，也不是移植成功。
+## AArch64 virt 当前启动契约
+
+当前原生内核沿用 A0 的 v1 交接页和物理入口。加载器另接受具有固定高半区偏移
+`0xffff000000000000` 的内核，物理窗口扩展至 `[0x42000000,0x44000000)`。
+EL1 在开启 MMU 时短暂使用同一棵 TTBR0/TTBR1 表，切换 PC、栈和 VBAR 后
+立即撤去低地址别名。TTBR1 保留不同权限的内核页、固件交接页和受管 RAM 映射。
+TTBR0 为独立用户地址空间。更新描述符遵守先断开后替换和 TLB 维护顺序，发布代码
+前同步指令缓存。启动时对只读页、NX 页和栈保护页执行实际故障探针，只有预定 PC、
+异常类别和故障地址同时匹配时恢复。
+
+GICv2 递送 CNTV 中断，PPI 27 驱动 10 ms 时钟事件与抢占。EL0 的 `svc #0`、
+IRQ 和同步异常均经向量入口保存线程现场。PL031 在启动时提供 UTC 秒数，系统时间
+管理器按单调时间推进墙钟。PL011 在启动诊断结束后移交给 EL0 串口服务。只读 ESP
+与可写 Virtio 工作盘分别处于 PCI 00:01.0 和 00:02.0。授权、失败和撤销边界见
+[virt 契约](contracts/aarch64_virt.md)，双目标 ESP 布局和选槽见[引导管理](boot_manager.md)。
+
+## AArch64 Apple Virtualization
+
+`apple_vz_aarch64_v1` 的固件和内核成套选择物理窗口
+`[0x72000000,0x74000000)`，前一页放置 v1 交接与私有设备记录。
+EFI 按 ACPI 规范化区域检查 MADT、GTDT 和 MCFG，并从加载设备路径识别 ESP。
+两个 AArch64 平台共用 48 位 VA、36 位 PA 和高半区启动检查。
+异常返回也由两者共用的架构后端校验。EL0 在间接分支目标处被抢占时，
+`SPSR_EL1` 可带有尚未消费的 `BTYPE`。向量入口保存该值，返回时连同条件码一起恢复。
+见 [EL0 返回校验](contracts/aarch64_virt.md#时间与异常返回)。
+Apple 使用 GICv3、虚拟计时器 PPI 27、ECAM 和高位 PCI BAR。
+EFI 从 MADT 交接 1 至 16 核拓扑，多核时核对 FADT 的 PSCI HVC 标志。
+内核用 PSCI CPU_ON 启动次级核心，TPIDR_EL1 索引每核 16 KiB 栈和 4 KiB 保护页。
+CPU 0 负责全局时钟，各核运行自己的抢占计时器，SGI 1 触发跨核重新调度。
+同一或不同进程的线程在不同核心并行进入 EL0，共享内核对象沿用串行入口保护。
+启动文字先进入有限队列，由初始 EL0 Virtio console 服务接管后发往宿主。
+Apple 的独占交互拓扑直接进入 Xsh。提供唯一 Virtio socket 时启动 Files、
+xew_agent、supervisor 和 console。supervisor 先在私有 sys81 通道上等待，
+收到常驻终端接入请求才启动 Xsh。agent 和 supervisor 各自使用独立 Files 会话。
+详见[Apple 平台契约](contracts/apple_virtualization.md#12-apple-机器交接与授权分配)。
+
+## AArch64 A0 启动契约（阶段历史）
+
+首个目标为 QEMU `virt-10.0`、Cortex-A57、单核、512 MiB、非安全 EL1。
+AAVMF 从只读 Virtio 块设备的 FAT32 ESP 读取 `EFI/BOOT/BOOTAA64.EFI`。固件负责
+读盘。加载器只接收 `EM_AARCH64` 的小端 ELF64 `ET_EXEC` 内核，物理地址与虚拟地址一致，
+入口位于 `0x42000000`，全部装载段在 `[0x42000000, 0x42200000)` 内。装载前检查
+文件范围、对齐、页重叠、写执行互斥和入口的文件覆盖。x86-64 保留独立的 1 MiB 起点和 1 GiB 上界。
+
+沿用 64 字节 `boot_info` v1，`firmware=uefi`，`reserved_low_end=0x42000000`，
+`reserved=0`。x0 指向 `0x41fff000` 的头，x1 指向紧随其后的 `0x41fff040`，最多
+64 条规范化 `memory_region`。该页归引导器分配，内核只读保留。A0 无启动载荷或 PC
+拓扑扩展。加载器检查 EL1，完成 `ExitBootServices` 后屏蔽 DAIF，将交接页和内核范围
+清理到一致点并失效缓存，关闭固件翻译及缓存，通过寄存器直接跳入 `kernel_entry`。
+
+入口接管 VBAR、16 KiB 栈与 BSS。先建立内核自有 4 KiB 页表，再进入共享 C++ 入口。
+TTBR0 覆盖低 32 位地址，TTBR1 禁止遍历。正文 RX，常量和交接页只读且禁止执行，
+数据、页表和栈可写且禁止执行，零页和栈下方保护页留空。PL011 单页使用 Device-nGnRnE。
+`AT S1E1R/S1E1W/S1E0R` 核对实际读写翻译与用户访问拒绝，执行限制依据活动描述符和
+`SCTLR_EL1.WXN` 核对。早期异常向量停机，正常自检结束以中断屏蔽状态进入 WFI。
+
+C26 引导例外由 virt 平台维护。用户态驱动启动前，`platform/virt/pl011.cpp` 仅为启动
+诊断使用 `0x09000000` 的 PL011，保留固件线路配置，屏蔽串口中断并有界轮询发送。
+用户态 UART 驱动接管时须先结束此直接访问。范围、实测和下一步见
+[188cec61](work_log/188cec61_aarch64_a0_uefi_virt.md)。
 
 ## 默认 BIOS 启动通路
 
 当前常规引导产物是 file-backed 的 `build/xos-install.iso`：El Torito 把只含
 boot sector + loader 的 no-emulation 启动映像装到 `0x7c00`，再由
 `kernel_loader_iso_file` 经 ATAPI/ISO9660 分段读入 `KERNEL.ELF`。
+常规 ISO 中该文件来自 `kernel_boot.elf`，两个 EFI 包使用完整的 `kernel.elf`。
+[跨固件检查](../tests/boot_identical_kernel_guest.py)核对两者入口和全部 PT_LOAD
+内容与属性，先复建常规加载器，再仅调整编译时的 ELF 长度，用临时 ISO 验证
+两槽完整内核的 BIOS 单核与四核启动。
 裸盘/软盘逐扇区装载路径已随 legacy 废除移除，以下保留为机制记录：
 启动扇区曾把后续 16 扇区装到 `0x8000`，第二阶段 `kernel_loader.asm` 从 LBA 17 起
 逐扇区 CHS 读取 ELF 导出的原始内核（扇区数当时见 manifest），越过磁道时重新计算
@@ -279,13 +347,8 @@ E03 的固定 supervisor 与“没有 wait”限制已被覆盖，其他 IPC 限
 日志使用事件、结果、构建 ID；没有墙钟时不伪造时间戳。E03 的 PIT tick 只是
 调度计数，不是可展示时间；宿主测试超时仍使用宿主单调时钟。
 
-## UEFI 什么时候引入
+## x86-64 UEFI 引导
 
-本次选择：E01 先固定这条可调试的 BIOS 基线；E02/E03 的异常入口、内存边界、
-任务与地址空间机制稳定后，引入 UEFI 第二条启动路径，放在扩展持久化磁盘/真机支持之前。
-用户若更想提前玩 UEFI，可调整该顺序；这是可逆实施安排，不是计划中新加的前置关卡。
-
-届时优先评估成熟引导工具或窄 UEFI loader，不从头重建整套固件基础设施。
 UEFI 路径负责获取/整理 memory map、装载同一个 kernel.elf、正确完成
 ExitBootServices，再经 x86-64 架构入口交给同一个通用内核。
 固件入口的调用约定与内核约定在适配边界转换；不能直接假定两者相同。
@@ -297,7 +360,11 @@ UEFI 的 PC 输出可能需要串口或 GOP framebuffer 适配，不能假设 VG
 
 UEFI 接入验收：BIOS 与 OVMF 启动同一份 kernel.elf 哈希，走相同的启动信息验证，
 内核核心源文件不因固件不同出现分支；验证内存保留、错误报告和调试符号。
-当前 `firmware_kind::uefi` 的宿主输入测试只验证规范化契约，不表示已有 UEFI loader。
+2026-12-25 起，x86-64 UEFI 路径已通过 `src/boot/uefi/`、`scripts/elf_to_efi.py` 与
+`scripts/build_uefi.py` 落地，产出 `build/BOOTX64.EFI` 与 FAT32 ESP 镜像
+`build/xos-uefi-esp.img`；`make uefi` / `make run_uefi` / `tests/uefi_boot_smoke.py`
+已验证 OVMF 单核与 4 核 SMP 启动同一 `kernel.elf`（含 GOP `800x600x32`、ACPI MADT、
+ATA 工作盘与 `xsh>`）。UEFI 下的 DMAR/VT-d 验证、真机硬件及混合 BIOS+UEFI ISO 留待后续扩展。
 
 上游依据：[UEFI System Table / ExitBootServices 生命周期](https://uefi.org/specs/UEFI/2.11/04_EFI_System_Table.html)、
 [ACPI 地址图接口](https://uefi.org/specs/ACPI/6.6/15_System_Address_Map_Interfaces.html)、

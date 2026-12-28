@@ -1,0 +1,16 @@
+diff --git a/src/kernel/arch/aarch64/exceptions.cpp b/src/kernel/arch/aarch64/exceptions.cpp
+index 8d5670a7..8134bd01 100644
+--- a/src/kernel/arch/aarch64/exceptions.cpp
++++ b/src/kernel/arch/aarch64/exceptions.cpp
+@@ -61,6 +61,11 @@ extern "C" void* arm_exception(interrupt_frame* frame) {
+         cpu_interrupt_enter(frame);
+         void* result = frame;
+         if (irq) {
++            if (user && (frame->status & ~0xf0000000ull)) {
++                format::text("[arm-test] irq spsr="); format::hex(frame->status);
++                format::text(" sp="); format::hex(frame->user_sp);
++                describe(*frame);
++            }
+             const u32 token = platform::acknowledge_interrupt();
+             const u32 id = token & 1023;
+             if (id == local_timer_vector) {

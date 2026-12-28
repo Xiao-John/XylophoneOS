@@ -11,11 +11,17 @@
 #include <xos/execution.hpp>
 #include <xos/fault_sha256.hpp>
 #include <string.h>
+#if !defined(XOS_FREESTANDING_NATIVE)
 #include <unistd.h>
+#endif
 #include <xos/file_ui.hpp>
 #include <xos/file_abi.hpp>
 #include <xos/file_client.hpp>
 #include <xos/text.hpp>
+#include "../services/persistent_recovery.hpp"
+#if XOS_HOST_AGENT
+#include "../services/xew_console.hpp"
+#endif
 #include <xos/thread_abi.hpp>
 #include <xos/device.hpp>
 #include <xos/net_client.hpp>
@@ -27,6 +33,7 @@
 #include "xypm_ghcr_catalog.hpp"
 #endif
 #include "../services/shell_terminal.hpp"
+#include "../services/boot_install.hpp"
 #if XOS_FILES_PRIVATE_CLIENT_PROBE
 #include "../services/files_private_broker.hpp"
 #endif
@@ -57,15 +64,6 @@ u64 pcm_service_pid;
 #ifdef XOS_NET_STATIC_INSTANCE
 bool network_service_configured;
 #endif
-
-// The transaction directory is a durable recovery marker. Only a definite
-// not-found result permits ordinary startup or release of the admission guard.
-i64 persistent_marker_status(const char* path) {
-    file::client files;
-    if (!files.init()) { return static_cast<i64>(file::status::io); }
-    u32 size = 0, attributes = 0;
-    return files.stat_info(path, size, attributes);
-}
 
 void show_files_resources() {
     file::client files;
@@ -171,9 +169,8 @@ void show_storage_resources() {
 }
 
 bool marker_is_absent() {
-    return persistent_marker_status("/var/lib/xypm/transaction") == static_cast<i64>(file::status::not_found) &&
-           persistent_marker_status("/var/lib/xypm/txdata") == static_cast<i64>(file::status::not_found) &&
-           persistent_marker_status("/var/lib/xypm/transaction_commit") == static_cast<i64>(file::status::not_found);
+    file::client files;
+    return files.init() && user::transaction_absent(files);
 }
 
 void quiet_boot_demos() {
@@ -287,6 +284,34 @@ void display_started(i64 child,i64 result) {
     (void)xos::sdk::write(1,output,used); // one serial write: service startup cannot split this receipt
 }
 
+// A newly runnable child can print or fault between any two syscalls. Keep
+// the launch prefix and PID together, and fit ordinary paths in that write.
+void report_started(u64 child, const char* label = "", const char* name = "", bool trace = true) {
+    char line[256];
+    const char* prefix = trace ? "[loader] started pid=" : "xsh: started pid=";
+    usize used = length(prefix);
+    memcpy(line, prefix, used);
+    char digits[20];
+    u32 count = 0;
+    do {
+        digits[count++] = static_cast<char>('0' + child % 10);
+        child /= 10;
+    } while (child);
+    while (count) line[used++] = digits[--count];
+    const usize key = length(label), size = length(name);
+    if (key + size + 2 > sizeof(line) - used) {
+        line[used] = 0;
+        print(line); print(label); print(name); print("\n");
+        return;
+    }
+    memcpy(line + used, label, key);
+    memcpy(line + used + key, name, size);
+    used += key + size;
+    line[used++] = '\n';
+    line[used] = 0;
+    print(line);
+}
+
 void result_line(u64 child, bool explicit_wait = false, const fault_bundle::receipt* diagnostic = nullptr,
                  bool terminal_session = false) {
     process_status status{};
@@ -330,6 +355,32 @@ u32 image_named(const char* name) {
         if (equal(name, info.name)) { return id; }
     }
     return 0;
+}
+
+// Use the same single-worker admission and Files writer lease as package
+// maintenance. Resolve the immutable worker in the boot catalog, never on disk.
+void install_startup_payload() {
+    const i64 size = syscall(sys_boot_payload);
+    if (size == 0) return;
+    const u32 worker = image_named("boot_install");
+    file::client files;
+    if (size < 0 || !worker || !files.init()) {
+        print("[files] boot installer unavailable\n");
+        return;
+    }
+    if (!demo_quiet) quiet_boot_demos();
+    if (syscall(sys_process_guard, static_cast<u64>(process_guard_action::begin)) != 0) {
+        print("[files] boot installer could not acquire admission guard\n");
+        return;
+    }
+    if (!ui::run_boot_installer(worker, static_cast<u64>(size)) || !marker_is_absent() ||
+        files.maintenance_release() != 0 ||
+        syscall(sys_process_guard, static_cast<u64>(process_guard_action::end)) != 0) {
+        persistent_recovery_gate = true;
+        print("maintenance: retained; boot installation requires recovery\n");
+        return;
+    }
+    print("[files] boot installer released maintenance session\n");
 }
 
 #if XOS_FILES_PRIVATE_CLIENT_PROBE
@@ -700,6 +751,7 @@ i64 start_audio_service() {
 }
 
 i64 ensure_audio_service(bool force = false) {
+    if (persistent_recovery_gate) return process_error_busy;
     if (!force && !audio_autostart) return process_error_would_block;
     if (audio_service_pid != 0) {
         process_status status{};
@@ -998,10 +1050,9 @@ void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool 
         return;
     }
     if (verbose_trace && !terminal_session) {
-        print("[loader] started pid="); decimal(static_cast<u64>(child));
-        print(" file="); print(candidate.path); print("\n");
+        report_started(static_cast<u64>(child), " file=", candidate.path);
     } else if (background) {
-        print("xsh: started pid="); decimal(static_cast<u64>(child)); print("\n");
+        report_started(static_cast<u64>(child), "", "", false);
     }
     if (!background) { result_line(static_cast<u64>(child), false, diagnosed ? &diagnostic_receipt : nullptr,
                                    terminal_session); }
@@ -1417,7 +1468,7 @@ void execute(u32 argc, char** argv) {
             const i64 child = spawn_image_options(image, argc - first, argv + first, options);
             admission.finish(child);
             if (child < 0) { print("interactium: launch error="); signed_decimal(child); print("\n"); return; }
-            if (background || verbose_trace) { print("[loader] started pid="); decimal(static_cast<u64>(child)); print("\n"); }
+            if (background || verbose_trace) report_started(static_cast<u64>(child));
             if (!background) {
                 result_line(static_cast<u64>(child));
                 (void)desktop_control.revoke(static_cast<u64>(child), admission.generation);
@@ -1435,8 +1486,7 @@ void execute(u32 argc, char** argv) {
         const i64 child = spawn_image_options(image, argc - 1, argv + 1, options);
         if (child < 0) { print("exec: error="); signed_decimal(child); print("\n"); return; }
         if (verbose_trace || equal(argv[0], "spawn")) {
-            print("[loader] started pid="); decimal(static_cast<u64>(child));
-            print(" image="); print(argv[1]); print("\n");
+            report_started(static_cast<u64>(child), " image=", argv[1]);
         }
         if (equal(argv[0], "exec")) { result_line(static_cast<u64>(child)); }
     } else if (equal(argv[0], "wait") && argc == 2) {
@@ -1571,6 +1621,10 @@ void execute(u32 argc, char** argv) {
 extern "C" int xos_user_main(const xos::startup_info*) {
     using namespace xos;
     using namespace xos::sdk;
+#if XOS_HOST_AGENT
+    if (!xew::host_console.begin()) return 22;
+    if (xew::host_console.incoming) demo_quiet = true;
+#endif
     const auto trace_result = syscall(sys_debug_trace, 0);
     if (trace_result < 0) { print("xsh: lifecycle trace control unavailable\n"); }
     start_persistent_recovery_gate();
@@ -1601,23 +1655,18 @@ extern "C" int xos_user_main(const xos::startup_info*) {
         image_named("p2_anchor_proxy"), private_storage_grant, holder, broker);
 #endif
 #endif
-    // Bootstrap installation must not run when marker inspection or guard
-    // establishment fails; doing so could modify a disk awaiting recovery.
-    process_guard_info startup_gate{};
-    const i64 gate_query = syscall(sys_process_guard, static_cast<u64>(process_guard_action::query),
-                                   reinterpret_cast<u64>(&startup_gate));
-    const bool ui_ran = !persistent_recovery_gate ||
-                        (gate_query == 0 && startup_gate.owner_pid == pid());
-    if (ui_ran) {
-        // Every installation payload can be large, including a raw ELF.
-        // Quiesce the same boot demos before either streaming install path.
-        if (!demo_quiet && syscall(sys_boot_payload, 0, 0, 0) > 0) { quiet_boot_demos(); }
-        ui::init();
-    }
+    // A pre-existing recovery gate takes priority over the installation medium.
+    // Keep Files available to the diagnostic commands while writes are barred.
+    if (!persistent_recovery_gate) install_startup_payload();
+    ui::init(!persistent_recovery_gate);
     print("\nWelcome to Xshell | XylophoneOS\n"
+#if defined(XOS_FREESTANDING_NATIVE)
+          "AArch64 native   help: commands   trace on: diagnostics\n\n");
+#else
           "help: commands   dash -i: POSIX shell   trace on: diagnostics\n\n");
+#endif
     // The P2 guard needs exclusive admission before ordinary services start.
-    if (ui_ran && ui::bundle_install_ok() && ui::staged_count() > 0 &&
+    if (!persistent_recovery_gate && ui::bundle_install_ok() && ui::staged_count() > 0 &&
         !ui::bundle_marker_present()) {
         if (!demo_keep && !demo_quiet) {
             for (u64 demo = 1; demo <= 4; ++demo) { (void)syscall(10, demo); }
@@ -1687,6 +1736,11 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             redraw_input(line, used, cursor);
         };
         for (;;) {
+#if XOS_HOST_AGENT
+            const int action = xew::host_console.poll(xew::input_phase::prompt);
+            if (action < 0) return 23;
+            if (action > 0) redraw_input(line, used, cursor);
+#endif
             char byte;
             const auto got = xos::sdk::read(0, &byte, 1);
             if (got <= 0) {

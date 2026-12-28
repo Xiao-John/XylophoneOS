@@ -36,7 +36,7 @@ constexpr char journal_temp_name[] = "XOSJRNT.TMP";
 constexpr u32 disk_slack_clusters = 2;
 // Eight-character FAT names avoid a second, unreserved short-name alias.
 constexpr u32 anonymous_serial_limit = 100000;
-constexpr u32 anonymous_collision_limit = 128;
+[[maybe_unused]] constexpr u32 anonymous_collision_limit = 128;
 u32 next_anonymous_serial;
 
 struct open_record {
@@ -592,7 +592,7 @@ bool read_image_bytes(void* context, u64 offset, u8* data, u32 length) {
 status inspect_image(FIL& file) {
     elf::load_plan plan{};
     const auto result = elf::inspect_reader(read_image_bytes, &file, f_size(&file),
-                                            elf::machine_x86_64, plan);
+                                            sdk::target_elf_machine(), plan);
     if (result == elf::error::none) { return status::ok; }
     return result == elf::error::io ? status::io : status::access_denied;
 }
@@ -1644,7 +1644,7 @@ void storage_recover_reply(const request& in, response& out, const client_sessio
         in.offset || in.length || in.name_length) { reply(out, in, status::invalid); return; }
     for (const char byte : in.name) if (byte) { reply(out, in, status::invalid); return; }
     for (const u8 byte : in.data) if (byte) { reply(out, in, status::invalid); return; }
-#if !(XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE) || XOS_FILES_PRIVATE_STORAGE_PROBE || XOS_FILES_PRIVATE_CLIENT_PROBE
+#if !(XOS_BLOCK_VIRTIO_BACKEND || XOS_BLOCK_NVME_INSTANCE) || XOS_FILES_PRIVATE_STORAGE_PROBE || XOS_FILES_PRIVATE_CLIENT_PROBE
     // ATA has no reset proof. A private-slot broker must revoke its independent
     // leases before participating in this administrative operation.
     reply(out, in, status::not_supported);

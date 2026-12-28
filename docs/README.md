@@ -24,6 +24,10 @@
 
 ## 按任务阅读
 
+- [AArch64 virt 移植](plans/aarch64.md)涵盖 EL0、用户态设备、持久工作盘与静态 SDK。
+  [引导管理](boot_manager.md)说明双架构 ESP、GRUB、更新与回滚。
+  [原生程序示例](e04_loader_sdk.md#在-aarch64-工作盘上运行独立程序)从编译走到重启读回。
+  [分项验收](reports/aarch64_native/README.md)列出构建与客体记录。
 - [双Shell启动优化计划](plans/shell_launch.md)：统一普通命令的创建权限继承，分阶段消除显式exec/driver绕行和工具名特例；尚未实现。
 
 - 基底：[架构/启动](architecture_and_boot.md)、[C++子集](cpp_subset.md)、[工具链](toolchain.md)、

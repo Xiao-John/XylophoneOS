@@ -223,7 +223,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
         captured = capture.archive(built_archive)
         copied = copy_archive_provenance(captured, build, built_archive, sdk)
         archive_manifests[copied.relative_to(sdk).as_posix()] = digest(copied.read_bytes())
-    names = ("supervisor", "files", "demo", "fault", "spin", "slow", "echo", "hello", "ipc_probe", "libc_hello", "e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "display", "gfxdemo", "interactium", "interactiumd", "ic_client", "xypm_recover", "xos_diag", "terminal_app_probe", "audio_service", "audio_tone", "pcm_service", "pcm_probe", "net_service", "file_page_cache", "terminal")
+    names = ("supervisor", "files", "demo", "fault", "spin", "slow", "echo", "hello", "ipc_probe", "libc_hello", "e08_probe", "runtime_probe", "cpp_runtime_probe", "tls_exit_probe", "threading_core_probe", "display", "gfxdemo", "interactium", "interactiumd", "ic_client", "xypm_recover", "xos_diag", "terminal_app_probe", "audio_service", "audio_tone", "pcm_service", "pcm_probe", "net_service", "file_page_cache", "terminal", "boot_install")
     if files_private_client_probe:
         names += ("p2_store_probe",)
     if pumpkin_daemon_probe:
@@ -300,7 +300,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 extra_flags += ("-DXOS_FILES_PRIVATE_LAUNCH_LEASE=1",)
         if name in ("pumpkin_durable", "p2_auth_probe", "p2_anchor_proxy", "pumpkin_holder", "p2_sealed"):
             extra_flags += ("-Os", *durable_flags)
-        if name in ("pcm_service", "pcm_probe"):
+        if name in ("pcm_service", "pcm_probe", "boot_install"):
             extra_flags += ("-Os", "-ffunction-sections", "-fdata-sections")
         if name == "net_service":
             extra_flags += ("-Os", "-ffunction-sections", "-fdata-sections")

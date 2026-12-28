@@ -1,0 +1,55 @@
+UEFI firmware (version edk2-stable202408-prebuilt.qemu.org built at 16:28:50 on Sep 12 2024)
+ArmTrngLib could not be correctly initialized.
+Error: Image at 0005FDB6000 start failed: 00000001
+Error: Image at 0005FD6D000 start failed: Not Found
+Error: Image at 0005FCBA000 start failed: Unsupported
+Error: Image at 0005FC3F000 start failed: Not Found
+Error: Image at 0005FB65000 start failed: Aborted
+Tpm2SubmitCommand - Tcg2 - Not Found
+Tpm2GetCapabilityPcrs fail!
+Tpm2SubmitCommand - Tcg2 - Not Found
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x1,0x0)
+BdsDxe: starting Boot0001 "UEFI Misc Device" from PciRoot(0x0)/Pci(0x1,0x0)
+[uefi] XOS UEFI loader starting
+[uefi] exiting boot services
+[boot] event=kernel_enter arch=aarch64 build=379d5648eb01a1f9
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[arm] el=1 mmu=on wx=verified regions=11 identity=off
+[arm] probe=ro_write origin=4 esr=0x000000009600004f far=0xffff000042034000 elr=0xffff0000420020d0
+[arm] probe=nx_fetch origin=4 esr=0x000000008600000f far=0xffff00004208f000 elr=0xffff00004208f000
+[arm] probe=stack_guard origin=4 esr=0x0000000096000047 far=0xffff00004226c000 elr=0xffff0000420020d0
+[mem] event=initialized pages=121469 free_pages=120717 high=0x0000000060000000
+[physical-memory] high_page=pass minimum=0x0000000020000000 physical=0x00000000422f0000 managed_bytes=497537024 metadata_bytes=520192
+[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range
+[cow1-probe] page_tables=pass
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x00000000422f0000
+[virt] pci=ecam functions=2 dma=trusted-files
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=created pid=9 name=console bootstrap=trusted_segments
+[task] event=ready count=9
+[virt] gic=v2 timer=cntv ppi=27 tick_ns=10000000
+[boot] result=ready stage=E04
+[sched] event=start tasks=9
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+[virt] pl011 owner=el0
+[arm] el0 exit=clean
+[task] event=reclaimed pid=6 pages=11
+[arm] el0 context=tls+simd+gpr pass fpcr+fpsr=preserved
+[arm] el0 ipc=length+pointer rejected
+[task] event=fault pid=5 vector=14 elr=0x0000000040000008 far=0xffff000042000000 result=killed tid=5
+[arm] el0 ipc=ping
+[files] ready hello.elf bytes=13304
+
+Welcome to Xshell | XylophoneOS
+AArch64 native   help: commands   trace on: diagnostics
+
+xsh> 
+xsh> 

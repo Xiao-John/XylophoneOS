@@ -1,0 +1,466 @@
+{
+  "arm_rescue_sdk": {
+    "output": [
+      "...[xos-cxx] build=3dbe700b5ac02473 output=first.elf sha256=8d7403e31b53df655e19a464fccee6d46c45d0d28d97e95f8bb212ab6b62c597\n",
+      "[xos-cxx] build=3dbe700b5ac02473 output=second.elf sha256=8d7403e31b53df655e19a464fccee6d46c45d0d28d97e95f8bb212ab6b62c597\n",
+      "..\n",
+      "----------------------------------------------------------------------\n",
+      "Ran 5 tests in 19.381s\n",
+      "\n",
+      "OK\n"
+    ]
+  },
+  "arm_sdk": {
+    "output": [
+      "...[xos-cxx] build=05e73b1237a11415 output=first.elf sha256=8d7403e31b53df655e19a464fccee6d46c45d0d28d97e95f8bb212ab6b62c597\n",
+      "[xos-cxx] build=05e73b1237a11415 output=second.elf sha256=8d7403e31b53df655e19a464fccee6d46c45d0d28d97e95f8bb212ab6b62c597\n",
+      "..\n",
+      "----------------------------------------------------------------------\n",
+      "Ran 5 tests in 20.546s\n",
+      "\n",
+      "OK\n"
+    ]
+  },
+  "boot_disk_host": {
+    "output": [
+      "test_bounded_copy_and_exact_extents (__main__.boot_disk_tests.test_bounded_copy_and_exact_extents) ... ok\n",
+      "test_changed_input_preserves_existing_output (__main__.boot_disk_tests.test_changed_input_preserves_existing_output) ... ok\n",
+      "test_full_width_kernel_source_length (__main__.boot_disk_tests.test_full_width_kernel_source_length) ... ok\n",
+      "test_header_and_64_bit_source_offsets (__main__.boot_disk_tests.test_header_and_64_bit_source_offsets) ... ok\n",
+      "test_manifest_change_before_publication_preserves_output (__main__.boot_disk_tests.test_manifest_change_before_publication_preserves_output) ... ok\n",
+      "test_manifest_identity_survives_input_capture_race (__main__.boot_disk_tests.test_manifest_identity_survives_input_capture_race) ... ok\n",
+      "test_payload_keeps_its_first_captured_identity (__main__.boot_disk_tests.test_payload_keeps_its_first_captured_identity) ... ok\n",
+      "test_range_and_layout_rejections (__main__.boot_disk_tests.test_range_and_layout_rejections) ... ok\n",
+      "test_single_disk_partition_and_stream_reference (__main__.boot_disk_tests.test_single_disk_partition_and_stream_reference) ... ok\n",
+      "test_sparse_partition_copy (__main__.boot_disk_tests.test_sparse_partition_copy) ... ok\n",
+      "\n",
+      "----------------------------------------------------------------------\n",
+      "Ran 10 tests in 0.778s\n",
+      "\n",
+      "OK\n"
+    ]
+  },
+  "boot_manager_host": {
+    "output": [
+      ".....[bootmgr] update direct aarch64,x86_64 sha256=f840e748d042d452d8aa2400a62debc6e07a0c581ba301fe7a76f666f42b13eb\n",
+      "[bootmgr] select direct aarch64,x86_64 sha256=f2e8292bc8c93964cea336c7099bfde83ee7796255adc9e720dc93b6b4f2aed7\n",
+      "[bootmgr] export direct aarch64,x86_64 sha256=f2e8292bc8c93964cea336c7099bfde83ee7796255adc9e720dc93b6b4f2aed7\n",
+      "...\n",
+      "----------------------------------------------------------------------\n",
+      "Ran 8 tests in 2.544s\n",
+      "\n",
+      "OK\n"
+    ]
+  },
+  "cpu_time_host": {
+    "output": [
+      "PASS CPU user/system boundaries, nested IRQ, idle exclusion, process/thread totals, children and counter failure\n",
+      "PASS real newlib times/clock and pthread CPU clocks, process-only clock, sleep exclusion and unavailable error\n",
+      "PASS real legacy timedjoin: preemption skew, early timeout retry, expired atomic check and old-kernel rejection\n"
+    ]
+  },
+  "editor_host": {
+    "output": [
+      "editor recovery case 0: ok\n",
+      "editor recovery case 1: ok\n",
+      "editor recovery case 2: ok\n",
+      "editor full ASCII bytes=8192 writes=32\n",
+      "editor batch and range output: ok\n",
+      "FILE_UI_TERMINAL_CASES_PASSED=5\n"
+    ]
+  },
+  "f20_pager_pressure_host": {
+    "exit": 0,
+    "output": [
+      "PASS production pager pressure causes, identities, allocation-site samples, reply semantics and rollback\n"
+    ]
+  },
+  "f22_threaded_pager_host": {
+    "exit": 0,
+    "output": [
+      "F22_THREADED_HOST admission=ok\n",
+      "F22_THREADED_HOST prepare_rollback_limit_release=ok\n",
+      "F22_THREADED_HOST same_page_tokens_frames=ok\n",
+      "F22_THREADED_HOST retry_deadline_close=ok\n",
+      "F22_THREADED_HOST queued_shared_completion=ok\n",
+      "PASS F22 threaded pager production paths\n"
+    ]
+  },
+  "f23_pipe_objects_host": {
+    "exit": 0,
+    "output": [
+      "PASS F23 production pipe capacity, OOM, atomic rejection and reclamation (host fixture)\n",
+      "PASS F23 stdio replacement at capacity, unchanged failure and reference recovery (host fixture)\n"
+    ]
+  },
+  "foundation_vma_host": {
+    "exit": 0,
+    "output": [
+      "PASS production VMA/grant lifecycle: atomic revoke rollback, retained unpublished mapping and exact retry recovery\n",
+      "PASS: real page tables survive grant teardown during prepare/publish cancellation; all pages recovered\n",
+      "PASS: page-table failure reports free pages before pruning temporary tables\n",
+      "PASS: interleaved zero-page releases, pin rejection and release cancellation\n",
+      "PASS VM1 bounded reservations, rollback and differential sequences\n"
+    ]
+  },
+  "ipc_peer_budget_host": {
+    "exit": 0,
+    "output": [
+      "PASS IPC peer budget: both endpoint directions, no-domain peer, all ancestors, slot reuse ordering and 32 domains\n",
+      "PASS IPC peer budget: strict input, foreign/non-generic/stale token denial, invalid domain state and unchanged output\n",
+      "PASS IPC peer budget: live peer and current image required, exec/exit teardown, reconnect and peer close\n"
+    ]
+  },
+  "ipc_v1_delegation_host_test": {
+    "exit": 0,
+    "output": [
+      "IPC_V1_DELEGATION_SCENARIOS_PASSED=34\n"
+    ]
+  },
+  "ipc_v1_grant_lifecycle_host_test": {
+    "exit": 0,
+    "output": [
+      "IPC_GRANT_LIFECYCLE_SCENARIOS_PASSED=7 cow=0\n",
+      "IPC_GRANT_LIFECYCLE_SCENARIOS_PASSED=7 cow=1\n"
+    ]
+  },
+  "ipc_v1_grant_reference_host": {
+    "exit": 0,
+    "output": [
+      "PASS grant reference snapshot: owned read-only handle, whole-object counts, duplicate references, unrelated exclusion and unchanged output on refusal\n",
+      "PASS grant reference snapshot: pinned holder retains both charge and mappings, local releases decrement actual lifecycle, final reference destroys backing, stale token cannot observe reused slot\n",
+      "PASS grant reference snapshot: owner-first local release preserves peer; authorized global close invalidates every handle and mapping\n"
+    ]
+  },
+  "ipc_v1_query_compat_test": {
+    "exit": 0,
+    "output": [
+      "IPC_V1_QUERY_COMPAT_PROFILES_PASSED=3\n"
+    ]
+  },
+  "kernel_copyout_host_test": {
+    "exit": 0,
+    "output": [
+      "PASS real pipe/stdio/recv/random/device/tasklist/VM-capacity copyout: cross-page OOM, read-only tail, queue/input preservation, errno, device pin release, complete preflight, hidden commitment, parent-child isolation and cleanup\n",
+      "PASS demand-zero pipe copyin/copyout, quota and PMM rollback, queue preservation and resident capacity\n",
+      "PASS extended worker arena real PTE copyin/copyout, explicit profile gate, unmapped guard, range overflow and exact page reclaim\n",
+      "PASS production thread teardown prunes empty PT/PD/PDPT, preserves live sibling/image/anon mappings, COW references and guard ledgers\n"
+    ]
+  },
+  "kernel_exit_cleanup_gate_test": {
+    "exit": 0,
+    "output": [
+      "PASS sys51 legacy behavior, bounded cleanup, and fork admission\n"
+    ]
+  },
+  "kernel_process_wait_race_test": {
+    "exit": 0,
+    "output": [
+      "PASS scheduler wake delivery: first result, stale wait, slot reuse and closed waiter rejection\n",
+      "PASS IPC deadlines: exact deadline close/timeout both orders for send and receive complete once\n",
+      "PASS IPC deadlines: zero and expired fast paths preserve queues and prefer readiness\n",
+      "PASS IPC deadlines: full-width absolute deadlines do not wrap and infinity stays blocked\n",
+      "PASS IPC deadlines: legacy indefinite and Files-only deadline precedence stay unchanged\n",
+      "PASS Files reply infinity: full-width wait, readiness and production reply wake preserve queue and complete once\n",
+      "PASS Files reply infinity: service exit wakes broken once without a fabricated reply\n",
+      "PASS Files reply infinity: authenticated owner, route, direction and Files source remain mandatory\n",
+      "PASS Files reply infinity: absent, dead, closing, building or unauthenticated service never blocks\n",
+      "PASS Files reply infinity: client cancellation clears the wait and late wake cannot revive it\n",
+      "PASS process exit: Files death wakes only its blocked reply receivers with broken\n",
+      "PASS normal/fault parent exit, orphan cleanup, builder cancellation, explicit kill ancestry, child CPU consumption\n",
+      "PASS wait-any: flags, nohang, output preservation, building and killed-builder invisibility\n",
+      "PASS wait-any: deferred claim survives polling and wakes last-child competitors\n",
+      "PASS wait-any: exact priority and multiple-any fault/kill unique consumption\n",
+      "PASS wait-any: failed deferred copyout returns claim, preserves output and accounts CPU once\n",
+      "PASS wait-any: parent exit releases pin and retains ordinary orphan lifecycle\n",
+      "PASS wait-any: authenticated parent selection and ready nonblocking consumption\n",
+      "PASS process wait: pending duplicate, ready owner, cross-page pin, delivery, single consumption\n"
+    ]
+  },
+  "kernel_runtime_compile": {
+    "exit": 0,
+    "output": [
+      "default PASS \n",
+      "eager PASS \n",
+      "vm1 PASS \n",
+      "cow1 PASS \n",
+      "paging PASS \n",
+      "cpu_time PASS \n",
+      "exceptions PASS \n"
+    ]
+  },
+  "license": {
+    "output": [
+      "PASS: 15 license materials | build 0ecae54bd3606f7f | open license items: 1 -> vim_runtime_ncurses_release_review (register: licenses/open_items.json)\n"
+    ]
+  },
+  "mwh_context_frames_host": {
+    "exit": 0,
+    "output": [
+      "MWH_FRAME_HOST canonical_fxsave_fields_and_reserved_output PASS\n",
+      "MWH_FRAME_HOST every_reserved_fxsave_bit_rejected PASS\n",
+      "MWH_FRAME_HOST mxcsr_each_bit_fixed_mask_and_no_write_failure PASS\n",
+      "MWH_FRAME_HOST strict_header_flags_rflags_and_reserved_tail PASS\n",
+      "MWH_FRAME_HOST complete_gpr_mapping_internal_metadata_preserved PASS\n",
+      "MWH_FRAME_HOST checks=2378 PASS\n",
+      "MWH_FRAME_HOST mode=asan_ubsan PASS\n"
+    ]
+  },
+  "observation_native_host": {
+    "exit": 0,
+    "output": [
+      "PASS process scope: self/direct child only; supervisor cannot enumerate unrelated tasks\n",
+      "PASS generation preconditions follow authorization; stale image rejected without state\n",
+      "PASS scoped resource accounting; pair counted once, unrelated owner excluded\n",
+      "PASS sparse process/thread tables: upper slots observed, reaped child denied\n",
+      "PASS held endpoint peer only; revoked/foreign handles disclose no peer; restart mismatches rejected\n",
+      "PASS version/size/reserved/kind and finite absolute deadline enforced before and after scan\n",
+      "PASS real syscall copy boundary: alignment, reserved argument, unwritable output, late copy deadline\n"
+    ]
+  },
+  "pc_speaker_lease_check": {
+    "exit": 0,
+    "output": [
+      "PASS lease_ns=2500000000 max_note_ms=2000 margin_ms=500\n",
+      "PASS ordering: expire precedes wake, release denies lost owner\n",
+      "PASS model: old lease always expired max notes; startup<=490ms now safe, >=500ms not covered\n"
+    ]
+  },
+  "pci_observer_host": {
+    "exit": 0,
+    "output": [
+      "PCI_DMA_SECURE_DEFAULT_DENY_PASS\n",
+      "PCI_OBSERVER_IMMUTABLE_MAPPING_PASS\n",
+      "PCI_BAR_MUTATION_REJECT_PASS\n",
+      "PCI_RESERVED_BAR_REJECT_PASS\n",
+      "PCI_PLATFORM_BAR_REJECT_PASS\n",
+      "PCI_PEER_BAR_CONFLICT_REJECT_PASS\n",
+      "PCI_MODERN_BLOCK_PROFILE_PASS\n",
+      "PCI_TRANSITIONAL_BLOCK_PROFILE_PASS\n",
+      "PCI_AHCI_PROFILE_REJECT_PASS\n",
+      "PCI_NVME_RESET_EVIDENCE_PASS\n",
+      "PCI_SOUND_GRANT_RESET_CLOSE_PASS\n",
+      "PCI_SOUND_EXACT_PROFILE_PASS\n",
+      "PCI_SOUND_ACTIVE_DEVICE_REFUSAL_PASS\n",
+      "PCI_BOOTSTRAP_PENDING_RESET_PASS\n",
+      "PCI_BOOTSTRAP_SEALED_OWNER_PASS\n",
+      "PCI_BOOTSTRAP_MSI_REFUSAL_PASS\n",
+      "PCI_BOOTSTRAP_START_READBACK_PASS\n",
+      "PCI_BOOTSTRAP_CLOSE_PENDING_PASS\n",
+      "PCI_BOOTSTRAP_MAP_FAILURE_QUARANTINE_PASS\n",
+      "PCI_BOOTSTRAP_PAUSE_READBACK_QUARANTINE_PASS\n",
+      "PCI_BOOTSTRAP_INTX_READBACK_QUARANTINE_PASS\n",
+      "PCI_BOOTSTRAP_DISABLE_READBACK_PASS\n"
+    ]
+  },
+  "pio_revocation_order_host": {
+    "exit": 0,
+    "output": [
+      "PIO_REVOCATION_ORDER_PASS last_remote_write_silenced ownership_retained_until_ack\n"
+    ]
+  },
+  "posix_clock_host": {
+    "output": [
+      "posix_clock_host: passed\n"
+    ]
+  },
+  "reader": {
+    "output": [
+      "PASS boot_install: bounded reports and incoming paths\n",
+      "PASS boot_payload_source: 41943373 bytes, 11703 single-read windows per pass, 3405-byte tail\n",
+      "PASS boot_payload_source: pinned bounded reads, reference rejection, SHA binding, release and legacy RAM\n"
+    ]
+  },
+  "task_capacity_host": {
+    "exit": 0,
+    "output": [
+      "PASS deferred_TLB_retirement_keeps_process_threads_root_and_page_charges\n",
+      "PASS device_retention_blocks_exec_and_reap_without_losing_root_identity_or_budget\n",
+      "PASS kernel_capacity_query_caller_scope_format_and_legacy_authority\n",
+      "PASS process_identity_slot_reuse_and_no_signed_id_wrap\n",
+      "PASS complete_tasklist_beyond_768_bytes_and_atomic_short_buffer\n",
+      "PASS process_capacity_beyond_eight_exhaustion_reap\n",
+      "PASS allocation_failure_rollback_and_legacy_four_thread_profile\n",
+      "PASS thread_growth_failure_budget_deny_and_page_rollback\n",
+      "PASS global_thread_capacity_beyond_thirty_two_and_tid_safe_reuse\n",
+      "PASS completion_growth_exhaustion_and_independent_reuse\n",
+      "PASS explicit_arena_conflict_preserves_legacy_image\n",
+      "PASS uncommitted_vma_collision_preserves_legacy_profile\n",
+      "PASS extended_128_thread_profile_high_arena_guard_overflow_freeze_reclaim\n",
+      "PASS extended_high_vma_collision_preserves_selected_legacy_profile\n"
+    ]
+  },
+  "task_capacity_sanitized": {
+    "guest": "not_run",
+    "results": [
+      "PASS deferred_TLB_retirement_keeps_process_threads_root_and_page_charges",
+      "PASS device_retention_blocks_exec_and_reap_without_losing_root_identity_or_budget",
+      "PASS kernel_capacity_query_caller_scope_format_and_legacy_authority",
+      "PASS process_identity_slot_reuse_and_no_signed_id_wrap",
+      "PASS complete_tasklist_beyond_768_bytes_and_atomic_short_buffer",
+      "PASS process_capacity_beyond_eight_exhaustion_reap",
+      "PASS allocation_failure_rollback_and_legacy_four_thread_profile",
+      "PASS thread_growth_failure_budget_deny_and_page_rollback",
+      "PASS global_thread_capacity_beyond_thirty_two_and_tid_safe_reuse",
+      "PASS completion_growth_exhaustion_and_independent_reuse",
+      "PASS explicit_arena_conflict_preserves_legacy_image",
+      "PASS uncommitted_vma_collision_preserves_legacy_profile",
+      "PASS extended_128_thread_profile_high_arena_guard_overflow_freeze_reclaim",
+      "PASS extended_high_vma_collision_preserves_selected_legacy_profile"
+    ],
+    "status": "passed"
+  },
+  "uefi_host": {
+    "output": [
+      "[uefi-policy] slot masks, deadlines, CRC ownership and load options passed\n",
+      "[uefi-elf] x86_64: 21 admission checks passed\n",
+      "[uefi-elf] aarch64: 21 admission checks passed\n",
+      "[uefi_smoke] host memory-map normalizer: PASS\n"
+    ]
+  },
+  "vma_capacity": {
+    "guest": "not_run",
+    "results": [
+      {
+        "name": "small_compile",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "small",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "small_sanitized_compile",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "small_sanitized",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "default_compile",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "default",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "default_sanitized_compile",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "default_sanitized",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "extended_compile",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "extended",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "extended_sanitized_compile",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "extended_sanitized",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "maximum_compile",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "maximum",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "maximum_sanitized_compile",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "maximum_sanitized",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "profile_validation_and_matching_manifest",
+        "status": "passed"
+      },
+      {
+        "name": "conflicting_profile_rejected",
+        "returncode": 1,
+        "status": "passed"
+      },
+      {
+        "name": "glibc_c_query_header",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "fat_host_tool_profile_dependency",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "work_disk_profile_snapshot_cache",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "xypm_profile_snapshot_cache",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "copyout_real_cow",
+        "returncode": 0,
+        "status": "passed"
+      },
+      {
+        "name": "lifecycle_sanitized",
+        "returncode": 0,
+        "status": "passed"
+      }
+    ],
+    "status": "passed"
+  },
+  "wait_host": {
+    "guest": "not_run",
+    "results": [
+      "unchanged_system",
+      "coherent_build_replacement",
+      "coherent_iso_replacement",
+      "coherent_sdk_replacement",
+      "manifest_bytes_replacement",
+      "manifest_change_during_binding",
+      "all_seven_status_fields_and_unchanged_control",
+      "extracted_source_digest_survives_later_file_change"
+    ],
+    "status": "passed"
+  },
+  "x86_64_user_return_test": {
+    "exit": 0,
+    "output": [
+      "x86_64 user return checks passed\n"
+    ]
+  }
+}

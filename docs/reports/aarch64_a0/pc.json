@@ -1,0 +1,16 @@
+{
+  "artifacts": {
+    "BOOTX64.EFI": "4a23ec5773d1c292f106488320e361e20fa4fcf4bad845dca295a777d2d92ac8",
+    "kernel.elf": "89127fd0e090e6a8612487a9829b7ebd789f2b68c3bfe0d161d796172eb3eb82",
+    "kernel_boot.elf": "b2700a1894eccfa7b5b0cb299d7b6c3718b748b9fde255e7bf122961df03f3eb",
+    "xos-install.iso": "5807e6c8465c5165e1550064c405d44c5100771973f90aa3c4dc67ab75082741",
+    "xos-uefi-esp.img": "45ceae7e509f461ddc270080f3ec87bc063312ee8d56a8e4686326d63943e27c"
+  },
+  "build_id": "c349f5a1c926941a",
+  "cpu": "qemu64,+rdrand",
+  "firmware_sha256": "33090cc07675baa5190d9f1e84bf5176b33bcbfa9bacac522961150cdb6dbb2a",
+  "machine": "pc-i440fx-10.0",
+  "memory": "512M",
+  "qemu_sha256": "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816",
+  "qemu_version": "11.1.2"
+}

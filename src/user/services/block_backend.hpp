@@ -3,6 +3,12 @@
 #include <xos/sdk.hpp>
 #include "../drivers/block_observation.hpp"
 
+// PC builds select a static PCI function. Dynamically discovered platforms
+// select the driver here and resolve the sealed function only in the kernel.
+#ifndef XOS_BLOCK_VIRTIO_BACKEND
+#define XOS_BLOCK_VIRTIO_BACKEND XOS_BLOCK_VIRTIO_INSTANCE
+#endif
+
 namespace xos::user::block_backend {
 // Sector addresses/counts always use 512-byte units. Consumers must also obey
 // the geometry's logical block alignment; no partial-block emulation is done.
@@ -13,7 +19,7 @@ struct geometry {
     u64 sectors;
     u32 logical_block_bytes;
 };
-#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
+#if XOS_BLOCK_VIRTIO_BACKEND || XOS_BLOCK_NVME_INSTANCE
 block_observation::snapshot observe();
 i64 query_geometry(geometry& out);
 i64 info(u64& sectors);

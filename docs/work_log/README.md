@@ -160,6 +160,21 @@ F09 存储后端记录：[f03281e5 — Files block backend and user-space modern
 | 0c4c263f | [0c4c263f_glibc_g3_static_threads.md](0c4c263f_glibc_g3_static_threads.md) | glibc G3-T：私有同步、TID 属性生命周期及实际公共 API 探针 |
 | efc3a5ff | [efc3a5ff_xos_integration_campaign.md](efc3a5ff_xos_integration_campaign.md) | 整合阶段合并、候选资格和最终主线复验入口 |
 | 062b26e7 | [062b26e7_f24_smp_foundation_contract.md](062b26e7_f24_smp_foundation_contract.md) | F24 x86-64 SMP 基础契约前置（docs-only；无 ABI/代码，2026-12-03） |
+| 4d04ef05 | `4d04ef05_xew_apple_virtualization_interface_design.md` | XEW Apple Virtualization.framework 宿主与 AArch64 guest 接口设计及 M0 配置验证 |
+| 4a867c2e | `4a867c2e_xew_virtio_socket_command_channel.md` | XEW 真实 Virtio socket 命令、Files 交换、进程结果与关闭回执 |
+| dc4c79c9 | `dc4c79c9_xew_resident_command_sessions.md` | XEW 常驻命令实例、暂停恢复、停机记录、同盘用时与崩溃后重启 |
+| 611bd0f3 | `611bd0f3_xew_relocatable_apple_silicon_bundle.md` | XEW Apple Silicon 独立包、稀疏盘还原、解压后编译和冷启动读回 |
+| 1937c3ce | `1937c3ce_xew_resident_xsh_console_attachment.md` | XEW 常驻 Xsh 接入、编辑器重连、子进程交还与升级读回 |
+| 8b40de17 | [8b40de17_xew_virtio_balloon.md](8b40de17_xew_virtio_balloon.md) | XEW Virtio balloon、在线内存调节与宿主物理记账 |
+| d5f4c19b | [d5f4c19b_xew_memory_pressure.md](d5f4c19b_xew_memory_pressure.md) | XEW 借页选择、宿主脏页和内存压力响应 |
+| 7c240f86 | [7c240f86_xew_adaptive_resources_and_parallel_threads.md](7c240f86_xew_adaptive_resources_and_parallel_threads.md) | XEW 资源配置、同进程线程并行、空闲暂停与内存释放 |
+| cadf8421 | `cadf8421_xew_apple_silicon_smp.md` | XEW Apple Silicon 多核启动、进程调度与内存配置 |
+| ccabcbf0 | `ccabcbf0_xew_command_latency.md` | XEW 命令和终端延迟、有限重试与 Apple VZ 交叉实测 |
+| 3303a41e | `3303a41e_xew_bounded_stdin_for_native_commands.md` | XEW 有界命令标准输入、三路管道、独立 SDK 示例与升级回退 |
+| 908fa10a | `908fa10a_files_host_fixture_target_selection.md` | 双架构 Files 宿主夹具的 ELF 目标、存储回归与 Linux CI |
+| 6b608a78 | `6b608a78_aarch64_el0_indirect_branch_preemption.md` | AArch64 间接分支抢占时的 EL0 返回校验与 Apple、virt 实测 |
+| 8da74a9e | `8da74a9e_xew_apple_silicon_native_console_and_storage.md` | XEW Apple Silicon 原生 Xsh、EL0 控制台、SDK 和工作盘实测 |
+| fb3781a9 | `fb3781a9_xew_apple_virtualization_runtime_m0.md` | XEW Apple Virtualization.framework 最小 VM runtime 与真实启动探针 |
 
 音频记录在 #96 合入时由 0217–0219 改为 0220–0222：0217/0218 已被 VM1/VM2 占用，
 0219 已由 WebEngine M0 审计占用。新记录自 **0223** 起继续唯一，不得复用 0216–0222。

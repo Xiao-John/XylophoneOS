@@ -1,0 +1,23 @@
+xew: Ctrl-] detaches this terminal. The VM keeps running.
+[files] ready hello.elf bytes=13304
+
+Welcome to Xshell | XylophoneOS
+AArch64 native   help: commands   trace on: diagnostics
+
+xsh> ps
+pid=1 name=files state=r ticks=50
+pid=2 name=xew_agent state=W ticks=1
+pid=3 name=supervisor state=R ticks=0
+pid=4 name=console state=W ticks=1
+xsh> stats
+[resources] free=121131 tasks=4 completions=0
+xsh> kill 2
+kill: invalid pid
+xsh> exec demo XEW
+[demo] bss=zero data=valid argc=2
+arg[0]=demo
+arg[1]=XEW
+[demo] stderr=valid
+[demo] handles=checked create=denied
+xsh: program exited with status 42
+xsh> cat /xew/re

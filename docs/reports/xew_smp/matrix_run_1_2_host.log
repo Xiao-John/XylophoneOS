@@ -1,0 +1,4 @@
+xew: state=starting operation=start profile=apple_vz_aarch64_v1 instance=F438BD67-59A8-42D4-98E0-C65FEAFD5EF3 time_ns=25458622819500
+xew: state=running isa=aarch64 cpus=2 memory_mib=1024 profile=apple_vz_aarch64_v1 instance=F438BD67-59A8-42D4-98E0-C65FEAFD5EF3 time_ns=25458877382041
+xew: state=stopping mode=force signal=15 profile=apple_vz_aarch64_v1 instance=F438BD67-59A8-42D4-98E0-C65FEAFD5EF3 time_ns=25473103251708
+xew: state=stopped reason=forced_stop sync=unconfirmed profile=apple_vz_aarch64_v1 instance=F438BD67-59A8-42D4-98E0-C65FEAFD5EF3 time_ns=25473106789250

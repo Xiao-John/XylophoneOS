@@ -382,3 +382,17 @@ SDK/系统回执另安排长时间创建销毁、内存高水位和随机调度�
 [POSIX条件等待](https://pubs.opengroup.org/onlinepubs/9799919799/functions/pthread_cond_clockwait.html)、
 [newlib重入与锁](https://sourceware.org/newlib/libc.html)、
 [libstdc++线程配置](https://gcc.gnu.org/onlinedocs/libstdc++/manual/configure.html)。
+
+## AArch64 多核执行
+
+在 Apple VZ 上，同一地址空间的就绪线程可以由不同核心同时执行。
+调度器按线程记录归属，等待中的线程由原属核心接收完成通知。
+`sys_wake_word` 每轮按等待顺序选择尚未发布结果的等待者。
+同一等待代次只能计入一次，远端核心尚未消费通知也适用此规则。
+
+共享内核入口串行。页表更新前向仍在用户态的同地址空间核心发送 SGI，
+等待这些核心保存上下文并进入内核入口，超时则拒绝本次更新。
+更新跨调度批次时，只有持有者可以重入该地址空间。其他线程在发布后重试
+尚未分派的指令。用户页失效使用内部共享域 TLB 广播和完成屏障。
+退出时先撤销远端执行，直到最后一个核心离开才允许回收相应栈和地址空间。
+线程 ID、TLS、join 返回值和用户 ABI 维持原契约。

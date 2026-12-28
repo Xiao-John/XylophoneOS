@@ -1,0 +1,26 @@
+{
+  "version": "2.12-9+deb13u4",
+  "base": "https://deb.debian.org/debian/pool/main/g/grub2/",
+  "source": {
+    "grub2_2.12-9+deb13u4.dsc": "157c784912981f24499c917b2a25b6aecb9487065156efbcae97f58798e97f36",
+    "grub2_2.12.orig.tar.xz": "f3c97391f7c4eaa677a78e090c7e97e6dc47b16f655f04683ebd37bef7fe0faa",
+    "grub2_2.12-9+deb13u4.debian.tar.xz": "14c4765993f73966dad8dddff258824fe9336395fd852934d03a062e71248869"
+  },
+  "notices": {
+    "package": "grub-common_2.12-9+deb13u4_arm64.deb",
+    "sha256": "8d3e2a77d2abe07f12f5797f504f90d1236349ea24e4a3a33b13c9cee972d38b",
+    "member": "./usr/share/doc/grub-common/copyright"
+  },
+  "aarch64": {
+    "package": "grub-efi-arm64-unsigned_2.12-9+deb13u4_arm64.deb",
+    "sha256": "a0529a465d371dca797ab563ebad68cfea877faa0a7b541a540b3c5713eb5bbf",
+    "member": "./usr/lib/grub/arm64-efi/monolithic/grubaa64.efi",
+    "efi_sha256": "acbac0ff49f2304ef055bec677df39e038df22549e4be007e5f47312ab82ca9e"
+  },
+  "x86_64": {
+    "package": "grub-efi-amd64-unsigned_2.12-9+deb13u4_amd64.deb",
+    "sha256": "191c9f9d3470c01097cdd2ed8e1f46a42bcec6594961c1193299f88631139a80",
+    "member": "./usr/lib/grub/x86_64-efi/monolithic/grubx64.efi",
+    "efi_sha256": "1d6cf06dbabb4a84bd30eaf5bc97dcbd0bc8d48f76bd83d912640f8bbee9bb74"
+  }
+}

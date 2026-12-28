@@ -14,7 +14,7 @@ def main():
     parser.add_argument('--sanitize',action='store_true')
     parser.add_argument('--case', choices=('lifecycle', 'continuation_grant_teardown', 'anonymous_compatibility'))
     args=parser.parse_args();args.out.mkdir(parents=True,exist_ok=True)
-    source=(ROOT/'src/kernel/arch/x86_64/tasks.cpp').read_text()
+    source=(ROOT/'src/kernel/runtime/tasks.cpp').read_text()
     functions=('vma::map& process_areas(', 'bool initialize_process_areas(', 'vma::kind image_page_kind(',
         'bool claim_area_page(', 'void restore_area_page(', 'void decommit_area_page(',
         'void release_thread_areas(', 'bool reserve_thread_areas(', 'bool reserve_device_vma(',

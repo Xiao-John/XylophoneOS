@@ -6,8 +6,8 @@
 #include "../drivers/virtio_block.hpp"
 #endif
 
-#if XOS_BLOCK_VIRTIO_INSTANCE || XOS_BLOCK_NVME_INSTANCE
-#if XOS_BLOCK_VIRTIO_INSTANCE && XOS_BLOCK_NVME_INSTANCE
+#if XOS_BLOCK_VIRTIO_BACKEND || XOS_BLOCK_NVME_INSTANCE
+#if XOS_BLOCK_VIRTIO_BACKEND && XOS_BLOCK_NVME_INSTANCE
 #error "Select exactly one sealed userspace block backend"
 #endif
 namespace xos::user::block_backend {

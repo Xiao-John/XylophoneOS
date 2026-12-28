@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
+#include <initializer_list>
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -207,7 +208,7 @@ int main() {
     using namespace xos;
     using tlb::result;
     constexpr u64 physical_base = 0x10000000;
-    constexpr u64 physical_bytes = 32 * 1024 * 1024;
+    constexpr u64 physical_bytes = 160 * 1024 * 1024;
     // Production physical addresses are translated by the test ISA adapter;
     // the host chooses a vacant range, including on native arm64 macOS.
     void* mapping = mmap(nullptr, physical_bytes, PROT_READ | PROT_WRITE,
@@ -221,6 +222,46 @@ int main() {
     info.region_count = 1;
     memory_region region{physical_base, physical_bytes, memory_kind::usable, 0};
     memory_init(info, &region);
+    // The host adapter can address the exact physical frames, including
+    // an occupied high page which must prevent a whole extent loan.
+    constexpr u64 mib = 1ull << 20, top = physical_base + physical_bytes;
+    const auto initial = memory_status().free_pages;
+    u64 pinned = 0, loan = 0, loan_page = 0;
+    assert(allocate_page_in_range(top - page_size, top, &pinned) == memory_result::none);
+    assert(lend_free_extent(&loan) == memory_result::none && loan == top - 2 * mib);
+    assert(memory_status().free_pages == initial - 257);
+    assert(allocate_page_in_range(loan, loan + mib, &loan_page) == memory_result::out_of_memory);
+    assert(release_kernel_pages(loan, 256) == memory_result::none);
+    assert(allocate_page_in_range(loan, loan + page_size, &loan_page) == memory_result::none && loan_page == loan);
+    *static_cast<u64*>(physical_pointer(loan_page)) = 0x1122334455667788ull;
+    assert(release_page(loan_page) == memory_result::none);
+    assert(lend_free_extent(&loan) == memory_result::none && loan == loan_page);
+    assert(release_kernel_pages(loan, 256) == memory_result::none);
+    assert(allocate_page_in_range(loan, loan + page_size, &loan_page) == memory_result::none);
+    assert(!*static_cast<u64*>(physical_pointer(loan_page)));
+    assert(release_page(loan_page) == memory_result::none && release_page(pinned) == memory_result::none);
+    assert(memory_status().free_pages == initial);
+    // Position the rotating allocation hint at a low free MiB.
+    const auto hot = physical_base + 32 * mib;
+    u64 user = 0;
+    assert(allocate_page_in_range(hot, hot + page_size, &pinned) == memory_result::none);
+    assert(release_page(pinned) == memory_result::none);
+    assert(allocate_user_page(&user) == memory_result::none);
+    assert(user == hot && release_user_page(user) == memory_result::none);
+    assert(lend_free_extent(&loan) == memory_result::none && loan == hot);
+    assert(release_kernel_pages(loan, 256) == memory_result::none);
+    assert(memory_status().free_pages == initial);
+    // Reoccupy a hinted segment before the balloon can consume the hint.
+    assert(allocate_page_in_range(hot, hot + page_size, &pinned) == memory_result::none);
+    assert(release_page(pinned) == memory_result::none);
+    assert(allocate_user_page(&user) == memory_result::none && user == hot);
+    assert(release_user_page(user) == memory_result::none);
+    assert(allocate_page_in_range(hot, hot + page_size, &pinned) == memory_result::none);
+    assert(lend_free_extent(&loan) == memory_result::none && loan != hot);
+    assert(release_kernel_pages(loan, 256) == memory_result::none && release_page(pinned) == memory_result::none);
+    assert(memory_status().free_pages == initial);
+    std::puts("PASS recently released user extent selected first and rechecked after reallocation");
+    std::puts("PASS free extents skip live pages, exclude allocation and return zeroed frames on reuse");
     u64 pdpt = 0, pd = 0;
     assert(allocate_page(&host_active_cr3) == memory_result::none);
     assert(allocate_page(&pdpt) == memory_result::none);
@@ -465,6 +506,21 @@ int main() {
     }));
     assert(io_inbox.complete(1, replacement_generation) && !io_inbox.complete(1, 2));
     std::puts("PASS I/O bitmap mailbox preserves remaining grants and rejects stale acknowledgements");
+
+    tlb::registry<1, 16> shared;
+    assert(shared.create(4096) == result::complete);
+    for (u32 cpu : {1u, 15u}) {
+        assert(shared.add_cpu(cpu, 9) == result::complete);
+        assert(shared.switch_space(cpu, 9, 4096, []() { return true; }) == result::complete);
+    }
+    tlb::ticket exclusive{};
+    assert(shared.begin_local(4096, 0, exclusive) == result::pending);
+    assert(shared.begin_local(4096, 0, exclusive, [](u64) { return false; }) == result::pending);
+    assert(shared.begin_local(4096, 0, exclusive, [](u64 targets) { return targets == 0x8002; }) == result::complete);
+    assert(shared.switch_space(15, 9, 4096, []() { std::abort(); return true; }) == result::pending);
+    assert(shared.end_local(exclusive, 0) == result::complete);
+    assert(shared.switch_space(15, 9, 4096, []() { return true; }) == result::complete);
+    std::puts("PASS multi-resident lease requires every remote CPU to park before publication");
 
     tlb::registry<1> leases;
     assert(leases.add_cpu(1, 9) == result::complete);

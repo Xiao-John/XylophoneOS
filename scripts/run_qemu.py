@@ -145,8 +145,24 @@ def pipe_qmp_command(prefix, execute, arguments=None, *, timeout=8):
             pipe.close()
 
 
+def find_ovmf_code():
+    env = os.environ.get("XOS_OVMF_CODE")
+    if env and Path(env).is_file():
+        return env
+    for candidate in (
+        "/opt/homebrew/share/qemu/edk2-x86_64-code.fd",
+        "/usr/local/share/qemu/edk2-x86_64-code.fd",
+        "/usr/share/OVMF/OVMF_CODE.fd",
+        "/usr/share/edk2/ovmf/OVMF_CODE.fd",
+        "/usr/share/qemu/edk2-x86_64-code.fd",
+    ):
+        if Path(candidate).is_file():
+            return candidate
+    raise SystemExit("OVMF firmware not found; set XOS_OVMF_CODE=/path/to/edk2-x86_64-code.fd")
+
+
 def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="unix", debug_port=None,
-                 cpu="qemu64,+rdrand", work_disk=None, iso=False, network=False, network_capture=None,
+                 cpu="qemu64,+rdrand", work_disk=None, iso=False, uefi=False, network=False, network_capture=None,
                  network_peer_port=None, network_device_id=None, qtest_pipe=None,
                  work_disk_backend="ata", work_disk_read_only=False, work_disk_logical_bytes=512,
                  disk_boot=False, boot_disk_backend="ata", cpus=1, pcm_capture=None, dma_remapping=False):
@@ -162,6 +178,8 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
         raise ValueError("the isolated NVMe profile requires the NVMe work backend")
     if not isinstance(work_disk_read_only, bool):
         raise ValueError("work_disk_read_only must be a boolean")
+    if not isinstance(uefi, bool) or (uefi and (disk_boot or iso)):
+        raise ValueError("UEFI ESP boot is a distinct profile from BIOS disk/optical boot")
     if not isinstance(disk_boot, bool) or (disk_boot and iso):
         raise ValueError("disk boot and optical boot are distinct profiles")
     if boot_disk_backend not in ("ata", "virtio", "virtio-transitional"):
@@ -190,7 +208,16 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
         "-m", "512M", "-smp", str(cpus), "-nic", "none", "-vga", "std",
         "-rtc", "base=utc,clock=host",
     ]
-    if disk_boot:
+    if uefi:
+        ovmf = find_ovmf_code().replace(",", ",,")
+        esp_path = str(image).replace(",", ",,")
+        command += [
+            "-drive", f"if=pflash,format=raw,readonly=on,file={ovmf}",
+            "-drive", f"file={esp_path},format=raw,if=none,id=xosesp,snapshot=on",
+            "-device", "ide-hd,drive=xosesp,bus=ide.0,unit=1,bootindex=1",
+            "-no-reboot",
+        ]
+    elif disk_boot:
         boot_path = str(image).replace(",", ",,")
         command += ["-drive", f"file={boot_path},format=raw,if=none,id=xosboot,cache=writeback"]
         if boot_disk_backend == "ata":
@@ -289,15 +316,17 @@ def main():
                         help="explicit boot image; .iso files boot with -cdrom, others as floppy")
     parser.add_argument("--iso-file", action="store_true", help="boot the file-backed build/xos-install.iso")
     parser.add_argument("--install-iso", action="store_true", help="boot build/xos-install-dash.iso")
+    parser.add_argument("--uefi", action="store_true", help="boot build/xos-uefi-esp.img under OVMF UEFI firmware")
     args = parser.parse_args()
     image = args.image.resolve() if args.image else ROOT / "build" / (
         "real_mode.img" if args.real_mode else
+        "xos-uefi-esp.img" if args.uefi else
         "xos-install-dash.iso" if args.install_iso else
         "xos-install.iso")
     if not image.is_file():
-        raise SystemExit("Run make build first")
+        raise SystemExit("Run make uefi first" if args.uefi else "Run make build first")
     # .iso images boot via -cdrom; raw images (real_mode.img) keep the floppy path.
-    iso_boot = image.suffix.lower() == ".iso" and not args.disk_boot
+    iso_boot = image.suffix.lower() == ".iso" and not args.disk_boot and not args.uefi
     work_disk = args.work_disk
     if work_disk is None and not args.real_mode and not args.disk_boot:
         work_disk = ROOT / "work_disk.img"
@@ -313,7 +342,7 @@ def main():
                                     work_disk_read_only=args.work_disk_read_only,
                                     work_disk_logical_bytes=args.work_disk_logical_bytes,
                                     network=args.network,
-                                    iso=iso_boot, disk_boot=args.disk_boot,
+                                    iso=iso_boot, uefi=args.uefi, disk_boot=args.disk_boot,
                                     boot_disk_backend=args.boot_disk_backend,
                                     cpus=args.cpus, dma_remapping=args.dma_remapping), check=True)
     except KeyboardInterrupt:

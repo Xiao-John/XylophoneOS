@@ -156,16 +156,17 @@ public:
         output = {item->value.request, phase::live, item->resident, 0, 0};
         return result::complete;
     }
-    // Reserve one generation for an existing single-CPU execution owner. The
-    // owner can yield while keeping this bounded batch's publication infallible:
-    // other CPUs cannot enter or mutate the root until the lease is returned.
-    result begin_local(u64 root, u32 index, ticket& output) {
+    // Reserve one mutation owner. Architectures supporting parallel users
+    // must stop all other residents before publication. A live lease blocks
+    // re-entry through switch_space until the owner completes the batch.
+    result begin_local(u64 root, u32 index, ticket& output, bool (*park)(u64) = nullptr) {
         guard lock(*this);
         if (!lock.held) return result::contended;
         auto* item = find(root);
         if (!item || item->value.state != phase::live || index >= cpu_capacity || !cpus_[index].online)
             return result::invalid;
-        if (item->resident & ~(u64{1} << index)) return result::pending;
+        const u64 peers = item->resident & ~(u64{1} << index);
+        if (peers && (!park || !park(peers))) return result::pending;
         if (item->local_depth) {
             if (item->local_cpu != index) return result::pending;
             if (item->local_depth == ~u32{0}) return result::exhausted;

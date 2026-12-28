@@ -10,6 +10,7 @@
 #include <xos/memory.hpp>
 #include <xos/process_budget_abi.hpp>
 #include "core/cpu_accounting.hpp"
+#include "arch/x86_64/frame.hpp"
 #include "core/thread_lifecycle.hpp"
 #include "core/user_copyout.hpp"
 #include "core/vm_continuation.hpp"

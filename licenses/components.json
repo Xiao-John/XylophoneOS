@@ -45,6 +45,27 @@
       }
     },
     {
+      "name": "GNU GRUB EFI (Debian)",
+      "version": "2.12-9+deb13u4",
+      "path": "config/grub_efi.json",
+      "source": "https://deb.debian.org/debian/pool/main/g/grub2/",
+      "source_lock": "config/grub_efi.json",
+      "license": "GPL-3.0-or-later, see Debian copyright for individual components",
+      "notices": [
+        "licenses/grub_debian_copyright.txt",
+        "src/ports/gcc/upstream/GCC-COPYING3"
+      ],
+      "used_in": [
+        "Optional local GRUB EFI system partitions on AArch64 and x86-64"
+      ],
+      "modifications": "Unmodified Debian monolithic EFI executables, stored only in local build outputs. XOS supplies a separate menu and EFI application. The lock records source and binary packages.",
+      "artifact_sha256": {
+        "config/grub_efi.json": "d832a4193e8bb36b95a233d5d00b7796d088f8ab1a05cb778855e0378f133e0e",
+        "licenses/grub_debian_copyright.txt": "bd3b5f8b4b6f3592bb1b597c6fb4557516db1a3a51a8c0ade5eb1e0dd09a7e1e",
+        "src/ports/gcc/upstream/GCC-COPYING3": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+      }
+    },
+    {
       "name": "MWH Ubuntu Linux pthread qualification inputs",
       "version": "Ubuntu 22.04 libc6-dev 2.35-0ubuntu3.18; linux-libc-dev 5.15.0-208.218",
       "path": "tests/fixtures/mwh/thread_inputs.json",

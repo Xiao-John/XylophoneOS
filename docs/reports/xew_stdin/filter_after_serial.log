@@ -1,0 +1,4 @@
+xew: Ctrl-] detaches this terminal. The VM keeps running.
+xsh> [Kstats
+[resources] free=121131 tasks=4 completions=0
+xsh> 

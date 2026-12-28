@@ -1,0 +1,89 @@
+{
+  "artifacts": {
+    "BOOTAA64.EFI": "e94a04e51b3def6eb740dd789e85e39062492b9aa71a9e044ff27cf05fefc624",
+    "kernel.elf": "d54880fa575a7111155c14092f9d3d3e9f8d1a64bc7efbbca6357c0b772c3a7e",
+    "xos-uefi-esp.img": "45c9894c10c34bbaa389d731c9a4f3f68047edce7d4d0fc6a7ca7ec7dc034f2c"
+  },
+  "build_id": "d6dcdd64d9809a90",
+  "cases": {
+    "a0": {
+      "esp_sha256": "45c9894c10c34bbaa389d731c9a4f3f68047edce7d4d0fc6a7ca7ec7dc034f2c",
+      "expected": [
+        "[uefi] XOS UEFI loader starting",
+        "[uefi] exiting boot services",
+        "[boot] event=kernel_enter arch=aarch64 build=d6dcdd64d9809a90",
+        "[boot] event=boot_info_valid memory_map=complete",
+        "[boot] event=runtime_checked bss=zero data=valid",
+        "[arm] el=1 mmu=on wx=verified",
+        "[boot] result=ready stage=A0"
+      ],
+      "status": "passed"
+    },
+    "corrupt_data": {
+      "esp_sha256": "269a8bcfd704f6b3d0bd263d822dd6e23d0f38f6511082ccca13bd93b840bcd9",
+      "expected": [
+        "[uefi] XOS UEFI loader starting",
+        "[uefi] exiting boot services",
+        "[boot] event=kernel_enter arch=aarch64 build=d6dcdd64d9809a90",
+        "[boot] result=failed reason=data_corrupt"
+      ],
+      "status": "passed"
+    },
+    "wrong_machine": {
+      "esp_sha256": "c5349c600dcc5f0ca468a55fd80652729f138d4d0c896e11a039e3424c76a5c3",
+      "expected": [
+        "[uefi] XOS UEFI loader starting",
+        "BOOT_ERROR: uefi_kernel_elf"
+      ],
+      "status": "passed"
+    }
+  },
+  "cpu": "cortex-a57",
+  "cpus": 1,
+  "firmware": "edk2-aarch64-code.fd",
+  "firmware_sha256": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+  "machine": "virt-10.0,virtualization=off,secure=off",
+  "memory": "512M",
+  "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "sources": {
+    "scripts/build_aarch64.py": "b394ba1484fe0b33e39504ef4650111e956ba287f2784e09c0063ed581601aa5",
+    "scripts/build_uefi.py": "fe23a48a7e73ca62ba78f53241fa4e6016589333555c5320ca4fe0444dde2cac",
+    "scripts/elf_to_efi.py": "70cce804f8d3c370c2c4b81a0e570a0cef94df2be65c8068af844967e6c33da3",
+    "scripts/run_aarch64.py": "d2cfba1a6d73caaee95a85cf16f305fde00b9df9f7ad0f6f1d9d8317d3df31b1",
+    "src/boot/uefi/arch_aarch64.hpp": "de6047610eb9bc3641409ad7a8ab607f5f277a49a112d4dd65145cc0e9bc6a23",
+    "src/boot/uefi/efi_main.cpp": "1811174a399bb422e4131125e58393b5507a6d57d7838551a0942e55a1524b30",
+    "src/boot/uefi/elf_loader.hpp": "b52863d8a4a18f59934374046e4a233bae77125ac0cd3ed5a4110aa714a746c7",
+    "src/boot/uefi/memory_map.hpp": "4b83e851c95eb793b2287959e2c1a7954e6e0fd0bd3d32a260a70e9915a61d56",
+    "src/boot/uefi/uefi_aarch64.ld": "9af4f079cd6e637ec338b20f122117288514d54bb63eaf7cba849283f168be8c",
+    "src/boot/uefi/uefi_types.hpp": "965eafe1fbce2e18bbc0db373aee4f1ead9f63eb7a7bfc47536f45228bd6d5a9",
+    "src/kernel/arch/aarch64/bootstrap.cpp": "dd689a8c23e452ef04125581583e21ee792d38077b379149876601204e5e9fd6",
+    "src/kernel/arch/aarch64/bootstrap.hpp": "addf5c86a9f0a85c10c74db4797968744530397e4e4e2d70f6658ca7df1da2b0",
+    "src/kernel/arch/aarch64/entry.S": "7da17f2149a41f94f2f03867bcae22cf44ae12c96cc4537f02eab1081a527998",
+    "src/kernel/arch/aarch64/kernel.ld": "e3e9a0e42af8b708e784b2dcd73aac965046715ff84752a1e8a15b90aba34ab4",
+    "src/kernel/core/boot_info.cpp": "08ec1cc0fe4b682e89ec823c10288c93b481c6e2217d2094bdf4412c458ab95f",
+    "src/kernel/core/kernel_main.cpp": "ee35f9aaaca25b38ad9db81c7a8d547ed520f955d4e174c718aeaa7e6312dd2e",
+    "src/kernel/include/xos/boot_info.hpp": "3935f8056ee3117a1557c28e84b1b5d075e9efc7e0bfd0e7ca1d6a7e2d0ae973",
+    "src/kernel/include/xos/format.hpp": "aa1186ff8db2dbfb3fb4d73b6f920842c45699cf39482028a1be4fbe409c8770",
+    "src/kernel/include/xos/memory.hpp": "8bbe0b3d69f557c302d9a0f77ddfbe3eacb797b8df4e5ad61018b17322717d35",
+    "src/kernel/include/xos/platform.hpp": "6e4b70d1f7029761f3eee30358da9e6ca53038d21b677a599eebb9bb9f5e4eda",
+    "src/kernel/include/xos/types.hpp": "35c134f4e43d155b72097d72f9fa306e385463a3afd021f568482637251a6895",
+    "src/kernel/platform/virt/boot.cpp": "0c4032e3fb08bef1ad5434c233af20b55500c4d0eb6d92a9a5a69a6b55601fe6",
+    "src/kernel/platform/virt/pl011.cpp": "98c02a4df51b7fd742ee373c79043df50b2132504a4843b3c67a3fa623ef7755",
+    "src/shared/include/xos/abi_types.hpp": "498cd9e67dd81cc7919733f4531892a4d74ed7d75745e5263fa1bc448fa5f2e3",
+    "src/shared/runtime/memory.cpp": "dcb0cabd06523fc1cdad1b8f7f48c97dd4f1d30c8e4bdf717fda4c969d20cb09"
+  },
+  "status": "passed",
+  "tools": {
+    "clang": {
+      "name": "clang",
+      "sha256": "df41a74d5e0c1c814c8884b6687f5ee1a7227ff8207483578165c8b3634899c1",
+      "version": "Homebrew clang version 23.1.8"
+    },
+    "ld": {
+      "name": "rust-lld",
+      "sha256": "be0baf1c8913d528772846c3775cc8e4fb8e585a0b8d5d7290c6bb0984ddc64f",
+      "version": "LLD 23.1.1 (https://github.com/rust-lang/llvm-project.git 1b9c0d5ff9bbe7634aead059efe6b11a7eeba145) (compatible with GNU linkers)"
+    }
+  }
+}

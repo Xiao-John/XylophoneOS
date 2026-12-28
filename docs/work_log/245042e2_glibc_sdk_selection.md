@@ -54,7 +54,7 @@ dash 的第一个普通子命令 `kit_c` 报 `EAGAIN`，子进程未进入启动
 dash 以 126 退出。默认启动失败出现两次。相同默认条件下 xsh 直接执行
 两个应用成功，每个应用只需要一个额外进程槽。
 
-内核 [`tasks.cpp`](../../src/kernel/arch/x86_64/tasks.cpp) 定义八个进程
+内核 [`tasks.cpp`](../../src/kernel/runtime/tasks.cpp) 定义八个进程
 记录。`sys_process_create` 在无法预留进程记录时返回资源不足，
 [`spawn_support.cpp`](../../src/ports/glibc/spawn_support.cpp) 将创建
 阶段的该结果映射为 `EAGAIN`。在既有 `demo quiet` 条件下，剩余 3 个

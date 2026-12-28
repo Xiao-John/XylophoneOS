@@ -1,0 +1,9 @@
+{
+  "files": {
+    "boot_matrix.json": "71a9487ce93827c898ea677d118dfc660f8ea15ba2f972f08be8171b05fc2434",
+    "boot_matrix_serial.json": "a2dca3554ec8e79228a0d6565cf943fa27731808bccd2ba9ea70736c5d5e333e",
+    "boot_smoke.json": "5a8e43881972ccdab519f679f4ffa823d9f24aa50c253069201c6009a8155a25",
+    "boot_smoke_serial.json": "1df40c13778f5e07219e8fa51c6da1c36494e5c667f0ed29f2cfeebca3026bdb"
+  },
+  "version": 1
+}

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    source = (ROOT / 'src/kernel/arch/x86_64/tasks.cpp').read_text()
+    source = (ROOT / 'src/kernel/runtime/tasks.cpp').read_text()
     start = source.index('void release_pc_speaker(process_record* task) {')
     end = source.index('\nvoid revoke_pc_speaker_controller', start)
     fixture = r'''

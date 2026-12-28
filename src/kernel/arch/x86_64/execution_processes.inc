@@ -119,7 +119,7 @@ i64 domain_process_clone(execution_binding& source, process_record& parent, thre
     auto* initial = reinterpret_cast<interrupt_frame*>(primary.kernel_stack_top - sizeof(interrupt_frame));
     *initial = saved;
     if (view) initial->rsp = request.address;
-    initial->rax = 0;
+    initial->result = 0;
     initial->rflags = (saved.rflags & domain::frame_rflags_allowed) | domain::frame_rflags_fixed;
     if (!domain_return_valid(child, *initial) ||
         (primary.thread_pointer && !domain_pointer_valid(child, primary.thread_pointer)))

@@ -1,0 +1,6 @@
+xew: Ctrl-] detaches this terminal. The VM keeps running.
+xsh> [Kkill 9
+kill: accepted
+xsh> stats
+[resources] free=121130 tasks=4 completions=1
+xsh> 

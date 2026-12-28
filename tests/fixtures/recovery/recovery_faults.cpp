@@ -27,7 +27,10 @@ DRESULT injected_control(BYTE,BYTE,void*);
 #undef f_close
 #undef disk_ioctl
 
-namespace xos::sdk { i64 syscall(u64,u64,u64,u64) { return 0; } }
+namespace xos::sdk {
+u16 target_elf_machine() { return elf::machine_x86_64; }
+i64 syscall(u64,u64,u64,u64) { return 0; }
+}
 namespace {
 std::vector<unsigned char> original, media;
 std::string fault_op,fault_path;

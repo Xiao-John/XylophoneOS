@@ -1,0 +1,126 @@
+{
+  "base": {
+    "system": {
+      "profile": "apple_vz_aarch64_v1",
+      "build_id": "07e5da6b332cb38a",
+      "binary": "e8d5157d81555b336d6d89325b8ecbd4e0b678f61283e69761fe54dc761d7c75",
+      "host_manifest": "ad61dc701e8a38dbb0900e6579d7cde8a8b97ec3c5dae2687977ef07ea7a7c38",
+      "tools": {
+        "macos_sdk": "27.3",
+        "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+        "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+      },
+      "macos": "27.3",
+      "os_build": "26C62",
+      "runners": {
+        "xew_macos_smoke.py": "626936d2dca1a84aa663653c4c18e0f81da3096198693a4056a231986b68154c",
+        "xew_agent_checks.py": "7061c3d5f38f391cc5696663f61c22ead523378356346f573d378621f3b92d38",
+        "xew_resident_checks.py": "05efaf73ca7f3b8d0765b4acf275f003dec7b1d57a5f2f5712222d7726652e0b",
+        "xew_console_checks.py": "4e64e3ae8c2f0b355e10e0dc5b6eafe21338f2f7df266f186f6664911bdc8459",
+        "xew_stdin_checks.py": "8e602e4113a8ffc3f1eb23555b89b17e35f81c8687b798d9f7b87fd202d39515",
+        "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+        "f22_demand_zero_guest.py": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+        "aarch64_boot_smoke.py": "463103c51249c874964d327f1b8e75254a18a80561e2d8ffb21ed3fe76da13d7",
+        "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+        "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+        "shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+        "work_disk.py": "93dcccf4c46a6479f062df8572ee06a103d0c81b2894710d72e998ca5630879b"
+      },
+      "sdk": "ce669682725061652ab749c785affd7f2f6c2e61f6ed5ee172e1b72fc1c7a251",
+      "manifest": "a779004a2ff61e2ed1f60a415b93477af6f37fe66507baf42c5517c67c884e9c",
+      "esp": "22ee3afdd986d2ae48925adb12e828b2fc3dbd228dcb354dfd61196100ef1954",
+      "efi": "766fca09c3bae1b07640dc43bff20935070f28d7a8839cc227d1025176514eef",
+      "kernel": "39a313367720bef27a72ce676889a2192b03ddad178fff3ecb68bf4c78deaae4",
+      "disk_template": "a8ca3fbecd2c9d1e66630c26ecaaccc2710ea7ab8ad6406e4da84e3108f0a372",
+      "cat": "f0a3c8397998db992223d12a2ab5389d21b33a6367e58b8e3edfd316183fd23f",
+      "virtualization_entitlement": true
+    },
+    "runner": "292c992b709be54563efa06bdacf6124e2ea1aaa08a9a5e1475a454563befd41",
+    "source": "851655864d62941ed0fa37e28d6db9533c556efba5d465abcbaa266a9eb713d9",
+    "elf": "20d8a23af2c64be7d529cb3017a5dd4fcccd6681f370c2d228e994a635219a33",
+    "inflate": "balloon=on memory_mib=512 maximum_mib=1024 working_mib=512 loan_pages=131072 free_before=251880 free_after=120808",
+    "after_exit": {
+      "elapsed_ns": 8671494792,
+      "resident_bytes": 817790976,
+      "physical_bytes": 812598784,
+      "started": 830754288714
+    },
+    "last_sample": {
+      "elapsed_ns": 21151538584,
+      "resident_bytes": 817758208,
+      "physical_bytes": 812533248,
+      "started": 830754288714
+    },
+    "receipt_sha256": "f5761d8994e90064c38d5de4f856bfa85a8598e5f4117d1bde8fdacd088ddeaa",
+    "before": {
+      "row": "App-Specific Tag 1                 1.0G   764.0M   764.0M       0K       0K       0K       0K        8",
+      "vmmap_sha256": "449ef78cdbfab41776dfa3afa72ae79aa5f03ed8f30822bb2781bff3023b23dc"
+    },
+    "after": {
+      "row": "App-Specific Tag 1                 1.0G   764.0M   480.0M       0K       0K       0K       0K        8",
+      "vmmap_sha256": "6a228e87bf54dc59a6688eb7c1c50f4ffe5506d619782f6aef0725816ff5213f"
+    }
+  },
+  "hot": {
+    "system": {
+      "profile": "apple_vz_aarch64_v1",
+      "build_id": "70aaeadd26421c5e",
+      "binary": "e8d5157d81555b336d6d89325b8ecbd4e0b678f61283e69761fe54dc761d7c75",
+      "host_manifest": "223765b958308b5e9ad75e5c0c41e522cec8648584615a0791c3aba01074befb",
+      "tools": {
+        "macos_sdk": "27.3",
+        "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+        "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+      },
+      "macos": "27.3",
+      "os_build": "26C62",
+      "runners": {
+        "xew_macos_smoke.py": "626936d2dca1a84aa663653c4c18e0f81da3096198693a4056a231986b68154c",
+        "xew_agent_checks.py": "7061c3d5f38f391cc5696663f61c22ead523378356346f573d378621f3b92d38",
+        "xew_resident_checks.py": "05efaf73ca7f3b8d0765b4acf275f003dec7b1d57a5f2f5712222d7726652e0b",
+        "xew_console_checks.py": "4e64e3ae8c2f0b355e10e0dc5b6eafe21338f2f7df266f186f6664911bdc8459",
+        "xew_stdin_checks.py": "8e602e4113a8ffc3f1eb23555b89b17e35f81c8687b798d9f7b87fd202d39515",
+        "aarch64_native_smoke.py": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+        "f22_demand_zero_guest.py": "032ece93b7d778d35de1b5179086919c0ff2fb6608528e67c51ee1e9ccaff5f7",
+        "aarch64_boot_smoke.py": "463103c51249c874964d327f1b8e75254a18a80561e2d8ffb21ed3fe76da13d7",
+        "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+        "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+        "shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+        "work_disk.py": "93dcccf4c46a6479f062df8572ee06a103d0c81b2894710d72e998ca5630879b"
+      },
+      "sdk": "f1d5f32557ebffe2057094b97249c184a1c890d9d457b733ca50e037ff7e0b80",
+      "manifest": "04cfff336634695108fa1c2c9440d8379f108c12db34ffc5f3bd679e9bfef1f8",
+      "esp": "d8282b8a986eca996d5977ba1f300fdfa7b73606427df6801611f923e13e7745",
+      "efi": "766fca09c3bae1b07640dc43bff20935070f28d7a8839cc227d1025176514eef",
+      "kernel": "7475debdb8c3ebe0fe8507839ff71a513656feb91e5511e42b631fdd0940ede3",
+      "disk_template": "a8ca3fbecd2c9d1e66630c26ecaaccc2710ea7ab8ad6406e4da84e3108f0a372",
+      "cat": "f0a3c8397998db992223d12a2ab5389d21b33a6367e58b8e3edfd316183fd23f",
+      "virtualization_entitlement": true
+    },
+    "runner": "292c992b709be54563efa06bdacf6124e2ea1aaa08a9a5e1475a454563befd41",
+    "source": "851655864d62941ed0fa37e28d6db9533c556efba5d465abcbaa266a9eb713d9",
+    "elf": "20d8a23af2c64be7d529cb3017a5dd4fcccd6681f370c2d228e994a635219a33",
+    "inflate": "balloon=on memory_mib=512 maximum_mib=1024 working_mib=512 loan_pages=131072 free_before=251878 free_after=120806",
+    "after_exit": {
+      "elapsed_ns": 14829194958,
+      "resident_bytes": 739983360,
+      "physical_bytes": 734807504,
+      "started": 833965821801
+    },
+    "last_sample": {
+      "elapsed_ns": 27069301708,
+      "resident_bytes": 739950592,
+      "physical_bytes": 734741968,
+      "started": 833965821801
+    },
+    "receipt_sha256": "0d5d4a1ccdf6e0f123ae4a0b3ba09b97efa431f01beedfcc37023cfb8a495eae",
+    "before": {
+      "row": "App-Specific Tag 1                 1.0G   689.8M   689.8M       0K       0K       0K       0K        8",
+      "vmmap_sha256": "6826dd3e0739b53ae2eba5fe52a51620cfc127bac423f91b1dc017807131b54e"
+    },
+    "after": {
+      "row": "App-Specific Tag 1                 1.0G   689.8M   178.0M       0K       0K       0K       0K        8",
+      "vmmap_sha256": "bac10b5acefb026e7f66ce7c182794123ee547ceae47fd2f974a780b19afa6db"
+    }
+  }
+}

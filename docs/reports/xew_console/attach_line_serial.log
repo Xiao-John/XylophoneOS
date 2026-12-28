@@ -1,0 +1,12 @@
+xew: Ctrl-] detaches this terminal. The VM keeps running.
+xsh> cat /xew/re[Kadme.txt
+message from macOS
+xsh> xsh> cat /xew/readme.txt[K
+message from macOS
+xsh> edit /xew/draft.txt
+[edit] /xew/draft.txt bytes=0 (new)
+[edit] text lines append; :: starts a literal ':' line
+[edit] :w save  :wq save+quit  :q quit  :q! discard  :p [N [M]] print
+[edit] :i N insert before  :r N replace  :d N delete  :c clear  :help
+| first line
+| 来自 Xsh

@@ -1,0 +1,85 @@
+{
+  "artifacts": {
+    "BOOTAA64.EFI": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa",
+    "bootaa64.elf": "266caefc5a9de185c6481282a7a4838e95beec82c345742f7b23c31b4e908ba7",
+    "kernel.elf": "ce26ad42f6f0b1b93c5b30d58e1a1f37874d1f8633b8db98b910e6b96c20f864",
+    "sdk/manifest.json": "1395a89df764a3cb11b29fecd3d40cf1ee3e4108a072566bfd3edc7bfedc717f",
+    "user_console.elf": "eb53f439af6baa51e9656fed77f94ba42f273a5977168911c4e48e99ecba2791",
+    "user_demo.elf": "c91aeae658c531a5f37056e5f5d51852ec1a2e802b3e7c36d2b40fbc976ba3c7",
+    "user_echo.elf": "b56c67b4be717eefa465a99da00b556ad6864fe60da24d006fc6eea43b92c83a",
+    "user_fault.elf": "30bb62701cd3448ee9801a0713bbe58b5c8a75bce45a5c59c88c875129e4ae4a",
+    "user_files.elf": "8baff4edb7a05e6d5fcf8f912f5e69658c16d205d75db7f5cc1786d7ae6c90a9",
+    "user_hello.elf": "b2ce285cc56e53e49f9f6524bfa778d39c6d3d639da2fd27e618052c900623f1",
+    "user_ipc_probe.elf": "715b630641d7b4291c113c2992c97784950d8d175465e4721ca17cb428ad520d",
+    "user_slow.elf": "eb8a5b4a2fe87e9037b0d7e4f8e91c8761c1e2af03a7d6a7c83dae394d3db705",
+    "user_spin.elf": "409ed5d8790e0eb9d9fea623153f149e58e30921322138acdae4f72f9a211486",
+    "user_supervisor.elf": "78c4006fff5ab951b73772ed8f65521e0d9b5a9f005e6698f0db750a989b279e",
+    "xos-uefi-esp.img": "6efd4adf97ba85b36347c1102da6f0145706d6f1736c5622ece0778bb11a4d53"
+  },
+  "build_id": "3dbe700b5ac02473",
+  "cases": {
+    "corrupt_data": {
+      "esp_sha256": "af31fbcb1c6610388ecd1d274764b1ebeaef6efb9f48512c8628c311a562afae",
+      "expected": [
+        "[uefi] XOS UEFI loader starting",
+        "[uefi] exiting boot services",
+        "[boot] event=kernel_enter arch=aarch64 build=3dbe700b5ac02473",
+        "[boot] result=failed reason=data_corrupt"
+      ],
+      "serial": "corrupt_data_serial.log",
+      "status": "passed",
+      "stderr": "corrupt_data_qemu.log"
+    },
+    "native": {
+      "esp_sha256": "6efd4adf97ba85b36347c1102da6f0145706d6f1736c5622ece0778bb11a4d53",
+      "expected": [
+        "[uefi] XOS UEFI loader starting",
+        "[uefi] exiting boot services",
+        "[boot] event=kernel_enter arch=aarch64 build=3dbe700b5ac02473",
+        "[boot] event=boot_info_valid memory_map=complete",
+        "[boot] event=runtime_checked bss=zero data=valid",
+        "[arm] el=1 mmu=on wx=verified",
+        "identity=off",
+        "probe=ro_write origin=4 esr=0x000000009600004f far=0xffff",
+        "probe=nx_fetch origin=4 esr=0x000000008600000f far=0xffff",
+        "probe=stack_guard origin=4 esr=0x0000000096000047 far=0xffff",
+        "[mem] event=initialized pages=",
+        "[cow1-probe] page_tables=pass",
+        "[vm] event=self_check result=pass",
+        "[virt] pci=ecam functions=1 dma=denied",
+        "[task] event=ready count=9",
+        "[virt] gic=v2 timer=cntv ppi=27 tick_ns=10000000",
+        "[boot] result=ready stage=E04",
+        "[sched] event=start tasks=9",
+        "[virt] pl011 owner=el0",
+        "maintenance: persistent recovery required",
+        "Welcome to Xshell",
+        "xsh> "
+      ],
+      "serial": "native_serial.log",
+      "status": "passed",
+      "stderr": "native_qemu.log"
+    },
+    "wrong_machine": {
+      "esp_sha256": "a4e7efc9a6e669dc018cf359d0d9e4c530d5be9cb2a90a40a998235975b2f3c9",
+      "expected": [
+        "[uefi] XOS UEFI loader starting",
+        "BOOT_ERROR: uefi_kernel_elf"
+      ],
+      "serial": "wrong_machine_serial.log",
+      "status": "passed",
+      "stderr": "wrong_machine_qemu.log"
+    }
+  },
+  "cpu": "cortex-a57",
+  "cpus": 1,
+  "firmware": "edk2-aarch64-code.fd",
+  "firmware_sha256": "47765fe344818cbc464b1c14ae658fb4b854f5c2ceffa982411731eb4865594d",
+  "machine": "virt-10.0,virtualization=off,secure=off,gic-version=2,highmem=off",
+  "manifest_sha256": "0aecd905fd9a992033a5639873852df4bc87b4acc26a91e7e8aba9f76daee242",
+  "memory": "512M",
+  "qemu_sha256": "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542",
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "status": "passed",
+  "trusted_virtio": false
+}

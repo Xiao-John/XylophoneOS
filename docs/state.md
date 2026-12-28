@@ -36,6 +36,87 @@
   [内核重编及串口重放](work_log/be68bf94_f31.md)已验证 3 个汇编对象和首批 4 个 C++ 单元。
   [入口和物理内存管理](work_log/dc2e24d2_f31_core_kernel_main_and_physical_memory_checkpo.md)将 C++ 进度推进到 6/27。
   [core 目录完成](work_log/f252fd28_f31_core_completion_and_native_compile_checkpoin.md)后累计 8/27，下一项 tasks.cpp。
+## 2026-12-28 · XEW macOS 内存压力
+
+Apple VZ 客体 `70aaeadd26421c5e` 优先借出用户进程曾经用过的空闲段。
+借出 512 MiB 后客体映射脏页减少 511.7 MiB，驻留量保持 684.7 MiB。
+常驻控制器已监听系统内存压力。注入事件实测警告缩容与同代次唤醒，
+严重压力下空闲实例同步停机、VZ 进程退出、冷启动文件读回。
+[实测](reports/xew_pressure/README.md) · [工作记录](work_log/d5f4c19b_xew_memory_pressure.md)
+
+## 2026-12-28 · XEW Virtio balloon
+
+Apple VZ 客体 `07e5da6b332cb38a` 已接入常驻在线调节和空闲借页。
+6144 → 512 → 6144 MiB 精确借还 1,441,792 页，12 轮跨队列索引回绕通过。
+单独借出 512 MiB 后宿主物理记账仅下降 16 KiB，宿主等量回收仍待验证。
+[实测](reports/xew_balloon/README.md) · [工作记录](work_log/8b40de17_xew_virtio_balloon.md)
+
+## 2026-12-28 · XEW 同进程多线程并行与空闲资源
+
+Apple VZ 客体 `86c87824e617f187` 支持 1 至 16 核、512 MiB 至 48 GiB，
+受 VZ 和宿主内存容量限制。本机默认 10 核、6 GiB，已实测 16 核、24 GiB 启动。
+固定 1 GiB 的同进程八线程计算，单核与十核平均耗时分别为 5.757 和 1.234 秒。
+空闲五秒自动暂停，工作请求唤醒。可选空闲同步停机释放内存。
+[用法](../tools/xew_macos/README.md) · [实测](reports/xew_adaptive/README.md) ·
+[工作记录](work_log/7c240f86_xew_adaptive_resources_and_parallel_threads.md)
+
+## 2026-12-28 · XEW Apple Silicon 多核
+
+Apple VZ 客体 `4dafe48136ee9d5c` 支持 1 至 4 核、512 到 2048 MiB，按进程并行。
+本机默认 4 核 1024 MiB。固定四进程计算交叉复测从单核平均 14.199 秒降到四核 6.042 秒。
+[配置](../tools/xew_macos/README.md) · [多核实测](reports/xew_smp/README.md) ·
+[工作记录](work_log/cadf8421_xew_apple_silicon_smp.md)
+
+## 2026-12-28 · XEW 命令延迟
+
+Apple VZ 客体 `63f12c39c0172ca3` 对活动管道、控制台、socket 和块设备使用有限重试。
+同一宿主、同一工作盘种子交叉测量，常驻 `exec hello` 中位数由 87.84 降至 55.59 ms，
+60 KiB `exec -i cat` 往返由 464.71 降至 55.05 ms。冷启动约 615 ms。
+[原始样本与测量边界](reports/xew_latency/README.md) · [工作记录](work_log/ccabcbf0_xew_command_latency.md)
+
+## 2026-12-27 · AArch64 原生环境与双目标引导
+
+单核 QEMU `virt-10.0` 已从 AAVMF 进入高地址 EL1 和 EL0 Xsh。
+`make run_aarch64_work` 启动可持久化的独立工作盘。默认 `make run_aarch64`
+禁用工作盘 DMA，进入维护环境。共享调度、IPC、VM/COW、用户态串口、
+Files/Virtio 和独立静态 SDK 已通过 5 次启动、14 项原生检查，
+包括在 Apple VZ 复现并修复的[间接分支抢占回归](reports/aarch64_indirect_preemption/README.md)。
+
+`make smoke_boot_work` 对 ARM 和 PC 各使用两份独立构建。直接 EFI、GRUB EFI、
+双向回退、拒绝坏输入、返回固件和 PC BIOS 共 44 个用例通过。
+`make smoke_boot_delivery` 另测 4 项 BIOS 完整内核和 13 项安装介质行为。
+PC 的启动安装使用内置维护 worker 写入受保护目录，启动恢复检查先于安装。
+操作见[引导管理](boot_manager.md)与[独立程序示例](e04_loader_sdk.md#在-aarch64-工作盘上运行独立程序)。
+[计划对照](plans/aarch64.md) · [工作记录](work_log/102f8278_aarch64_native.md) ·
+[构建与串口证据](reports/aarch64_native/README.md)
+
+## 2026-12-27 · XEW Apple Silicon
+
+在 Apple Silicon macOS 上运行 `make run_xew` 进入 AArch64 Xsh。独立 Apple EFI
+配置、EL0 Virtio console、Files 工作盘同步和冷启动读回已在 Virtualization.framework
+上通过实测。支持 `build/xew exec hello`、文件导入导出和客体同步回执。
+`build/xew start` 启动常驻 VM，`build/xew attach` 或 TTY 下的裸 `build/xew` 接入同一代 Xsh。
+按 Ctrl-] 断开后可以继续输入半行命令、编辑文件或等待子进程。常驻实例支持暂停与恢复，
+`stop` 等待同步回执，`last-exit` 核对最终记录。独占 `build/xew run` 仍须先在 Xsh
+执行 `sync`，再按 Ctrl-] 强停。
+
+`make package_xew` 生成 `build/xew_apple_silicon.zip`。解压后可依次执行
+`./xew start`、`./xew attach`，断开后执行 `./xew exec hello`、`./xew stop`。
+新实例可用 `printf 'hello\n' | ./xew exec -i cat` 传入标准输入，按次和常驻均可用。
+输入先读到 EOF，最多 60 KiB。旧工作盘可用 `./xew import xew_guest/user_cat.elf cat` 补装。
+512 MiB 工作盘首次实占 2 MiB。[标准输入实测](reports/xew_stdin/README.md)包含 36 组 Apple
+回归、8 组独立包检查，以及同一代 VM 的 72 次 60 KiB 往返和旧实例升级回退。
+
+[使用说明](../tools/xew_macos/README.md) · [控制台](reports/xew_apple_vz/README.md) ·
+[命令实测](reports/xew_agent/README.md) · [常驻会话](reports/xew_resident/README.md) ·
+[独立包](reports/xew_package/README.md) · [常驻终端实测](reports/xew_console/README.md)
+
+## 2026-12-25 · 双目标启动与 virt A1
+
+AArch64 virt 已进入高地址 EL1，真实权限异常、物理页、共享 VM 与 COW 页表自检通过。
+同盘 x86-64 与 AArch64 的直接 EFI、GRUB EFI、手动选槽及 CRC 回退通过 16 个客体。
+操作见[引导管理](boot_manager.md)，分阶段验收见[移植计划](plans/aarch64.md)、
+[引导记录](work_log/11d48d40_dual_boot_manager.md)和[运行时记录](work_log/c8caf44b_aarch64_virt_runtime.md)。
 
 ## 2026-12-24 · 开放 PR 组合
 
@@ -558,9 +639,8 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
   含 **Qt 静态资产**（用户指令）。[回执](releases/release_0_0_2_1103.json)、
   [发行说明](releases/0.0.2-1103.md)、[playbook](releases/playbook.md)。
   0.0.1-1026 仍可下载（历史）。流程脚本：`scripts/release_pipeline.sh`。
-- 宪法 xos_plan v1.7：C28 驱动纯洁性、C29 时间域、C30 命名归属、C31 建设基础
-  而非制造已经完成的假象；v1.7 删除 localpilot 隔离表述（`localpilot/` 已移出主
-  工作区）。
+- 宪法 xos_plan v1.8：C02/C23 修订为正式支持 x86-64 与 AArch64 双目标 ISA，并将 UEFI
+  确立为双架构统一引导方向（保留既有 BIOS 基线直至 UEFI 替代验收完成）；既有 C28–C31 保持。
 - ABI 有 79 个已分配 syscall（`docs_consistency` 实测）。sys67 匿名 VM 已实现，
   涵盖 VM1/VM2 和恢复后的 VM3 限定客体场景，完整资格待验。sys112 支撑用户态
   VirtIO-Net 纵切。sys20 wait-any、sys35 当前线程 TLS 和 sys51 有界退出清理
@@ -620,6 +700,7 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 
 | 负责线 | 范围 |
 | --- | --- |
+| XEW Apple Silicon | `codex/xew_apple_silicon` 维护 Apple VZ profile、EL0 控制台与宿主通道、Swift 命令、独立包和专项验收。常驻 Xsh、交还、有限标准输入和 SDK 示例已完成。见 [1937c3ce](work_log/1937c3ce_xew_resident_xsh_console_attachment.md) 与 [3303a41e](work_log/3303a41e_xew_bounded_stdin_for_native_commands.md)。 |
 | F20/F31 整机观测 | ECS参考档联合峰值、交互尾延迟、XOS内重建与新产物启动；既有局部客体不替代整机结果。 |
 | F22 文件映射 | 线程化provider、fork继承映射、F26应用卷mmap与共享可写映射/持久写回，按真实消费者继续。 |
 | F23 对象组合 | 已完成的Files/IPC/FD模块保持独立证据；按下游实际瓶颈推进跨服务容量组合，新1280 description档尚无客体资格。 |

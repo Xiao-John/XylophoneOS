@@ -24,6 +24,14 @@ struct io {
     i64 (*close)(void*, u32);
 };
 
+inline u64 little(const u8* bytes, u32 count) {
+    u64 value = 0;
+    for (u32 i = 0; i < count; ++i) value |= static_cast<u64>(bytes[i]) << (i * 8);
+    return value;
+}
+
+inline u32 little32(const u8* bytes) { return static_cast<u32>(little(bytes, 4)); }
+
 class source {
 public:
     // One boot lifetime: prepare, read, close. Preparing a still-open source is
@@ -115,11 +123,6 @@ public:
     }
 
 private:
-    static u64 little(const u8* bytes, u32 count) {
-        u64 value = 0;
-        for (u32 i = 0; i < count; ++i) value |= static_cast<u64>(bytes[i]) << (i * 8);
-        return value;
-    }
     bool memory_exact(u64 offset, void* output, u32 bytes) {
         auto* destination = static_cast<u8*>(output);
         u32 done = 0;

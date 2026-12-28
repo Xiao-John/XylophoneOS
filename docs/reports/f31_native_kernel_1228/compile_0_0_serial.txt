@@ -1,0 +1,176 @@
+XOS: loading stage_two
+[loader] firmware=bios target=x86_64
+[boot] event=kernel_enter arch=x86_64 build=a869e4fb6ef42133
+[boot] event=boot_info_valid memory_map=complete
+[boot] event=runtime_checked bss=zero data=valid
+[cpu] event=exceptions_ready idt=0x00000000002f3070 vectors=32 double_fault_ist=1
+[dma] isolation=none dma=denied default=deny
+[pci] resources=immutable ownership=verified
+[display] state=ready width=800 height=600 stride=3200 physical=0x00000000fd000000 bytes=1920000 cache=uc user_mapping=none
+[virtio-gpu] DMA_backend_requires_explicit_trusted_compatibility
+[display] backend=vbe fallback=1
+[mem] event=initialized usable_kib=523775 managed_kib=523136 pages=130784 free_pages=129858 allocated_pages=1
+[mem] event=window low=0x0000000000100000 high=0x000000001ffe0000
+[physical-memory] high_page=skip minimum=0x0000000020000000 reason=no_free_RAM_in_range
+[physical-memory] high_page=skip minimum=0x0000000100000000 reason=no_free_RAM_in_range
+[vm] event=self_check result=pass address=0x0000000040000000 physical=0x000000000049e000
+[block] event=ready device=ata sectors=1048576
+[task] event=created pid=1 name=heartbeat
+[task] event=created pid=2 name=spinner
+[task] event=created pid=3 name=receiver
+[task] event=created pid=4 name=sender
+[task] event=created pid=5 name=probe
+[task] event=created pid=6 name=quitter
+[task] event=created pid=7 name=supervisor bootstrap=trusted_segments
+[task] event=created pid=8 name=files bootstrap=trusted_segments
+[task] event=ready count=8
+[boot] result=ready stage=E04
+The underscores made it to 64 bits.
+
+  ================================================
+   XOS 0.0.2 | 64-bit | more checks than excuses
+   Guest star: Guo YePeng (did not panic, yet)
+   "It booted on my machine." - everyone, ever
+  ================================================
+   guo = ceremonial greeting    joke = deterministic
+   help = actual work
+xos64> run
+[sched] event=starting
+[input] ps2=ready irq1=enabled irq12=enabled
+[sched] event=start tasks=8
+[smp] event=runtime online=1 placement=process kernel_gate=serialized
+Abad length
+bad pointer
+tx
+bad handle rejected
+no send right
+[task] event=fault pid=5 vector=14 rip=0x0000000040000060 cr2=0x0000000000100000 result=killed tid=5
+[task] event=reclaimed pid=5 pages=11
+bye
+Aping
+bad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+ping
+bad length
+bad pointer
+tx
+Aping
+bad length
+bad pointer
+tx
+[files] hello.elf present bytes=9624
+
+Welcome to Xshell | XylophoneOS
+help: commands   dash -i: POSIX shell   trace on: diagnostics
+
+Aping
+bad length
+bad pointer
+tx
+Aping
+Abad length
+bad pointer
+tx
+Abad length
+bad pointer
+ping
+bad length
+bad pointer
+tx
+AAping
+bad length
+bad pointer
+tx
+Aping
+AAbad length
+bad pointer
+tx
+ping
+bad length
+bad pointer
+tx
+bad length
+bad pointer
+tx
+xsh> Aping
+bad length
+bad pointer
+trace on
+xsh: trace on
+xsh> dping
+bad length
+bad pointer
+tx
+emo quiAet
+[task] event=killed_by_supervisor pid=1
+[task] event=reclaimed pid=1 pages=11
+[task] event=killed_by_supervisor pid=2
+[task] event=reclaimed pid=2 pages=11
+[task] event=killed_by_supervisor pid=3
+[task] event=reclaimed pid=3 pages=11
+[task] event=killed_by_supervisor pid=4
+[task] event=reclaimed pid=4 pages=11
+[sup] demo tasks stopped
+xsh> audio stop
+[task] event=reclaimed pid=9 pages=64
+audio: service stopped
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> gmake -B -r -f /native/kernel.mk unit_00.o
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004aa000
+[loader] started pid=10 file=/usr/bin/gmake
+[process] event=wait_blocked parent=7 child=10
+x86_64-elf-g++ -specs=/native/u00.specs -ffreestanding -c /src/kernel/core/boot_info.cpp -o /kernel/unit_00.o
+[process] event=started pid=11 parent=10
+[process] pid=11 address_space=0x00000000007ea000
+[process] event=wait_blocked parent=10 child=0
+[process] event=started pid=12 parent=11
+[process] pid=12 address_space=0x0000000000aea000
+[process] event=wait_blocked parent=11 child=12
+[task] event=reclaimed pid=12 pages=12885
+[process] event=started pid=13 parent=11
+[process] pid=13 address_space=0x0000000000aea000
+[process] event=wait_blocked parent=11 child=13
+[task] event=reclaimed pid=13 pages=747
+[task] event=reclaimed pid=11 pages=756
+[task] event=reclaimed pid=10 pages=393
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> gmake -B -r -f /native/kernel.mk unit_01.o
+[process] event=started pid=14 parent=7
+[process] pid=14 address_space=0x00000000004aa000
+[loader] started pid=14 file=/usr/bin/gmake
+[process] event=wait_blocked parent=7 child=14
+x86_64-elf-g++ -specs=/native/u01.specs -ffreestanding -c /src/kernel/core/clock.cpp -o /kernel/unit_01.o
+[process] event=started pid=15 parent=14
+[process] pid=15 address_space=0x00000000007ea000
+[process] event=wait_blocked parent=14 child=0
+[process] event=started pid=16 parent=15
+[process] pid=16 address_space=0x0000000000aea000
+[process] event=wait_blocked parent=15 child=16
+[task] event=reclaimed pid=16 pages=12439
+[process] event=started pid=17 parent=15
+[process] pid=17 address_space=0x0000000000aea000
+[process] event=wait_blocked parent=15 child=17
+[task] event=reclaimed pid=17 pages=693
+[task] event=reclaimed pid=15 pages=756
+[task] event=reclaimed pid=14 pages=393
+[wait] pid=14 kind=exited code=0
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh> sync
+[files] sync=ok
+xsh> stats
+[resources] free=129430 tasks=2 completions=0
+xsh>

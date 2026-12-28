@@ -1,0 +1,57 @@
+{
+  "bios_products": {
+    "boot_sector_iso.bin": {
+      "bytes": 512,
+      "sha256": "f2c4aa1f41676883082c46854b19b830a88338afe549b455e099e45c1743f910"
+    },
+    "kernel_layout.inc": {
+      "bytes": 318,
+      "sha256": "f3051613889db1ce63bf13f987eb7fe98e1678054ca99048cc6735fc56422781"
+    },
+    "kernel_loader_iso_file.bin": {
+      "bytes": 6365,
+      "sha256": "7d798be37cabcc7eed410215b3ee7bff1d3feea87ce669e3da37f30efe4dcb26"
+    },
+    "xos-install.iso": {
+      "bytes": 1388544,
+      "sha256": "a87ed414e2fa475674814b4eef07cc8db705eeed25205b5995dc8ef5b283698b"
+    }
+  },
+  "first_boot_4_excerpt_lf_trimmed": "xsh> exec demo f31\n[process] event=started pid=10 parent=7\n[process] pid=10 address_space=0x00000000004aa000\n[sched] event=migrate pid=10 from=2 to=0\n[loader] started pid=10 image=[demo] bss=zero data=valid argc=demo2\narg[0\n]=demo\narg[1[process] event=wait_blocked parent=7 child=10\n]=f31\n[demo] stderr=valid\n[demo] handles=checked create=denied\n[sched] event=migrate pid=7 from=2 to=0\n[task] event=reclaimed pid=10 pages=47\n[wait] pid=10 kind=exited code=42\nxsh>",
+  "first_boot_4_serial_sha256": "330ab1246822f13853433dbe99692be4331d2939b1d9a91bc70bc56ab61ffbf6",
+  "first_diagnostic": "missing command output: exec demo f31",
+  "kernel_driver_sha256": "678b13f8ba5f8a6562e09dfd8311c2271d43fbfadd87df383e62e4671b4f6087",
+  "scope": "Before quieting trace for the demo, same kernel and identical BIOS outputs",
+  "tools_products": {
+    "ap_trampoline.o": {
+      "bytes": 2256,
+      "sha256": "28a53d4e39c5f169034623502ba88c8adbd3f0440cc63805c1a8c92a0ecfafc9"
+    },
+    "boot_media": {
+      "bytes": 2942920,
+      "sha256": "40935db20bf585a89baba6961dab79109d54e6cda3d43eac5b69ed2b9120f98e"
+    },
+    "entry.o": {
+      "bytes": 1920,
+      "sha256": "fc5d01714d910a72ca47aa4a477baaf74a5030e3c69791133936398401f37ae3"
+    },
+    "interrupts.o": {
+      "bytes": 7808,
+      "sha256": "74a1b156612cdda9b5b494c8e705ae803a465ed1e24e20a9a52c25798ad91315"
+    }
+  },
+  "unchanged_retry_baselines": {
+    "1": [
+      129430,
+      2,
+      0
+    ],
+    "4": [
+      129429,
+      2,
+      0
+    ]
+  },
+  "unchanged_retry_boot_4_serial_sha256": "7556fb8750e5ac6c2b927d971c631861944ac9c29de3059c8c4eeaf5934f5b7c",
+  "unchanged_retry_status": "passed_native_bios_with_bootstrap_kernel"
+}

@@ -15,9 +15,9 @@ from mwh_process_linux_control import check_log
 root = Path(__file__).resolve().parents[1] / 'docs/reports/dual_isa_runtime_1228'
 
 
-def records(group, expected):
+def records(group, expected, directory=root):
     stream = group['serial']
-    data = gzip.decompress((root / stream['file']).read_bytes())
+    data = gzip.decompress((directory / stream['file']).read_bytes())
     result = {}
     position = 0
     for name, span in sorted(stream['records'].items(), key=lambda row: row[1]['offset']):
@@ -91,9 +91,12 @@ def firmware(index):
 def applications(index, cpus):
     run = index['mwh'][str(cpus)]
     logs = records(run, 5)
-    same = index['same_elf']
+    verify_applications(logs, cpus, index['systems']['x86_64_applications'], run, index['same_elf'])
+
+
+def verify_applications(logs, cpus, system, run, same):
     for kind in ('process', 'domain', 'pair'):
-        entered(logs[kind], index['systems']['x86_64_applications'], cpus=cpus)
+        entered(logs[kind], system, cpus=cpus)
         counts = re.findall(rb'\[resources\] free=(\d+) tasks=(\d+) completions=(\d+)', logs[kind])
         baseline = run['domain_baseline' if kind == 'domain' else 'before_and_after']
         require(len(counts) > 1 and all(list(map(int, row)) == baseline for row in (counts[0], counts[-1])),
@@ -102,7 +105,9 @@ def applications(index, cpus):
     require(len(process) == run['v11'] == 30, 'incomplete Linux process run')
     for mode, block in zip(modes, process, strict=True):
         verify_case(mode, block, {})
-    domain = re.split(rb'(?m)^xsh> (?=exec-)', logs['domain'])[1:]
+    # On SMP the shell can migrate between its prompt and command echo.
+    domain = re.split(rb'(?m)^xsh> (?:\[sched\] event=migrate pid=\d+ from=\d+ to=\d+\r?\n)*(?=exec-)',
+                      logs['domain'])[1:]
     require(len(domain) == run['domain'] == 68, 'incomplete domain run')
     views = []
     for block in domain[:-1]:

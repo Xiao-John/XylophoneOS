@@ -1,0 +1,687 @@
+{
+  "catalog_packages": [
+    "ecbfa6bda5f1fa64d06057d73723240fabb3d303cb3b3872295ff7be7c6dc8b2",
+    "0f14425ecefa71ca02bca4aaac049ed69e784834040fb5a2271a6d8e47e961d2"
+  ],
+  "runs": {
+    "migration": {
+      "status": "passed",
+      "boots": {
+        "switch": {
+          "management": [
+            [
+              "xos.notes",
+              2,
+              2
+            ],
+            [
+              "friends.qt_demo",
+              4,
+              2
+            ],
+            [
+              "friends.qt_demo",
+              5,
+              2
+            ],
+            [
+              "friends.qt_demo",
+              4,
+              3
+            ],
+            [
+              "friends.qt_demo",
+              5,
+              3
+            ],
+            [
+              "xos.notes",
+              2,
+              3
+            ]
+          ],
+          "qemu": "QEMU emulator version 11.1.2",
+          "baseline": [
+            129427,
+            2,
+            0
+          ],
+          "with_graphics": [
+            122664,
+            4,
+            2
+          ],
+          "launches": [
+            {
+              "id": "xos.notes",
+              "pid": 14,
+              "generation": 1
+            },
+            {
+              "id": "friends.qt_demo",
+              "pid": 15,
+              "generation": 1
+            }
+          ],
+          "after_logout": [
+            122664,
+            4,
+            2
+          ],
+          "after_services": [
+            129427,
+            2,
+            0
+          ],
+          "checked_frames": [
+            "desktop",
+            "dark_note",
+            "dark_demo",
+            "appearance",
+            "daybreak",
+            "light_demo",
+            "light_note",
+            "guard"
+          ]
+        },
+        "reopen": {
+          "management": [],
+          "qemu": "QEMU emulator version 11.1.2",
+          "baseline": [
+            129427,
+            2,
+            0
+          ],
+          "with_graphics": [
+            122664,
+            4,
+            2
+          ],
+          "launches": [
+            {
+              "id": "xos.notes",
+              "pid": 14,
+              "generation": 1
+            }
+          ],
+          "after_logout": [
+            122664,
+            4,
+            2
+          ],
+          "after_services": [
+            129427,
+            2,
+            0
+          ],
+          "checked_frames": [
+            "desktop",
+            "reopened_note"
+          ]
+        }
+      },
+      "settings_sha256": "40126682d314183035b9f92c3b485016d7347d0bf90b7c7c968145d7875b6440",
+      "settings": {
+        "autoHide": true,
+        "date": "yyyy/M/d",
+        "extensions": true,
+        "hour24": true,
+        "icons": "Large",
+        "list": true,
+        "scheme": "Daybreak",
+        "seconds": true,
+        "showDate": true,
+        "sort": "Name",
+        "version": 2,
+        "wallpaper": "Ocean",
+        "weekday": true
+      },
+      "original_run_sha256": "f49db8905a039008649ab7132839f0bdaf0d8f596f3fcc2b810b931f901db0a6"
+    },
+    "future_profile": {
+      "status": "passed",
+      "boots": {
+        "future": {
+          "management": [],
+          "qemu": "QEMU emulator version 11.1.2",
+          "baseline": [
+            129427,
+            2,
+            0
+          ],
+          "with_graphics": [
+            122664,
+            4,
+            2
+          ],
+          "launches": [],
+          "after_logout": [
+            122664,
+            4,
+            2
+          ],
+          "after_services": [
+            129427,
+            2,
+            0
+          ],
+          "checked_frames": [
+            "desktop",
+            "appearance",
+            "read_only"
+          ]
+        }
+      },
+      "settings_sha256": "ba5f9c3d43ede690efe285bce0225db614b5a5b28fe6519f741d61d791fa3dd4",
+      "settings": {
+        "version": 3,
+        "scheme": "Daybreak",
+        "future": "retain"
+      },
+      "original_run_sha256": "dd0142e691c0fa1b9f8d0f75fd718855d6e218a3855583be08cd4d2517709914"
+    }
+  },
+  "bindings": {
+    "installed_build": {
+      "mobius.receipt.json": {
+        "input_count": 431,
+        "original_receipt_sha256": "997957c8523881065b8df7a738c9e952b4a3f2b4ff2d10962bff7cf95d41844b"
+      },
+      "mobius_session.receipt.json": {
+        "input_count": 431,
+        "original_receipt_sha256": "dc30f0a234f86c3421c91ceb5898f9ba86d1a740a72455d81c127baa8b910c21"
+      },
+      "notes.receipt.json": {
+        "input_count": 431,
+        "original_receipt_sha256": "a551759f190917f20859cf01a8f6d45e2fd5dcfa6c43c610e9bd2dc80d284b8b"
+      },
+      "qt_demo.receipt.json": {
+        "input_count": 431,
+        "original_receipt_sha256": "211849514fc7804302d59cdf82e264ade936219094e314ddfae0bd573b0f500e"
+      }
+    },
+    "base": "38de958045f6ca9190be448588123d21d6a61a1a",
+    "system_source_count": 3305,
+    "source_differences_from_base": {},
+    "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+    "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+    "widgets_kit_manifest_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "system_build_id": "f99e426bba660ee4",
+  "installed": {
+    "packages": {
+      "xos.mobius": "c048feed3fd378a600c0f46ee19ff619c1374cef67265d26e87f0da3f2c62a61",
+      "xos.notes": "530863a0801a0a54448ee6648d651da62b5031b13c56ccf32e37af640829249c",
+      "friends.qt_demo": "6a8260580fd43c28771687569767cfa5465d6aa0bcb37eb484e9a44c8cbcdfdd"
+    },
+    "elfs": {
+      "/usr/bin/mobius.elf": "a8b8a41431ec883c9c9d38d4fc74091dbe00e61d45da379ccfb25134b2ec9b23",
+      "/usr/bin/mobius-session.elf": "e896730d84cafa5b1c197319ef11192a043d1266f997d783b5c5d784e9414e3e",
+      "/usr/bin/notes.elf": "3cb93e869b802d96740e1eb6bdb9d2253fb037aaa9a3a586ef3005c352c43492",
+      "/usr/bin/qt_demo.elf": "5cf6a0ea2a6ddfc9166191a055e8704c798081f8cdce60df1ff0b987509e1542"
+    },
+    "inventory": {
+      "files": 157
+    },
+    "controller_pins": {
+      "demo": "5cf6a0ea2a6ddfc9166191a055e8704c798081f8cdce60df1ff0b987509e1542",
+      "desktop": "a8b8a41431ec883c9c9d38d4fc74091dbe00e61d45da379ccfb25134b2ec9b23",
+      "notes": "3cb93e869b802d96740e1eb6bdb9d2253fb037aaa9a3a586ef3005c352c43492"
+    },
+    "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "drivers": {
+    "mobius_appearance_guest.py": "17a18f8b0c31d3ec87d3c553a9b17208ebd76346618caf59bbdb0a6610583aa5",
+    "mobius_mu1_qt_guest.py": "e1df7844e5fee4d40c3ce04060e6811e6cbe6bcecfdd7ee304e0521c09bd321a",
+    "mobius_mu2_qt_guest.py": "43748660b4ab85b5cfb8d2b3ed3bda877b0be08f609f7fd9247ad86f8fd86abb",
+    "mobius_guest_frames.py": "790fd7cf92797dbd2e9a29f0d11395566c4d472b5e38997672d791051e0b5847",
+    "mobius_mu1_product_disk.py": "c1cbf7f20dad8fff0fe6d7a5dd6a036d8ad28b7aaba91d91f83d9e35b27466c5"
+  },
+  "iso_sha256": "0ffcf7f53b1e438e898d2ffe22ac7788edcd1e3bf6a6d22904b34ad5d05bd86c",
+  "manifest_sha256": "056582d4800090b42ac2dbbdc235ad0284ec719dceb633a46114f4c42cae5758",
+  "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+  "source_disk_sha256": "030fc7b86058e18b41bf2aba524ee0d09d527e4751c7122ef5a6b9c536e4158f",
+  "native": {
+    "status": "passed",
+    "checks": [
+      {
+        "case": "named_peer_and_shared_upload_lifecycle",
+        "status": "passed",
+        "cycles": 24,
+        "revoked": 1
+      },
+      {
+        "case": "shared-placement",
+        "status": "passed"
+      },
+      {
+        "case": "shared-exact",
+        "status": "passed"
+      },
+      {
+        "case": "shared-exhausted",
+        "status": "passed"
+      },
+      {
+        "case": "authenticated_owner_reads_drawable_reservation_and_recovery",
+        "status": "passed",
+        "empty": {
+          "sampled_at_ns": 2560000000,
+          "grants": {
+            "used": 0,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 0,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 0,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 0,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 0,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        },
+        "full": {
+          "sampled_at_ns": 6030000000,
+          "grants": {
+            "used": 1,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 1,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 1,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 5,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 5,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        },
+        "recovered": {
+          "sampled_at_ns": 6230000000,
+          "grants": {
+            "used": 1,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 0,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 0,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 0,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 0,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        }
+      },
+      {
+        "case": "delegated_launcher_denied_aggregate_resources",
+        "status": "passed"
+      },
+      {
+        "case": "owner_sees_two_live_window_sessions",
+        "status": "passed",
+        "resources": {
+          "sampled_at_ns": 7840000000,
+          "grants": {
+            "used": 2,
+            "capacity": 4
+          },
+          "attached": {
+            "used": 2,
+            "capacity": 4
+          },
+          "sessions": {
+            "used": 2,
+            "capacity": 4
+          },
+          "windows": {
+            "used": 2,
+            "capacity": 32
+          },
+          "drawables": {
+            "used": 2,
+            "capacity": 8
+          },
+          "pending_inputs": {
+            "used": 0,
+            "capacity": 64
+          }
+        }
+      },
+      {
+        "case": "two_independent_pids_render",
+        "status": "passed",
+        "pids": [
+          18,
+          19
+        ],
+        "windows": [
+          8,
+          9
+        ]
+      },
+      {
+        "case": "foreign_tokens_alpha_resize_retirement_and_stale_tokens",
+        "status": "passed",
+        "checks": 11
+      },
+      {
+        "case": "wrong-peer",
+        "status": "passed"
+      },
+      {
+        "case": "malformed",
+        "status": "passed"
+      },
+      {
+        "case": "focus_exclusive_keyboard_and_z_order",
+        "status": "passed"
+      },
+      {
+        "case": "copy_commit_and_cancel_front_visibility",
+        "status": "passed"
+      },
+      {
+        "case": "key_release_retains_press_owner_after_focus_change",
+        "status": "passed"
+      },
+      {
+        "case": "pointer_drag_capture_retains_press_owner",
+        "status": "passed"
+      },
+      {
+        "case": "resize_and_move_restore_old_extents",
+        "status": "passed"
+      },
+      {
+        "case": "fault_during_pending_frame_preserves_other_app_and_resources",
+        "status": "passed"
+      },
+      {
+        "case": "close_revokes_surface_and_restores_exact_resources",
+        "status": "passed"
+      },
+      {
+        "case": "service_death_wakes_client_and_revokes_session",
+        "status": "passed"
+      },
+      {
+        "case": "live_unresponsive_service_obeys_original_deadline",
+        "status": "passed"
+      },
+      {
+        "case": "fresh_service_epoch_two_clients_and_cleanup",
+        "status": "passed"
+      },
+      {
+        "case": "legacy_exclusive_display_compatibility",
+        "status": "passed"
+      }
+    ],
+    "screenshots": [
+      "two_independent_apps.png",
+      "left_focus_and_damage.png",
+      "pending_frame_hidden.png",
+      "cancel_keeps_front.png",
+      "committed_damage.png",
+      "resize_and_move.png",
+      "crash_preserves_other_app.png",
+      "closed_scene_restored.png",
+      "fresh_service_epoch.png"
+    ],
+    "runner_sha256": "1284cd9cbb8bab6b78f9abf82deab7aa0e873714c499c2209a96358015d693f1",
+    "profile": "two independent ordinary SDK clients, current production Interactium service",
+    "not_run": [
+      "Qt package rebuild",
+      "hardware GPU",
+      "SMP",
+      "long_duration_stress",
+      "glass_blur"
+    ],
+    "client_sdk_profile": "ordinary_native_no_libc",
+    "system_build_id": "35ff13c00e50b27b",
+    "iso_sha256": "efd3e9c68c2393e358f72ee4545d86164d37f02ab2e105c48ce6d7c74dd507e2",
+    "system_manifest_sha256": "6ace02dc99c09c1db8b5f7aa064889a8d87ee8a6b94a28b995b5a8a60c5ae909",
+    "fixture_receipt_sha256": "42d93d4562f08e60b2a51e0cdf61a8e300b0535439186ce8950ed73f8b441d2d",
+    "sdk_tree_sha256": "b5b86cb74e9446e271f870eac6bf92e26f90fa3ab273b68ef75a93b9b4accaf8",
+    "initial_resources": [
+      129432,
+      2,
+      0
+    ],
+    "service_resources": [
+      122669,
+      4,
+      2
+    ],
+    "final_resources": [
+      129432,
+      2,
+      0
+    ],
+    "tree": "627fb2e0f450adabc0ab176f562392b54322f89e",
+    "source_count": 3295,
+    "artifact_count": 362,
+    "probe": {
+      "mobius_multiwindow.elf": "2dc830e26446079d8ac0cee6e7874c8e449f87b803f741c1f1e98e9ae35821c9"
+    },
+    "original_run_sha256": "bd93a30bf3e02ed0cb6c8ef97421228e1c688b856ee4f9d0656e606db97b643d"
+  },
+  "host": {
+    "status": "passed",
+    "scope": "host production state machines and ownership model",
+    "cases": [
+      {
+        "name": "interactium_admission_test",
+        "sanitized": false,
+        "status": "passed",
+        "markers": [
+          "INTERACTIUM_ADMISSION_GROUPS_PASSED=7"
+        ]
+      },
+      {
+        "name": "interactium_admission_test",
+        "sanitized": true,
+        "status": "passed",
+        "markers": [
+          "INTERACTIUM_ADMISSION_GROUPS_PASSED=7"
+        ]
+      },
+      {
+        "name": "interactium_control_test",
+        "sanitized": false,
+        "status": "passed",
+        "markers": [
+          "INTERACTIUM_CONTROL_GROUPS_PASSED=18"
+        ]
+      },
+      {
+        "name": "interactium_control_test",
+        "sanitized": true,
+        "status": "passed",
+        "markers": [
+          "INTERACTIUM_CONTROL_GROUPS_PASSED=18"
+        ]
+      },
+      {
+        "name": "interactium_model_test",
+        "sanitized": false,
+        "status": "passed",
+        "markers": []
+      },
+      {
+        "name": "interactium_model_test",
+        "sanitized": true,
+        "status": "passed",
+        "markers": []
+      },
+      {
+        "name": "interactium_transport_test",
+        "sanitized": false,
+        "status": "passed",
+        "markers": []
+      },
+      {
+        "name": "interactium_transport_test",
+        "sanitized": true,
+        "status": "passed",
+        "markers": []
+      },
+      {
+        "name": "interactium_demo_host_test",
+        "sanitized": false,
+        "status": "passed",
+        "markers": [
+          "INTERACTIUM_DEMO_CASES_PASSED=4"
+        ]
+      },
+      {
+        "name": "interactium_demo_host_test",
+        "sanitized": true,
+        "status": "passed",
+        "markers": [
+          "INTERACTIUM_DEMO_CASES_PASSED=4"
+        ]
+      },
+      {
+        "name": "interactium_file_drag_test",
+        "sanitized": false,
+        "status": "passed",
+        "markers": []
+      },
+      {
+        "name": "interactium_file_drag_test",
+        "sanitized": true,
+        "status": "passed",
+        "markers": []
+      },
+      {
+        "name": "interactium_shell_windows_test",
+        "sanitized": false,
+        "status": "passed",
+        "markers": []
+      },
+      {
+        "name": "interactium_shell_windows_test",
+        "sanitized": true,
+        "status": "passed",
+        "markers": []
+      },
+      {
+        "name": "interactium_clipboard_test",
+        "sanitized": false,
+        "status": "passed",
+        "markers": []
+      },
+      {
+        "name": "interactium_clipboard_test",
+        "sanitized": true,
+        "status": "passed",
+        "markers": []
+      },
+      {
+        "name": "interactium_appearance_test",
+        "sanitized": false,
+        "status": "passed",
+        "markers": [
+          "PASS two consumers, one input delivery, window and generation checks"
+        ]
+      },
+      {
+        "name": "interactium_appearance_test",
+        "sanitized": true,
+        "status": "passed",
+        "markers": [
+          "PASS two consumers, one input delivery, window and generation checks"
+        ]
+      },
+      {
+        "name": "mobius_multiwindow_host",
+        "sanitized": false,
+        "status": "passed",
+        "markers": [
+          "MOBIUS_MULTIWINDOW_HOST_PASS checks=326"
+        ]
+      },
+      {
+        "name": "mobius_multiwindow_host",
+        "sanitized": true,
+        "status": "passed",
+        "markers": [
+          "MOBIUS_MULTIWINDOW_HOST_PASS checks=326"
+        ]
+      }
+    ],
+    "syntax": [
+      {
+        "name": "interactium_service",
+        "source": "src/user/programs/interactium_service.cpp",
+        "status": "passed"
+      },
+      {
+        "name": "interactium_client",
+        "source": "src/user/programs/interactium_client.cpp",
+        "status": "passed"
+      },
+      {
+        "name": "xsh",
+        "source": "src/user/programs/supervisor.cpp",
+        "status": "passed"
+      },
+      {
+        "name": "dynamic_spawn",
+        "source": "src/user/loader/dynamic/spawn.cpp",
+        "status": "passed"
+      },
+      {
+        "name": "aurora_session",
+        "source": "src/ports/aurora_desktop/session.cpp",
+        "status": "passed"
+      },
+      {
+        "name": "ssg_session",
+        "source": "src/user/apps/ssg_session.cpp",
+        "status": "passed"
+      },
+      {
+        "name": "pumpkin_login_desktop",
+        "source": "src/user/pumpkin/native_login.cpp",
+        "status": "passed"
+      }
+    ]
+  }
+}

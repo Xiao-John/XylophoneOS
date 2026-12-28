@@ -1,0 +1,403 @@
+{
+  "status": "passed",
+  "system_build_id": "b6d7c39ce4b168ed",
+  "system_manifest_sha256": "3f6786fe4a58fbc245b1496880afcdc43c554e81201d00d3560665c6695cdc9a",
+  "artifacts": {
+    "xos-install.iso": "4cf502c5aca4acd2e0ae63eaef0909ffc578c76e4c5a87a1061c11ea9fba2858",
+    "user_files.image.elf": "a25c66df4d672e81de034c14447f3a1232543342f42609c4ca5875ef533115e1",
+    "user_supervisor.image.elf": "0291611ec175912c70d1387691280e331174c8d81a910056f285b0fa35fbd412",
+    "user_pumpkin_durable.image.elf": "2df75ae2a0173e1b3f6103ff7c0aac76bb56547a38ebc9a3b901a1232ca833aa",
+    "user_p2_anchor_proxy.image.elf": "14ac5d9d8b69e251723330311a296eb7bead818b0a996cb1b42932b06e218906",
+    "user_pumpkin_holder.image.elf": "6f9ef767eb46618ac5c6cf47cbc6ff440d424d7f2717517837d253c4e1707087",
+    "user_display.image.elf": "ae4bff6aa1c5918ce8a61474cf1ddaf9a889c28e559aa08ec670c2d5a5f1ce5b",
+    "user_interactiumd.image.elf": "6ac44494a224c5afdf6d821a7af521198e825cd475c9f074d43f637deaf92503"
+  },
+  "installed_packages": {
+    "packages": {
+      "xos.mobius": "7fe8f6f3d9d56d85dbf93da5a01093324d2ec6333407b4b7e1cab72f689710c1",
+      "xos.notes": "52629998056d801aa2d4dfb11bfde8ad5896e42fba1f038a22dbabb7f04b62d3",
+      "friends.qt_demo": "4c850eed64f8ad4273214070782234961262103340a00ca97d4dcfbb864feba0"
+    },
+    "elfs": {
+      "/usr/bin/mobius.elf": "cf0a76d2e7f1d4e8c5a261fb54604c332cf1aecafbadc97d6852be49fd35407e",
+      "/usr/bin/mobius-session.elf": "bb029f84be9194c20214ddf39da33c7a803bac2a649784e3f7f9f6b6919bdaa1",
+      "/usr/bin/notes.elf": "118cf85367590d0ed6b2ced5c2434116a23403a81a713529f64a3c163d26e217",
+      "/usr/bin/qt_demo.elf": "014d90dedd05df73ac6945edcd73f9c40ca717c0b128b81734ec367d1834301a"
+    },
+    "inventory": {
+      "files": 157
+    },
+    "controller_pins": {
+      "demo": "014d90dedd05df73ac6945edcd73f9c40ca717c0b128b81734ec367d1834301a",
+      "desktop": "cf0a76d2e7f1d4e8c5a261fb54604c332cf1aecafbadc97d6852be49fd35407e",
+      "notes": "118cf85367590d0ed6b2ced5c2434116a23403a81a713529f64a3c163d26e217"
+    },
+    "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "work_disk_sha256": "9679231b4b4acae785c60421d1b9decd957f742de7c6c6581e779cd2e7e8de9d",
+  "inputs": {
+    "pumpkin_mu2_qt_guest.py": "0ae2956951d60477e1ae5a45245efc6cc3480cd6e5e4f29f19118bf85d54a3e3",
+    "pumpkin_mu1_qt_guest.py": "c759515ed721c9963c6cfd51b22c7eb616f8f4c5c11de634e3d3090127fdb730",
+    "mobius_mu1_product_disk.py": "c1cbf7f20dad8fff0fe6d7a5dd6a036d8ad28b7aaba91d91f83d9e35b27466c5",
+    "pumpkin_mobius_guest.py": "f136ae498138399f0d763452978100d8b3bb9fd9e918440db0d794331d14b6ba",
+    "pumpkin_user_login.py": "a59df7fd11b131981afbfe5073df06d3feb4bf313955beff5ae67e89e9cc0cdb",
+    "mobius_notifications_pumpkin.py": "fa5d89dedf25644b40f784c8a51bd529cfa235f21411e5079fec4d3e4dffc4ea",
+    "mobius_notifications_guest.py": "abb37e1984e938cf9849e4b9e471b2d6d3e1c411a0effbf49150760bb849e154",
+    "resident_session.cpp": "01f4f3e044fc9184d2608043407aee129ab7b64a14c4830243fd8affe878f5e6",
+    "session_notifications.h": "da3e518cfaace82ec3dc59fb02b6772edabf8c438e757bb72bf33e5c503ca0e2",
+    "profile.json": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+    "mobius.receipt.json": "c3c4cd5a32dd94f6adaed63da4b211bbc444c33ffa80897d369865693237c920",
+    "mobius_session.receipt.json": "8bad58a61cea93515dd6fe3ec937c4529335a4e3eba78fab275f0e5582716a5b",
+    "notes.receipt.json": "163af0014e11ac3c053035c203af3be1063095b121e4d71fc6f1bd249a79747f",
+    "qt_demo.receipt.json": "b01633ae010b444a4834fcbca418a2c5dd49391215a59df367a2709607154ca1",
+    "mobius.xpk": "7fe8f6f3d9d56d85dbf93da5a01093324d2ec6333407b4b7e1cab72f689710c1",
+    "notes.xpk": "52629998056d801aa2d4dfb11bfde8ad5896e42fba1f038a22dbabb7f04b62d3",
+    "qt_demo.xpk": "4c850eed64f8ad4273214070782234961262103340a00ca97d4dcfbb864feba0",
+    "mobius.elf": "cf0a76d2e7f1d4e8c5a261fb54604c332cf1aecafbadc97d6852be49fd35407e",
+    "mobius_session.elf": "bb029f84be9194c20214ddf39da33c7a803bac2a649784e3f7f9f6b6919bdaa1",
+    "notes.elf": "118cf85367590d0ed6b2ced5c2434116a23403a81a713529f64a3c163d26e217",
+    "qt_demo.elf": "014d90dedd05df73ac6945edcd73f9c40ca717c0b128b81734ec367d1834301a",
+    "installed.img": "9679231b4b4acae785c60421d1b9decd957f742de7c6c6581e779cd2e7e8de9d"
+  },
+  "frames": {
+    "desktop": {
+      "wait_s": 50.465
+    },
+    "running": {
+      "wait_s": 55.124
+    },
+    "edited": {
+      "wait_s": 0.438
+    },
+    "window_menu": {
+      "wait_s": 0.711
+    },
+    "minimized": {
+      "wait_s": 0.755
+    },
+    "show_ready": {
+      "wait_s": 0.741
+    },
+    "restored": {
+      "wait_s": 0.704
+    },
+    "continued": {
+      "wait_s": 0.379
+    },
+    "unsaved": {
+      "wait_s": 1.352
+    },
+    "before_logout": {
+      "wait_s": 2.334
+    },
+    "next_session": {
+      "wait_s": 67.327
+    }
+  },
+  "checks": [
+    "fresh account enrollment on a separate private volume",
+    "desktop logout and launcher resource recovery",
+    "desktop logout and launcher resource recovery",
+    "same account re-login at the original generation"
+  ],
+  "qemu_version": "QEMU emulator version 11.1.2",
+  "system_source_sha256": "b6d7c39ce4b168ed8fe7521fa1434eaccbec237883eee2293cdc566b20dd43a3",
+  "system_source_count": 3294,
+  "controller": {
+    "sha256": "bb029f84be9194c20214ddf39da33c7a803bac2a649784e3f7f9f6b6919bdaa1",
+    "bytes": 3240560
+  },
+  "first_line_bright_pixels": {
+    "running": 19,
+    "edited": 136,
+    "restored": 110,
+    "continued": 189
+  },
+  "show_button_rgb": {
+    "minimized": [
+      [
+        51,
+        73,
+        102
+      ],
+      [
+        51,
+        73,
+        102
+      ]
+    ],
+    "show_ready": [
+      [
+        68,
+        99,
+        140
+      ],
+      [
+        68,
+        99,
+        140
+      ]
+    ]
+  },
+  "preserved_text_region": {
+    "x_y_width_height": [
+      355,
+      163,
+      26,
+      31
+    ],
+    "frames": [
+      "edited",
+      "restored",
+      "continued"
+    ],
+    "identical_rgb": true,
+    "bright_pixels": 106
+  },
+  "right_edge_bright_pixels": {
+    "desktop": 1,
+    "running": 1,
+    "edited": 1,
+    "window_menu": 1,
+    "minimized": 1,
+    "show_ready": 1,
+    "restored": 1,
+    "continued": 1,
+    "unsaved": 1,
+    "before_logout": 1,
+    "next_session": 1
+  },
+  "derivation": "Recomputed the original PNG hashes before export. Frame records retain the original stage names and wait times. The published PNGs use a pumpkin_ prefix.",
+  "default_window_flow": {
+    "checks": [
+      "fresh account enrollment on a separate private volume",
+      "desktop logout and launcher resource recovery",
+      "same account re-login at the original generation"
+    ],
+    "status": "passed",
+    "typed_pair_identical_through_dialog": true,
+    "notes_closed_dot_rgb": [
+      178,
+      197,
+      238
+    ],
+    "previous_show_area_rgb": [
+      21,
+      34,
+      55
+    ],
+    "first_line_bright_pixels": {
+      "notes": 19,
+      "edited": 136,
+      "unsaved": 110,
+      "cancelled": 136,
+      "confirm_again": 110
+    },
+    "wait_s": {
+      "desktop": 67.423,
+      "demo": 59.593,
+      "increment": 1.035,
+      "notes": 53.472,
+      "edited": 1.338,
+      "unsaved": 2.289,
+      "cancelled": 2.304,
+      "confirm_again": 1.337,
+      "demo_survived": 2.275,
+      "counter_only": 1.354,
+      "dock_after_close": 0.716
+    }
+  },
+  "preliminary": {
+    "notification_flow": {
+      "frames": {
+        "desktop": {
+          "wait_s": 94.742
+        },
+        "running": {
+          "wait_s": 82.708
+        },
+        "edited": {
+          "wait_s": 1.032
+        },
+        "window_menu": {
+          "wait_s": 1.029
+        },
+        "minimized": {
+          "wait_s": 2.083
+        },
+        "restored": {
+          "wait_s": 3.58
+        },
+        "continued": {
+          "wait_s": 1.079
+        },
+        "unsaved": {
+          "wait_s": 4.209
+        },
+        "before_logout": {
+          "wait_s": 5.916
+        },
+        "next_session": {
+          "wait_s": 58.129
+        }
+      },
+      "checks": [
+        "fresh account enrollment on a separate private volume",
+        "desktop logout and launcher resource recovery",
+        "desktop logout and launcher resource recovery",
+        "same account re-login at the original generation"
+      ],
+      "first_line_bright_pixels": {
+        "running": 19,
+        "edited": 110,
+        "restored": 110,
+        "continued": 189
+      },
+      "right_edge_bright_pixels": {
+        "desktop": 4218,
+        "running": 1,
+        "edited": 1,
+        "window_menu": 1,
+        "minimized": 1,
+        "restored": 1,
+        "continued": 1,
+        "unsaved": 1,
+        "before_logout": 1,
+        "next_session": 4218
+      },
+      "preserved_text_region": {
+        "x_y_width_height": [
+          355,
+          163,
+          26,
+          31
+        ],
+        "frames": [
+          "edited",
+          "restored",
+          "continued"
+        ],
+        "identical_rgb": true,
+        "bright_pixels": 106
+      }
+    },
+    "default_window_flow": {
+      "checks": [
+        "fresh account enrollment on a separate private volume",
+        "desktop logout and launcher resource recovery",
+        "same account re-login at the original generation"
+      ],
+      "status": "passed",
+      "wait_s": {
+        "desktop": 84.128,
+        "demo": 68.838,
+        "increment": 2.618,
+        "notes": 106.066,
+        "edited": 4.906,
+        "unsaved": 8.875,
+        "cancelled": 6.512,
+        "confirm_again": 7.628,
+        "demo_survived": 5.918,
+        "counter_only": 2.985,
+        "dock_after_close": 1.044
+      }
+    },
+    "runner_inputs": {
+      "pumpkin_mu2_qt_guest.py": "289759f865e8dd6d55666caa82c740db409bcee5a807c84ff6b3ee67206877d0",
+      "mobius_notifications_pumpkin.py": "de5865a206fa520e2e69684be4caef20ceb42f89b0c145b000262694bb9e9b90"
+    },
+    "updated_predicate": "The initial default edited scanout contained only a and a blinking caret. Its 72 bright pixels passed the previous >62 threshold. The revised test checks each letter separately and rejects this scanout.",
+    "partial_frame_bright_pixels": {
+      "first_cell": 46,
+      "second_cell": 26
+    }
+  },
+  "intermediate_failure": {
+    "status": "failed",
+    "stage": "restored",
+    "timeout_s": 60,
+    "runner_inputs": {
+      "pumpkin_mu2_qt_guest.py": "0ae2956951d60477e1ae5a45245efc6cc3480cd6e5e4f29f19118bf85d54a3e3",
+      "mobius_notifications_pumpkin.py": "151ff079cb816c86a58a213e7e9a25eecdf8e10079ed732c4440b082fb55ff47"
+    },
+    "wait_s": {
+      "desktop": 120.489,
+      "running": 104.307,
+      "edited": 2.347,
+      "window_menu": 1.051,
+      "minimized": 2.747
+    },
+    "observation": "The running card was visible after minimizing. The final scanout showed the desktop without the editor or the card. The private login protocol did not identify whether the click arrived before expiry.",
+    "subsequent_input": "Moved directly from the Notes icon to Minimize and Show and checked the hover colors of the button before the click."
+  },
+  "repeat": {
+    "status": "passed",
+    "same_inputs": true,
+    "checks": [
+      "fresh account enrollment on a separate private volume",
+      "desktop logout and launcher resource recovery",
+      "desktop logout and launcher resource recovery",
+      "same account re-login at the original generation"
+    ],
+    "wait_s": {
+      "desktop": 58.603,
+      "running": 47.407,
+      "edited": 1.025,
+      "window_menu": 0.702,
+      "minimized": 0.752,
+      "show_ready": 0.72,
+      "restored": 0.722,
+      "continued": 0.729,
+      "unsaved": 1.671,
+      "before_logout": 3.162,
+      "next_session": 65.919
+    },
+    "first_line_bright_pixels": {
+      "running": 19,
+      "edited": 110,
+      "restored": 136,
+      "continued": 189
+    },
+    "show_button_rgb": {
+      "minimized": [
+        [
+          51,
+          73,
+          102
+        ],
+        [
+          51,
+          73,
+          102
+        ]
+      ],
+      "show_ready": [
+        [
+          68,
+          99,
+          140
+        ],
+        [
+          68,
+          99,
+          140
+        ]
+      ]
+    },
+    "right_edge_bright_pixels": {
+      "desktop": 1,
+      "running": 1,
+      "edited": 1,
+      "window_menu": 1,
+      "minimized": 1,
+      "show_ready": 1,
+      "restored": 1,
+      "continued": 1,
+      "unsaved": 1,
+      "before_logout": 1,
+      "next_session": 1
+    },
+    "preserved_typed_pair": true,
+    "label_matches_wallpaper_after_restore_and_login": true
+  }
+}

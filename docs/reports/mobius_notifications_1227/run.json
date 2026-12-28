@@ -1,0 +1,225 @@
+{
+  "status": "passed",
+  "system_build_id": "ee6a216738edaae9",
+  "iso_sha256": "c55b32d5d6e918b68aa4b73701d4defc8d5005e9d75df8218b401b794a79bc9b",
+  "manifest_sha256": "b17cc2f07a7aef141b6d449291c73cc8dfac5bd5280ac2e89b6c0b17e62eaf4c",
+  "runner_sha256": "abb37e1984e938cf9849e4b9e471b2d6d3e1c411a0effbf49150760bb849e154",
+  "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+  "source_disk_sha256": "9679231b4b4acae785c60421d1b9decd957f742de7c6c6581e779cd2e7e8de9d",
+  "sources": {
+    "resident_session.cpp": "01f4f3e044fc9184d2608043407aee129ab7b64a14c4830243fd8affe878f5e6",
+    "session_notifications.h": "da3e518cfaace82ec3dc59fb02b6772edabf8c438e757bb72bf33e5c503ca0e2"
+  },
+  "frames": [
+    "desktop",
+    "notes_running",
+    "notes_activated",
+    "notes_closed",
+    "dismissed",
+    "demo_running",
+    "expired",
+    "before_logout",
+    "next_session"
+  ],
+  "after_logout": [
+    [
+      122665,
+      4,
+      2
+    ],
+    [
+      122665,
+      4,
+      2
+    ]
+  ],
+  "installed": {
+    "packages": {
+      "xos.mobius": "7fe8f6f3d9d56d85dbf93da5a01093324d2ec6333407b4b7e1cab72f689710c1",
+      "xos.notes": "52629998056d801aa2d4dfb11bfde8ad5896e42fba1f038a22dbabb7f04b62d3",
+      "friends.qt_demo": "4c850eed64f8ad4273214070782234961262103340a00ca97d4dcfbb864feba0"
+    },
+    "elfs": {
+      "/usr/bin/mobius.elf": "cf0a76d2e7f1d4e8c5a261fb54604c332cf1aecafbadc97d6852be49fd35407e",
+      "/usr/bin/mobius-session.elf": "bb029f84be9194c20214ddf39da33c7a803bac2a649784e3f7f9f6b6919bdaa1",
+      "/usr/bin/notes.elf": "118cf85367590d0ed6b2ced5c2434116a23403a81a713529f64a3c163d26e217",
+      "/usr/bin/qt_demo.elf": "014d90dedd05df73ac6945edcd73f9c40ca717c0b128b81734ec367d1834301a"
+    },
+    "inventory": {
+      "files": 157
+    },
+    "controller_pins": {
+      "demo": "014d90dedd05df73ac6945edcd73f9c40ca717c0b128b81734ec367d1834301a",
+      "desktop": "cf0a76d2e7f1d4e8c5a261fb54604c332cf1aecafbadc97d6852be49fd35407e",
+      "notes": "118cf85367590d0ed6b2ced5c2434116a23403a81a713529f64a3c163d26e217"
+    },
+    "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "qemu": "QEMU emulator version 11.1.2",
+  "baseline": [
+    129428,
+    2,
+    0
+  ],
+  "with_graphics": [
+    122665,
+    4,
+    2
+  ],
+  "notes_opened": {
+    "id": "xos.notes",
+    "request": 2,
+    "phase": 2,
+    "deadline_ns": 95060000000,
+    "rect": [
+      458,
+      502,
+      332,
+      40
+    ],
+    "show": [
+      720,
+      521
+    ],
+    "close": [
+      769,
+      521
+    ]
+  },
+  "notes_closed": {
+    "id": "xos.notes",
+    "request": 2,
+    "phase": 3,
+    "deadline_ns": 107330000000,
+    "rect": [
+      458,
+      502,
+      332,
+      40
+    ],
+    "show": [
+      -1,
+      -1
+    ],
+    "close": [
+      769,
+      521
+    ]
+  },
+  "demo_opened": {
+    "id": "friends.qt_demo",
+    "request": 4,
+    "phase": 2,
+    "deadline_ns": 147950000000,
+    "rect": [
+      458,
+      502,
+      332,
+      40
+    ],
+    "show": [
+      720,
+      521
+    ],
+    "close": [
+      769,
+      521
+    ]
+  },
+  "expired_ns": 147950000000,
+  "demo_closed": {
+    "id": "friends.qt_demo",
+    "request": 4,
+    "phase": 3,
+    "deadline_ns": 166630000000,
+    "rect": [
+      458,
+      502,
+      332,
+      40
+    ],
+    "show": [
+      -1,
+      -1
+    ],
+    "close": [
+      769,
+      521
+    ]
+  },
+  "launches": [
+    {
+      "id": "xos.notes",
+      "pid": 14,
+      "generation": 1
+    },
+    {
+      "id": "friends.qt_demo",
+      "pid": 15,
+      "generation": 1
+    }
+  ],
+  "after_services": [
+    129428,
+    2,
+    0
+  ],
+  "bindings": {
+    "installed_build": {
+      "mobius.receipt.json": {
+        "input_count": 389,
+        "original_receipt_sha256": "c3c4cd5a32dd94f6adaed63da4b211bbc444c33ffa80897d369865693237c920"
+      },
+      "mobius_session.receipt.json": {
+        "input_count": 389,
+        "original_receipt_sha256": "8bad58a61cea93515dd6fe3ec937c4529335a4e3eba78fab275f0e5582716a5b"
+      },
+      "notes.receipt.json": {
+        "input_count": 389,
+        "original_receipt_sha256": "163af0014e11ac3c053035c203af3be1063095b121e4d71fc6f1bd249a79747f"
+      },
+      "qt_demo.receipt.json": {
+        "input_count": 389,
+        "original_receipt_sha256": "b01633ae010b444a4834fcbca418a2c5dd49391215a59df367a2709607154ca1"
+      }
+    },
+    "base": "748dd8eef54438b97531695194e17e794b2b9cdc",
+    "system_source_count": 3294,
+    "source_differences_from_base": {},
+    "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+    "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+    "widgets_kit_manifest_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "host": {
+    "compiler": "AppleClang 21.0.0.21000503",
+    "qt": "6.12.0",
+    "platform": "offscreen",
+    "ordinary": 68,
+    "asan_ubsan": 68,
+    "leak_sanitizer": "not_run",
+    "resident_session": "passed",
+    "additional_serial_runs": 5,
+    "simulated": [
+      "clock",
+      "channel transport",
+      "process construction",
+      "window enumeration and management"
+    ],
+    "runner_inputs": {
+      "mobius_notifications_host.cpp": "61dc99bbe9f9f26f0eb498e8312e76f971f48a0def7dec70625c20d9543e9e8b",
+      "mobius_notifications_host.py": "dc83ee4f6b305834b0e7f1289797665bd404d2def892a502829493b178cf45b1",
+      "mobius_notifications_session.cpp": "b3becb7bfe784423dbf351cda319954cb9f1a8519e5f9966cea93e4bc36537de"
+    }
+  },
+  "system_source_sha256": "ee6a216738edaae910a850d2e6552b122bfe9ed0efc7f6d941273e8bfa923bb3",
+  "configuration": {
+    "architecture": "x86_64",
+    "platform": "pc",
+    "firmware": "bios"
+  },
+  "catalog_packages": [
+    "ecbfa6bda5f1fa64d06057d73723240fabb3d303cb3b3872295ff7be7c6dc8b2",
+    "0f14425ecefa71ca02bca4aaac049ed69e784834040fb5a2271a6d8e47e961d2"
+  ],
+  "derivation": "The original nine scanouts and complete serial log were verified before export. Screenshot and serial hashes are removed here. The selected serial text keeps the original order with LF line endings and no trailing blanks. Source and installation bindings were checked independently."
+}

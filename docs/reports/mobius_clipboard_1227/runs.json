@@ -1,0 +1,242 @@
+{
+  "catalog_packages": [
+    "ecbfa6bda5f1fa64d06057d73723240fabb3d303cb3b3872295ff7be7c6dc8b2",
+    "0f14425ecefa71ca02bca4aaac049ed69e784834040fb5a2271a6d8e47e961d2"
+  ],
+  "runs": {
+    "short": {
+      "status": "passed",
+      "runner_sha256": "04c78f74b1fe1c281cf3ec12c7d6cedc9464aa840706a62be46bbb138572beb4",
+      "input_sha256": "6e5e3d4500b42735c474091fc8d7252bbd5a8429f049a955c2dcffbd0e2a7129",
+      "split_utf8": false,
+      "transfers": [
+        [
+          "copied",
+          13
+        ],
+        [
+          "pasted",
+          13
+        ],
+        [
+          "copied",
+          14
+        ],
+        [
+          "pasted",
+          14
+        ],
+        [
+          "pasted",
+          0
+        ]
+      ],
+      "sessions": [
+        {
+          "apps": [
+            {
+              "id": "xos.notes",
+              "pid": 14,
+              "generation": 1
+            },
+            {
+              "id": "friends.qt_demo",
+              "pid": 15,
+              "generation": 1
+            }
+          ],
+          "after_logout": [
+            122671,
+            4,
+            2
+          ]
+        },
+        {
+          "apps": [
+            {
+              "id": "xos.notes",
+              "pid": 18,
+              "generation": 1
+            }
+          ],
+          "after_logout": [
+            122671,
+            4,
+            2
+          ]
+        }
+      ],
+      "baseline": [
+        129434,
+        2,
+        0
+      ],
+      "with_graphics": [
+        122671,
+        4,
+        2
+      ],
+      "after_services": [
+        129434,
+        2,
+        0
+      ],
+      "saved_sha256": "81ea30a05541c17e2bd2c76e466b698ec729554ad76795746eb58c72b7cee837"
+    },
+    "split": {
+      "status": "passed",
+      "runner_sha256": "f37571d2f5a5b077f13bbdb3fc79e6dad216fcc3e14dee020b0cabfcffcabe8e",
+      "driver_sha256": {
+        "mobius_mu4_guest.py": "f37571d2f5a5b077f13bbdb3fc79e6dad216fcc3e14dee020b0cabfcffcabe8e",
+        "mobius_mu1_qt_guest.py": "e1df7844e5fee4d40c3ce04060e6811e6cbe6bcecfdd7ee304e0521c09bd321a",
+        "mobius_mu2_qt_guest.py": "43748660b4ab85b5cfb8d2b3ed3bda877b0be08f609f7fd9247ad86f8fd86abb",
+        "mobius_guest_frames.py": "790fd7cf92797dbd2e9a29f0d11395566c4d472b5e38997672d791051e0b5847",
+        "mobius_mu1_product_disk.py": "c1cbf7f20dad8fff0fe6d7a5dd6a036d8ad28b7aaba91d91f83d9e35b27466c5"
+      },
+      "input_sha256": "e2d2c1539eb319678b1a870ad78c7759dc3490be128c85b54fc4f32adb70b1cc",
+      "split_utf8": true,
+      "transfers": [
+        [
+          "copied",
+          4047
+        ],
+        [
+          "pasted",
+          4047
+        ],
+        [
+          "copied",
+          4048
+        ],
+        [
+          "pasted",
+          4048
+        ],
+        [
+          "pasted",
+          0
+        ]
+      ],
+      "sessions": [
+        {
+          "apps": [
+            {
+              "id": "xos.notes",
+              "pid": 14,
+              "generation": 1
+            },
+            {
+              "id": "friends.qt_demo",
+              "pid": 15,
+              "generation": 1
+            }
+          ],
+          "after_logout": [
+            122671,
+            4,
+            2
+          ]
+        },
+        {
+          "apps": [
+            {
+              "id": "xos.notes",
+              "pid": 18,
+              "generation": 1
+            }
+          ],
+          "after_logout": [
+            122671,
+            4,
+            2
+          ]
+        }
+      ],
+      "baseline": [
+        129434,
+        2,
+        0
+      ],
+      "with_graphics": [
+        122671,
+        4,
+        2
+      ],
+      "after_services": [
+        129434,
+        2,
+        0
+      ],
+      "saved_sha256": "4b111e646e30d620102dc36a099902a58a4e4eb4f11c144bbf2455db097ced73"
+    }
+  },
+  "installed": {
+    "packages": {
+      "xos.mobius": "8661463255d58a5130443e75ca34d55ac414f29abfd7f79ae6eafc5811c04541",
+      "xos.notes": "e52293cb2b25354549f9499cb44b2efaedc520cdd201358143104b8211067e8e",
+      "friends.qt_demo": "e68ecf937f6a0959ef2e98c3fbce47094abaecbb452a689884556910677a3b95"
+    },
+    "elfs": {
+      "/usr/bin/mobius.elf": "51f24278400c51b73e0923252bf2c25bded56988294714cf33b4f407fb693c75",
+      "/usr/bin/mobius-session.elf": "4cdf7e24fa68e096b7051831aee1256c319f990401fa7dea5ddb35fd40b94b8d",
+      "/usr/bin/notes.elf": "83e9d3711c815be1d2549888987e0ac23133204a884de4990d2db1d58bf9484f",
+      "/usr/bin/qt_demo.elf": "75161c6110073b11843ab8e44cd660ec7d3784db7da503cb4c13897a64fd5656"
+    },
+    "inventory": {
+      "files": 157
+    },
+    "controller_pins": {
+      "demo": "75161c6110073b11843ab8e44cd660ec7d3784db7da503cb4c13897a64fd5656",
+      "desktop": "51f24278400c51b73e0923252bf2c25bded56988294714cf33b4f407fb693c75",
+      "notes": "83e9d3711c815be1d2549888987e0ac23133204a884de4990d2db1d58bf9484f"
+    },
+    "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+  "source_disk_sha256": "1c2f86ad88d444b9cf514713b474bed7b205e9cbbdc6783f62404109897b951f",
+  "manifest_sha256": "b6d638049a2715639052a66a3a7c4118efe579aabd6ed6233ca495438c871314",
+  "iso_sha256": "9d2cf5d62838f4057313271db3466c91e227d0c127421ee338037ed078cf32e1",
+  "system_build_id": "5fb5677aae982dcb",
+  "qemu": "QEMU emulator version 11.1.2",
+  "cpus": 1,
+  "bindings": {
+    "installed_build": {
+      "mobius.receipt.json": {
+        "input_count": 386,
+        "original_receipt_sha256": "0e9df7170b29e0a5c67ca2931eb0f382f602bf21ef01e4f3ebcdb4cb8ecd7ff0"
+      },
+      "mobius_session.receipt.json": {
+        "input_count": 386,
+        "original_receipt_sha256": "b2ff08b20bde6d3c813774c7c08252c820d422cfb6474a1cbb210c4e46dc2868"
+      },
+      "notes.receipt.json": {
+        "input_count": 386,
+        "original_receipt_sha256": "715a0d984902347711a10fa27e2820ff3bb58fd833acab496dde54631f22d26a"
+      },
+      "qt_demo.receipt.json": {
+        "input_count": 386,
+        "original_receipt_sha256": "83c73c61aad43df620eaa6502d29592d6b8528f5b3b23a3f290ab435ddec9561"
+      }
+    },
+    "base": "ee5e1081",
+    "system_source_count": 3216,
+    "source_differences_from_base": {
+      "src/kernel/arch/x86_64/exceptions.cpp": "04039301ba6c73b6877b62d092f722561c8e46797970e3d9a4a397a89e1be8a5",
+      "src/kernel/arch/x86_64/interrupts.asm": "138e9196050ef836b9524d64d454160d1e69281de076b7e8e4ea35657787f472",
+      "src/ports/webkit/page/link_component.py": "75bc601d32cd075b940967dda7194f6d8a06a73d5dea030bd6a45c454d7a05af",
+      "src/ports/webkit/page/link_local_page.py": "6a9774ab1733372016b6f8fe121dd5828a0e92d8c517a3876127e67460aa2735",
+      "src/ports/webkit/page/record_archive.py": "5f2ea8f82440fd8ea9726580f13be44b086f44e4816477de03f5d1bde0031942",
+      "src/user/loader/load.cpp": "d3899cd99b3f4c52c4ffd9299fd9c0c6111b88f1e23313f89d84a6d89ab849a3",
+      "scripts/interactium_manifest.py": "49f725e0c40eb4d4aed806edb36245959930c924e1cf05cd3031550ff6a231a4",
+      "tests/interactium_admission_host.py": "f3312a2ef8d6d778e45846749cf6f1ee9a0082bf47dbd645d68621562ceff7e4",
+      "tests/interactium_shell_windows_test.cpp": "2fa98e995d15b0bee20b7e02b19e9ab128f409b2a23a4fe430630772e97bb93d",
+      "tests/webkit_component_link_test.py": "536f9ba4c62380598c3811f8f75f72ba1ca3b27ae45c53e13e0f5001e7d0e366",
+      "tests/webkit_local_page_link_test.py": "d30134bbcbff30ab7c6cfd2b1450286ae5c56ade4ac5a04eb1bb5b3f43a331da",
+      "tests/webkit_skia_encoders_test.py": "d9e714aba578d8095d0c4716a11311df4a7405ac7a075185f6316acaacae0a2e",
+      "tests/webkit_skia_raster_guest.py": "eb90de0b49180f534e3ee7926bc3fdf430377e489cd49705f0425fde38baaac9"
+    },
+    "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+    "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+    "widgets_kit_manifest_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  }
+}

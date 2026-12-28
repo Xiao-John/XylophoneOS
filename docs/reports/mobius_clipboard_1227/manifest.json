@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "bbe490bc064a7f35868a5ad45de650120fcaa8449d19d4d6beee46404461a976",
+    "cleared.png": "4065c55d534e5071766091530490da9dcb2af85fe7cc440d36fddc9de547e32c",
+    "loader.patch": "6148d6906ad048a3a79322a3e844c21f508f5304ce5e24b17fe8381b98314ffd",
+    "quick_note.png": "e4046c4f5939ea55b9107723d3b5408b2f70353ca2013437ae6106fc15c683b0",
+    "runs.json": "cb646a6c0496a3bca714fb039c50139a2ab4eb7635019ea29f21b364701a9dac",
+    "saved.png": "6a55a6d998b61e59aeb00fae1aa13ec90cc9201e9146c97c72190ec40c74382a",
+    "short.log.gz": "fade738f59b48b7ea98bfc84fc701c2d6aa3ac46a5ddb6797f20e8aec6dffb50",
+    "source_exited.png": "21d8c5e1b55a3b5c9aa758f03b0c7f873480e3d4a2c1ce004a1b6a008376bc4b",
+    "split.log.gz": "adf7c15ce15b7c79ff43c02d16f8c927162ab6308bf7ec72edcae0bcdb886ad8"
+  }
+}

@@ -32,6 +32,14 @@ def exercise(guest, folder, report, timeout, sample):
         print('PASS scanout', name, flush=True)
         return image
 
+    def ink(im, window, box):
+        # A title or a blinking insertion cursor can arrive one frame before
+        # the contents. Test the actual text rectangle on these dark surfaces.
+        left, top, right, bottom = box
+        x, y = window['x'], window['y']
+        rect = (x + left, y + top, x + right, y + bottom)
+        return sum(im.crop(rect).convert('L').histogram()[202:])
+
     def shortcut(key, expected):
         start = len(guest.output)
         press(guest, key, 'ctrl')
@@ -80,7 +88,8 @@ def exercise(guest, folder, report, timeout, sample):
             for key in ('slash', 'c', 'l', 'i', 'p', 'dot', 't', 'x', 't', 'ret'):
                 press(guest, key)
             guest.expect(f'EDITOR_OPEN_OK bytes={size}'.encode(), start=start, timeout=60)
-            frame('source', lambda im: title(im, editor))
+            paper = (242, 147, 425, 176)
+            frame('source', lambda im: title(im, editor) and ink(im, editor, paper) > 95)
             selection = f'EDITOR_SELECTION start=0 end={units}'
             shortcut('a', selection)
             clipboard('c', size)
@@ -88,15 +97,14 @@ def exercise(guest, folder, report, timeout, sample):
             gesture(guest, dock[DEMO])
             counter = geometry(guest, DEMO, 'counter', 'ready', start, timeout)
             quick = geometry(guest, DEMO, 'quick_note', 'ready', start, timeout)
-            initial = frame('demo', lambda im: title(im, counter) and title(im, quick))
-            x, y = quick['x'] + 24, quick['y'] + 68
-            field = (x, y, x + 105, y + 18)
+            field = (23, 68, 249, 86)
+            frame('demo', lambda im: title(im, counter) and title(im, quick)
+                  and ink(im, quick, field) < 60)
             gesture(guest, (quick['x'] + 150, quick['y'] + 76))
             clipboard('v', size)
             press(guest, 'end')
             press(guest, 'x')
-            frame('quick_note', lambda im: title(im, quick) and
-                  im.crop(field).tobytes() != initial.crop(field).tobytes())
+            frame('quick_note', lambda im: title(im, quick) and ink(im, quick, field) > 95)
             press(guest, 'a', 'ctrl')
             clipboard('c', size + 1)
             start = len(guest.output)
@@ -110,12 +118,13 @@ def exercise(guest, folder, report, timeout, sample):
             guest.expect(f'EDITOR_CHANGE characters={units + 1}'.encode(), start=start, timeout=60)
             start = shortcut('s', 'EDITOR_STATUS Saved, synced and byte-verified')
             require(f'EDITOR_SAVE_OK bytes={size + 1}'.encode() in guest.output[start:], 'wrong saved size')
-            frame('saved', lambda im: title(im, editor) and not title(im, counter))
+            frame('saved', lambda im: title(im, editor) and not title(im, counter)
+                  and ink(im, editor, paper) > 95)
         else:
             start = clipboard('v', 0)
             editor_key(guest)
             require(b'EDITOR_CHANGE' not in guest.output[start:], 'new session pasted data')
-            frame('cleared', lambda im: title(im, editor))
+            frame('cleared', lambda im: title(im, editor) and ink(im, editor, paper) < 60)
         close(editor, NOTES)
         launches = launched_apps(guest.output[begin:])
         require([item['id'] for item in launches] == ([NOTES, DEMO] if serial == 1 else [NOTES])
@@ -155,12 +164,16 @@ def main():
     elfs = {'/' + name: args.build / filename for members in PRODUCTS.values() for name, filename in members.items()}
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
+    drivers = [Path(__file__).with_name(f'{stem}.py') for stem in
+               ('mobius_mu4_guest', 'mobius_mu1_qt_guest', 'mobius_mu2_qt_guest',
+                'mobius_guest_frames', 'mobius_mu1_product_disk')]
     inputs = [image, manifest, args.installed_disk, args.profile, *packages.values(), *elfs.values(),
-              *(p.with_suffix('.receipt.json') for p in elfs.values()), Path(__file__)]
+              *(p.with_suffix('.receipt.json') for p in elfs.values()), *drivers]
     frozen = {path: sha_file(path) for path in inputs}
     sample = ('a' * 4031 + 'λ ' if args.split_utf8 else '') + 'Café λ αβ'
     report = {'status': 'failed', 'system_build_id': metadata['build_id'], 'iso_sha256': frozen[image],
               'manifest_sha256': frozen[manifest], 'runner_sha256': frozen[Path(__file__)], 'cpus': args.cpus,
+              'driver_sha256': {p.name: frozen[p] for p in drivers},
               'profile_sha256': frozen[args.profile], 'source_disk_sha256': frozen[args.installed_disk],
               'input_sha256': hashlib.sha256(sample.encode()).hexdigest(), 'split_utf8': args.split_utf8,
               'frames': {}, 'transfers': [], 'sessions': []}

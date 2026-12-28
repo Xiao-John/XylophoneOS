@@ -36,6 +36,57 @@ python3 -B src/ports/aurora_desktop/glibc/build.py \
 
 macOS arm64、Python 3.12.15、GCC 16.2.0、glibc 2.44。系统 `5fb5677aae982dcb`
 使用本批传输和 MU7 装载器中间版，四个 ELF 和三个 XPK 已重建、装盘。
-应用间往返由 `tests/mobius_mu4_guest.py` 实测，包含写回磁盘、来源窗口退出、
-第二次登录及回收。`--split-utf8` 选择真实分片边界输入。两种运行的证据在
-实跑后分别登记，本节记录宿主和构建范围。
+两轮都在安装过三个 XPK 的工作盘副本上，用鼠标从常驻 Dock 启动 Notes、Qt Demo，
+再用真实快捷键操作。2026-12-27 的短文本运行采用 `ee5e1081` 内的驱动，
+翌日的跨块运行使用本次增加正文像素和驱动输入校验的版本。实测从 13 到 14
+字节和从 4,047 到 4,048 字节均成功。退出复制源后仍可粘贴，同一个 Interactium
+服务上注销再登录则完全清空，两次停止服务后均回到 129,434 页、2 个任务、
+0 条完成记录。[扫描输出、原始串口和实测记录](../reports/mobius_clipboard_1227/README.md)。
+
+## 精确还原当时的系统与产品输入
+
+系统早于 MU7 共享预算检查和后续多核派发栈改动。只在新的构建目录里还原历史
+版装载器。下面的配方已逐项复核 3,216 个系统输入和四份各 386 项的产品回执。
+每次构建的原始回执含本地绝对路径，公开记录只保留其摘要、输入数量与相对路径差异。
+保留当前源码树运行现行驱动。配套 Palette 及 Widgets 说明见
+[应用安装验证](../reports/mobius_installed_apps_1227/README.md)。
+
+```sh
+SOURCE=$(mktemp -d)
+git archive ee5e1081 -- Makefile VERSION LICENSE NOTICE src scripts tests config licenses |
+    tar -xf - -C "$SOURCE"
+python3 -B - "$SOURCE" <<'PY'
+from pathlib import Path
+import hashlib, json, subprocess, sys
+root = Path(sys.argv[1])
+report = Path("docs/reports/mobius_clipboard_1227")
+inputs = json.loads((report / "runs.json").read_bytes())["bindings"]["source_differences_from_base"]
+for name in ("fixtures/interactium_peers.hpp", "interactium_clipboard_test.cpp",
+             "mobius_mu4_guest.py", "smp_dispatch_stack_guest.py",
+             "x86_64_dispatch_stack_test.cpp", "x86_64_dispatch_stack_test.py"):
+    (root / "tests" / name).unlink()
+subprocess.run(["git", "apply", "--no-index", (report / "loader.patch").resolve()], cwd=root, check=True)
+for name, expected in inputs.items():
+    target = root / name
+    if name != "src/user/loader/load.cpp":
+        rev = "ad9a3992" if "webkit" in name else "49964fb4"
+        target.write_bytes(subprocess.check_output(["git", "show", rev + ":" + name]))
+    assert hashlib.sha256(target.read_bytes()).hexdigest() == expected, name
+PY
+(cd "$SOURCE" && python3 -B scripts/build.py --quiet-demos-on-launch)
+```
+
+在 `$SOURCE` 内按上段构建命令生成四个 ELF，沿用 MU3 的三包打包和
+`tests/mobius_mu1_product_disk.py` 装盘步骤。每次测试用新的输出目录。
+
+```sh
+export XOS_QMP_TRANSPORT=pipe
+"$PILLOW_PYTHON" -B tests/mobius_mu4_guest.py --system "$SOURCE/build" \
+  --build "$PRODUCT" --profile "$KIT/profile.json" --packages "$PACKAGES" \
+  --installed-disk "$PACKAGES/disk/installed.img" --output "$OUT/split" \
+  --load-timeout 1500 --split-utf8
+```
+
+去掉 `--split-utf8` 并改为另一输出目录即可复跑短文本场景。短文本首轮按
+窗口标题判断时第一幅源窗口可能先于正文完成绘制，已用完整字节和显示选区的后续
+帧交叉检查。跨块运行增加真实字形检查，注销之后另查空白区域。

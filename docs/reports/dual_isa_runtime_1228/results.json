@@ -1,0 +1,630 @@
+{
+  "trees": {
+    "combined_boot": "f640688542fa99cfcc62bee8374cb33ab8d2a7ff",
+    "combined_mwh": "89fe745eb608dfd3c6e0b64003b5dc35bf109ad7"
+  },
+  "systems": {
+    "aarch64_A": {
+      "build_id": "a17a12f0812f395c",
+      "kernel": "23e71f8145d0c3f9e49e93990d5458982c5a3a515d6ba908835145d5c08f73d3",
+      "manifest": "007f29d3f972a71a5451b21d639759131346b8f1f42982752671d1a29de10e19",
+      "sdk": "0fb3585d34e9c7e635e34f24852568eb8044bef677a3bb2b80a416986b22de33",
+      "source_count": 210,
+      "artifact_count": 15
+    },
+    "aarch64_B": {
+      "build_id": "8a0ae255928970b9",
+      "kernel": "438dce8a1ed2976a5f7f038aff5830ca4857edad254d82da931afaa59c5117bc",
+      "manifest": "65d5eb98e6317b7a7738c7f1cd1641b7d01c457f6f464cf08cd96e124bff620b",
+      "sdk": "21c8143793e916b5863112b78ec4b4b5ffb07a610e143b213a3d74b19c6dd7d2",
+      "source_count": 210,
+      "artifact_count": 15
+    },
+    "x86_64_A": {
+      "build_id": "56bde40f09759fe9",
+      "kernel": "93aef78958b3960e43383f2552eaf1cb8858cfe2c968840e324ef11af346bfe9",
+      "manifest": "3b9761ca1e4378753c5d10a4f1d5805484ec101544fe7897c2a9a432a4f0a2a0",
+      "sdk": "f68daa5b10580d5bb9aa356974e7fd3189f9322d2aa3d53a3bdedf66d281820f",
+      "source_count": 3395,
+      "artifact_count": 365
+    },
+    "x86_64_B": {
+      "build_id": "2f56006940070e06",
+      "kernel": "9f6364464b0154afb1e32f481cfb629253e63ac5e80c28f33c589ee95cae946f",
+      "manifest": "18c0852eaf0e025b734867e78e704b4c5cb1c806a9d8c1bbf43a186f5a682334",
+      "sdk": "9a50963c69e94d23b9459bf248c2f345cbc07f2671e5a4699e1e06ac4c9c9907",
+      "source_count": 3395,
+      "artifact_count": 365
+    },
+    "x86_64_applications": {
+      "build_id": "06bcbfb11cd9f67d",
+      "kernel": "e11e71d473b938366711c39806f44f26b68875e8f008f44e0795d298e104803c",
+      "manifest": "8ab7cb7fd665647f43e712d2fdae8d603634a092292e3a8f4de9cf84ba2d892d",
+      "sdk": "8fab65e163a5f83ad4cd7253cdce1326221044b150ea17237556356253bf2f47",
+      "source_count": 3400,
+      "artifact_count": 365,
+      "iso": "3d07e142d108f6995e5781f8875f4e9fddd25b03de2eff4881ba4ceca4993db0"
+    }
+  },
+  "boot_host": {
+    "admission": {
+      "x86_64": 21,
+      "aarch64": 21
+    },
+    "profiles": 8,
+    "memory_map": "passed",
+    "policy": "passed"
+  },
+  "boot": {
+    "matrix": {
+      "runner_sha256": "b363dc17fb7b0d6ee6a448f1cfcc2da308398759aa3905f3084bbaf0e50bf9c1",
+      "report_sha256": "c9f23570a36040a988aff90e7fafc1730ec297788e3af3d86f8af60a1d9903d6",
+      "passed": 44,
+      "serial": {
+        "file": "matrix.log.gz",
+        "records": {
+          "bios_x86_64_1cpu": {
+            "offset": 0,
+            "bytes": 3039
+          },
+          "bios_x86_64_4cpu": {
+            "offset": 3039,
+            "bytes": 3327
+          },
+          "direct_aarch64_activated": {
+            "offset": 6366,
+            "bytes": 2982
+          },
+          "direct_aarch64_bad_policy": {
+            "offset": 9348,
+            "bytes": 1774
+          },
+          "direct_aarch64_both_bad": {
+            "offset": 11122,
+            "bytes": 1983
+          },
+          "direct_aarch64_default": {
+            "offset": 13105,
+            "bytes": 3208
+          },
+          "direct_aarch64_escape": {
+            "offset": 16313,
+            "bytes": 2430
+          },
+          "direct_aarch64_fallback": {
+            "offset": 18743,
+            "bytes": 3142
+          },
+          "direct_aarch64_fallback_from_b": {
+            "offset": 21885,
+            "bytes": 3276
+          },
+          "direct_aarch64_missing_a": {
+            "offset": 25161,
+            "bytes": 3143
+          },
+          "direct_aarch64_select_b": {
+            "offset": 28304,
+            "bytes": 3131
+          },
+          "direct_aarch64_wrong_machine": {
+            "offset": 31435,
+            "bytes": 3198
+          },
+          "direct_x86_64_activated": {
+            "offset": 34633,
+            "bytes": 3384
+          },
+          "direct_x86_64_bad_policy": {
+            "offset": 38017,
+            "bytes": 1486
+          },
+          "direct_x86_64_both_bad": {
+            "offset": 39503,
+            "bytes": 1695
+          },
+          "direct_x86_64_default": {
+            "offset": 41198,
+            "bytes": 3669
+          },
+          "direct_x86_64_escape": {
+            "offset": 44867,
+            "bytes": 2152
+          },
+          "direct_x86_64_fallback": {
+            "offset": 47019,
+            "bytes": 3505
+          },
+          "direct_x86_64_fallback_from_b": {
+            "offset": 50524,
+            "bytes": 3578
+          },
+          "direct_x86_64_missing_a": {
+            "offset": 54102,
+            "bytes": 3513
+          },
+          "direct_x86_64_select_b": {
+            "offset": 57615,
+            "bytes": 3444
+          },
+          "direct_x86_64_smp": {
+            "offset": 61059,
+            "bytes": 3904
+          },
+          "direct_x86_64_wrong_machine": {
+            "offset": 64963,
+            "bytes": 3569
+          },
+          "grub_aarch64_activated": {
+            "offset": 68532,
+            "bytes": 3232
+          },
+          "grub_aarch64_bad_policy": {
+            "offset": 71764,
+            "bytes": 6256
+          },
+          "grub_aarch64_both_bad": {
+            "offset": 78020,
+            "bytes": 6372
+          },
+          "grub_aarch64_default": {
+            "offset": 84392,
+            "bytes": 8618
+          },
+          "grub_aarch64_fallback": {
+            "offset": 93010,
+            "bytes": 8434
+          },
+          "grub_aarch64_fallback_from_b": {
+            "offset": 101444,
+            "bytes": 8429
+          },
+          "grub_aarch64_firmware": {
+            "offset": 109873,
+            "bytes": 19928
+          },
+          "grub_aarch64_missing_a": {
+            "offset": 129801,
+            "bytes": 8435
+          },
+          "grub_aarch64_select_b": {
+            "offset": 138236,
+            "bytes": 8284
+          },
+          "grub_aarch64_wrong_machine": {
+            "offset": 146520,
+            "bytes": 8607
+          },
+          "grub_x86_64_activated": {
+            "offset": 155127,
+            "bytes": 3635
+          },
+          "grub_x86_64_bad_policy": {
+            "offset": 158762,
+            "bytes": 4794
+          },
+          "grub_x86_64_both_bad": {
+            "offset": 163556,
+            "bytes": 4910
+          },
+          "grub_x86_64_default": {
+            "offset": 168466,
+            "bytes": 7825
+          },
+          "grub_x86_64_fallback": {
+            "offset": 176291,
+            "bytes": 7752
+          },
+          "grub_x86_64_fallback_from_b": {
+            "offset": 184043,
+            "bytes": 7588
+          },
+          "grub_x86_64_firmware": {
+            "offset": 191631,
+            "bytes": 11773
+          },
+          "grub_x86_64_missing_a": {
+            "offset": 203404,
+            "bytes": 7855
+          },
+          "grub_x86_64_select_b": {
+            "offset": 211259,
+            "bytes": 7499
+          },
+          "grub_x86_64_smp": {
+            "offset": 218758,
+            "bytes": 7910
+          },
+          "grub_x86_64_wrong_machine": {
+            "offset": 226668,
+            "bytes": 7749
+          }
+        }
+      }
+    },
+    "identical_kernel": {
+      "runner_sha256": "84b15b983dfd7d646fb8341db577762862b29918550ca94cf8f89bac62305a06",
+      "report_sha256": "8a43d412554eee6698f8ee3566cb3e7aec269a00599fa8c1cf6520fcdca5a060",
+      "passed": 4,
+      "serial": {
+        "file": "identical_kernel.log.gz",
+        "records": {
+          "bios_A_1cpu": {
+            "offset": 0,
+            "bytes": 3142
+          },
+          "bios_A_4cpu": {
+            "offset": 3142,
+            "bytes": 3491
+          },
+          "bios_B_1cpu": {
+            "offset": 6633,
+            "bytes": 3230
+          },
+          "bios_B_4cpu": {
+            "offset": 9863,
+            "bytes": 3419
+          }
+        }
+      }
+    },
+    "payload": {
+      "runner_sha256": "e28999a7e76c0ee92bae92eef9c24cf42f4e7129ac7c95a2449ef33988773650",
+      "report_sha256": "674f92a4c2e5ebd78a502e94f0a5df049b8ca8e4de033bf76dc5e18d8fa69d98",
+      "passed": 13,
+      "serial": {
+        "file": "payload.log.gz",
+        "records": {
+          "bundle_bad_second_digest": {
+            "offset": 0,
+            "bytes": 3191
+          },
+          "bundle_conflict": {
+            "offset": 3191,
+            "bytes": 3215
+          },
+          "bundle_first": {
+            "offset": 6406,
+            "bytes": 3256
+          },
+          "bundle_repeat": {
+            "offset": 9662,
+            "bytes": 3222
+          },
+          "direct_arm": {
+            "offset": 12884,
+            "bytes": 3072
+          },
+          "direct_pc_install": {
+            "offset": 15956,
+            "bytes": 3449
+          },
+          "direct_pc_reboot": {
+            "offset": 19405,
+            "bytes": 3597
+          },
+          "grub_arm": {
+            "offset": 23002,
+            "bytes": 3266
+          },
+          "grub_pc_install": {
+            "offset": 26268,
+            "bytes": 3610
+          },
+          "grub_pc_reboot": {
+            "offset": 29878,
+            "bytes": 7892
+          },
+          "recovery_first": {
+            "offset": 37770,
+            "bytes": 3007
+          },
+          "reference_changed": {
+            "offset": 40777,
+            "bytes": 3165
+          },
+          "reference_valid": {
+            "offset": 43942,
+            "bytes": 3148
+          }
+        }
+      },
+      "input": {
+        "build_receipt_sha256": "e328b52a4028042ae381ee7763bd738c58e35dc2c7c370791635a847dc7ba24c",
+        "bytes": 297608,
+        "profile": "dash_c3",
+        "sdk_manifest_sha256": "f68daa5b10580d5bb9aa356974e7fd3189f9322d2aa3d53a3bdedf66d281820f",
+        "sha256": "807eccaf8bc74df048887b47570c8e4c620b29f3b13d1ede7b120a5dc348178f",
+        "source_archive_sha256": "40090101a2a491f13e901d3d48e90414f26634628b9bfff35ff540363c227a7d",
+        "source_files": 300,
+        "version": "0.5.13.5"
+      }
+    }
+  },
+  "mwh": {
+    "1": {
+      "reports_sha256": {
+        "process": "ceb65cad569deab88fc0b8306a5db6154e0db73f46985cb0445763437d65063c",
+        "ubuntu": "644369bbcb9f72812e664c74d39a3328cf1decf9fb487dffe115172425ff7d36",
+        "pair": "12ba2fa918992bfb3a2f31b713364735337b689cebb5526851f0933a4ee9a966",
+        "domain": "e2f97ed03dfaef8835d9a23bc3727f394ca6c0b3a8de2dfe624762a2c959969d"
+      },
+      "v11": 30,
+      "ubuntu": 18,
+      "domain": 68,
+      "cancelled_batches": 175,
+      "page_updates": [
+        {
+          "case": "/bin/live_vm live_vm",
+          "total": 42,
+          "first_attempt_passes": 42,
+          "recovered_passes": 0
+        },
+        {
+          "case": "/bin/live_vm live_vm_read_fault",
+          "total": 12,
+          "first_attempt_passes": 12,
+          "recovered_passes": 0
+        },
+        {
+          "case": "/bin/live_vm live_vm_none_fault",
+          "total": 13,
+          "first_attempt_passes": 13,
+          "recovered_passes": 0
+        },
+        {
+          "case": "/bin/live_vm live_vm_unmap_fault",
+          "total": 16,
+          "first_attempt_passes": 16,
+          "recovered_passes": 0
+        }
+      ],
+      "x11_bands": 8,
+      "before_and_after": [
+        129426,
+        2,
+        0
+      ],
+      "domain_baseline": [
+        129350,
+        3,
+        1
+      ],
+      "serial": {
+        "file": "mwh_1.log.gz",
+        "records": {
+          "process": {
+            "offset": 0,
+            "bytes": 134794
+          },
+          "ubuntu": {
+            "offset": 134794,
+            "bytes": 2232
+          },
+          "pair": {
+            "offset": 137026,
+            "bytes": 18135
+          },
+          "domain": {
+            "offset": 155161,
+            "bytes": 67340
+          },
+          "xvfb": {
+            "offset": 222501,
+            "bytes": 1983
+          }
+        }
+      }
+    },
+    "4": {
+      "reports_sha256": {
+        "process": "d41a16797b13176487e29c82e57152124ccd359968932055df56346ca223cbb8",
+        "ubuntu": "df56e1771f263b4215708c731d451dc80f4128a1d800d04d922d6b70d23c8cad",
+        "pair": "a442e917edfd39d54d17fa3dc13d8807a15c7828f88461a34c9679931e334627",
+        "domain": "aa0161b647feda09cc7d95710ba5f746315f5ee8c98f73efa9aa247cb0994026"
+      },
+      "v11": 30,
+      "ubuntu": 18,
+      "domain": 68,
+      "cancelled_batches": 175,
+      "page_updates": [
+        {
+          "case": "/bin/live_vm live_vm",
+          "total": 42,
+          "first_attempt_passes": 42,
+          "recovered_passes": 0
+        },
+        {
+          "case": "/bin/live_vm live_vm_read_fault",
+          "total": 12,
+          "first_attempt_passes": 12,
+          "recovered_passes": 0
+        },
+        {
+          "case": "/bin/live_vm live_vm_none_fault",
+          "total": 13,
+          "first_attempt_passes": 13,
+          "recovered_passes": 0
+        },
+        {
+          "case": "/bin/live_vm live_vm_unmap_fault",
+          "total": 16,
+          "first_attempt_passes": 16,
+          "recovered_passes": 0
+        }
+      ],
+      "x11_bands": 8,
+      "before_and_after": [
+        129425,
+        2,
+        0
+      ],
+      "domain_baseline": [
+        129349,
+        3,
+        1
+      ],
+      "serial": {
+        "file": "mwh_4.log.gz",
+        "records": {
+          "process": {
+            "offset": 0,
+            "bytes": 136780
+          },
+          "ubuntu": {
+            "offset": 136780,
+            "bytes": 2232
+          },
+          "pair": {
+            "offset": 139012,
+            "bytes": 20073
+          },
+          "domain": {
+            "offset": 159085,
+            "bytes": 75116
+          },
+          "xvfb": {
+            "offset": 234201,
+            "bytes": 1983
+          }
+        }
+      }
+    }
+  },
+  "loaders": {
+    "aarch64_loader": "d6357e071a43acaeefbd6ab61e8fcf73ddbf35685c516ba1076aeb10dbfa8cfa",
+    "pc_uefi_manifest": "23bb7a18d41f804ba7c22f7167c0d29ca97b3204dcdfd49285435318db06910f",
+    "x86_64_loader": "c6d550c0357c579e72162f2cb2cb7f0946b3f3a76908c07be40ac49869330499"
+  },
+  "packages": {
+    "direct": "9fcc31dc41a985992eacd6514b5225109a7855b8cb26626208a312960e5297d7",
+    "direct_activated": "98289184b390f66c8763c70d8c13139a31fd7a35407a05f28b1c3ab4f2b08657",
+    "grub": "14824172c4a904eceecfbfd38890ff1014b1145917cc9fc24438f319c3683579",
+    "grub_activated": "1b8c0e43861e5fcc290fa01c22966d04c1b8588fadb6e3cadad3f3d69764d127"
+  },
+  "qemu": {
+    "a8ee5cdeaa1b04fa6fcfbaf210c03209ab7c91357ce2b6eb4dff10c2b7bc7816": "QEMU emulator version 11.1.2",
+    "7299ef807db462f913be5d1b89a71ea12590416175be0be5e87c2349594c6542": "QEMU emulator version 11.1.2"
+  },
+  "aarch64": {
+    "report_sha256": "8422c347d569da8567a27c9e104e7219d2def6516ec532fcf189c3e8de83209f",
+    "runner_sha256": "fa65749b648e42c15b5200b899dd2563037ea3c1fbaf930bdcb9f9a86c968d5c",
+    "programs": {
+      "native": {
+        "source": "a127212402ce1c9d29414372fa3bea7b88d39949d8d54c298d5056e867ea10c4",
+        "elf": "7d4bd8f67c3c5d225274381226e88dc2d1acec04ae031ab2828ab209ae91294a"
+      },
+      "indirect": {
+        "source": "5efc5a8c05f2fb732a7f4544422b5da8f5df86b04ad073d0e527210def931d3c",
+        "elf": "85461a81d4fbdb6c39689d761351182aa09ad0278a0b509bb83fe42997f27697"
+      },
+      "layout": {
+        "source": "fc5814570e577551d61fd9a74c866cdb5f148bf10102665003f4fdb7d9c9ce67",
+        "elf": "cf90ad7d46cbbfbd1064a8a794cd10b6521a373a24b6b4c9a7541820a64c3640"
+      },
+      "demand": {
+        "source": "0a57fef94bf84889abfa12cdc2f593f12ac2d3fd9b52ce55974bac65d902fc15",
+        "elf": "9edad733e407f1914bd9720115cad1c69522c0f6fe434e905cf8cdfc7f0c7aad"
+      }
+    },
+    "checks": [
+      "el0_preemption_ipc_context_and_isolation",
+      "process_loader_wait_faults_and_reap",
+      "reject_unassigned_svc",
+      "relocated_sdk",
+      "indirect_branch_preemption",
+      "mixed_tls_alignment_and_worker_reuse",
+      "demand_zero_basic",
+      "demand_zero_budget",
+      "demand_zero_wait_word",
+      "demand_zero_fork",
+      "demand_zero_fault_read_only",
+      "demand_zero_fault_nx",
+      "demand_zero_fault_decommit",
+      "cold_restart_and_relaunch"
+    ],
+    "sdk_tests_each": 6,
+    "boot_tests_each": 3,
+    "serial": {
+      "file": "native_arm.log.gz",
+      "records": {
+        "denied": {
+          "offset": 0,
+          "bytes": 3143
+        },
+        "absent": {
+          "offset": 3143,
+          "bytes": 3167
+        },
+        "install": {
+          "offset": 6310,
+          "bytes": 11179
+        },
+        "execute": {
+          "offset": 17489,
+          "bytes": 10122
+        },
+        "restart": {
+          "offset": 27611,
+          "bytes": 4631
+        }
+      }
+    }
+  },
+  "same_elf": {
+    "probe": "40da881a3981ee3cba9c776a8ebbb94b6a5ddb17a68e37d2e1c19002e95242b0",
+    "broker": "82674984fba67464f1fe05231a718d17649d387cb43a1993dc7a0aba6d2105d0",
+    "ubuntu_kernel": "f429529f3a54a26a737f8ff8d4087702e88218fe906da91fdc80c76a225ae31b",
+    "x11": {
+      "bin/x11_pair": "3c7b4791fe647ab1037a05af80ecf5810acc0be4a8c2376898a44fd953b40f14",
+      "lib/x86_64-linux-gnu/libxcb.so.1": "aabc489094abd96c876d1c989a2da8a8aa6d28f5a676c4a84dd6d0a0c34aec5d",
+      "lib/x86_64-linux-gnu/libXau.so.6": "98343a8324ea62ed75a13c923ed5dea96b7a8ad41aeba9f18126c4cbf7178064",
+      "lib/x86_64-linux-gnu/libXdmcp.so.6": "1dc3ff1269a5ede69ef9a8ec2436d73fccbcd10531055b359292e0bde4e29b46",
+      "lib/x86_64-linux-gnu/libbsd.so.0": "e4ad21c203d8e8b9b7f49071311339af6b438026e1ad236403e3b379b022f23d",
+      "lib/x86_64-linux-gnu/libmd.so.0": "bb376813876bb214535bbbdac70f2c0c4b00baecb81557dab78a79518248df06",
+      "lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+    },
+    "x11_band_rgb": {
+      "both": "9270d18dbb4f2418d4b7a24860d9afd4a118a1a2abfddead2b14fea42035e7ea",
+      "b_moved": "7be024ee0b74dbfe8e52179dc7052573393b367cff74248da9afc588bc5ea2d0",
+      "a_raised": "7a82fe42b96cb5b464d483d2328a8de68c3e5a3a522e44b81f5c8261d115a40a",
+      "a_moved": "4288fc52580ffc9fea59d989c500dc7d0b46480b404fe5f4002379313bc4b86e",
+      "b_raised": "929cffbf2bc9b6d2afd45042274b190b2619f2865e67548f58ed7b2a0aae7baa",
+      "a_alone": "6d2c0e2ad59ca7c2dae35722323fcf6c03b260366eec8ad27631dd32dec0a7cc",
+      "a_final": "2970643ef4bffab6396a41e172c3e4250c3dada5bb995235a20d721873a0ad3a",
+      "closed": "9cd06ed1ddd1b7eef56cf40cda6a34057043249d2585f8b3bb42d0bf0b97131a"
+    },
+    "ubuntu_modes": [
+      "raw",
+      "glibc",
+      "pipe",
+      "stream",
+      "seqpacket",
+      "rights",
+      "status",
+      "memory",
+      "fault",
+      "exec_child",
+      "exec_chain",
+      "exec_errors",
+      "exec_shared",
+      "spawn",
+      "spawn_actions",
+      "spawn_errors",
+      "spawn_view",
+      "long"
+    ],
+    "ubuntu_files": {
+      "bin/busybox": "3651ed178198a66aeae5a7eb10d41aa5525efd14659343eb53c00fa77a087ca5",
+      "bin/process_probe": "40da881a3981ee3cba9c776a8ebbb94b6a5ddb17a68e37d2e1c19002e95242b0",
+      "bin/bad_image": "ced1af6d51438341a0335cc00e1c2867fb718a537c1173cf210070a6b1cdf40a",
+      "bin/no_loader": "33c1fd5483bdfa1c17a8a1578adfef52aa2d6c313539e0bd5f313ee685756242",
+      "bin/bad_loader": "be61a50ca91a4a0ea7605c2a88b5208b7deaff5fbdc3e7d792d63c7c099da052",
+      "lib64/xx-linux-x86-64.so.2": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+      "bin/true": "94f5d1c6ad51bbd532bf2e702b3d28cb57ba8887435b4514a06e4ba0cd7fedba",
+      "lib64/ld-linux-x86-64.so.2": "a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a",
+      "lib/x86_64-linux-gnu/libc.so.6": "4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e"
+    }
+  }
+}

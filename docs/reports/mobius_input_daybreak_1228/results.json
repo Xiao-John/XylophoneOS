@@ -1,0 +1,224 @@
+{
+  "checked_frames": [
+    "desktop",
+    "sentence",
+    "path",
+    "reopened",
+    "demo",
+    "quick_candidates",
+    "quick_commit",
+    "source_exited",
+    "mixed"
+  ],
+  "guest": {
+    "after_logout": [
+      122664,
+      4,
+      2
+    ],
+    "after_services": [
+      129427,
+      2,
+      0
+    ],
+    "apps": [
+      {
+        "generation": 1,
+        "id": "xos.notes",
+        "pid": 14
+      },
+      {
+        "generation": 1,
+        "id": "friends.qt_demo",
+        "pid": 15
+      }
+    ],
+    "baseline": [
+      129427,
+      2,
+      0
+    ],
+    "driver_sha256": {
+      "boot_smoke.py": "c239ec09e717c33445f7c67c21251309a3e4841972dd0162714848de1dec10bb",
+      "desktop_product_packages.py": "a13dd3f921858bbc70fead52e5657fa1a0f294c94fb033fc1d79aad0cbaf6c41",
+      "graphics_guest.py": "649488fdd9812b2afbb0286648a637369768b40de5d265720adbc21e21223db2",
+      "mobius_appearance_guest.py": "17a18f8b0c31d3ec87d3c553a9b17208ebd76346618caf59bbdb0a6610583aa5",
+      "mobius_guest_frames.py": "790fd7cf92797dbd2e9a29f0d11395566c4d472b5e38997672d791051e0b5847",
+      "mobius_input_daybreak_guest.py": "3b0fbd3cedb502837eece2e3039b17382b2488a7e8c6bd955cc5410e15abc172",
+      "mobius_input_guest.py": "c67ba120d9021021a77da2cf093b29aeca5b767d3e7a5443443123ef2e24c0d8",
+      "mobius_mu1_product_disk.py": "c1cbf7f20dad8fff0fe6d7a5dd6a036d8ad28b7aaba91d91f83d9e35b27466c5",
+      "mobius_mu1_qt_guest.py": "e1df7844e5fee4d40c3ce04060e6811e6cbe6bcecfdd7ee304e0521c09bd321a",
+      "mobius_mu2_qt_guest.py": "43748660b4ab85b5cfb8d2b3ed3bda877b0be08f609f7fd9247ad86f8fd86abb",
+      "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808"
+    },
+    "installed": {
+      "controller_pins": {
+        "demo": "f67c3470be1354eccf5f1e98cf00c97897923d6e5ede2a5c5d56102057bf723c",
+        "desktop": "2511cd697f2e8e101437a6b7acc9545ebc98bb565117ed471cfe81fab4c46822",
+        "notes": "9fffedda0525218fb051be8d2f7c8d59bfac8a087e1bc433d088d948c3aa1c19"
+      },
+      "elfs": {
+        "/usr/bin/mobius-session.elf": "ec0af0fc6e4c6476adfe613b07e90ccfe2c7b6b4c1db2884e26c018c68b51bce",
+        "/usr/bin/mobius.elf": "2511cd697f2e8e101437a6b7acc9545ebc98bb565117ed471cfe81fab4c46822",
+        "/usr/bin/notes.elf": "9fffedda0525218fb051be8d2f7c8d59bfac8a087e1bc433d088d948c3aa1c19",
+        "/usr/bin/qt_demo.elf": "f67c3470be1354eccf5f1e98cf00c97897923d6e5ede2a5c5d56102057bf723c"
+      },
+      "inventory": {
+        "files": 157
+      },
+      "packages": {
+        "friends.qt_demo": "d47b980afa63d3f86e699b4c0d47c72438e7920812c1f78ff62e17b38e785d18",
+        "xos.mobius": "6654be204c9ced7552da5bfd6200956b455a97d1454756da4cde78a017460794",
+        "xos.notes": "4239c143852aa76bbe0833aa60a0ad57cc8d5af4d6da4dad9fa8a8f3cd13081c"
+      },
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+    },
+    "iso_sha256": "a44a6039322cb65ec7dbb90f488dea79c503c29f1228e752673dc93d79936d55",
+    "manifest_sha256": "b723c918dae52c5e1e5bdcccae27bd5f008bf9ce4e079cc328a5527295d9a0a6",
+    "mixed_ink": [
+      235,
+      94,
+      72,
+      71,
+      77,
+      85
+    ],
+    "panels": {
+      "path": {
+        "caret": [
+          267,
+          58,
+          10,
+          15
+        ],
+        "choices": 47,
+        "panel": [
+          244,
+          76,
+          430,
+          59
+        ]
+      },
+      "quick_candidates": {
+        "caret": [
+          55,
+          68,
+          10,
+          19
+        ],
+        "choices": 47,
+        "panel": [
+          0,
+          90,
+          360,
+          59
+        ]
+      },
+      "sentence": {
+        "caret": [
+          412,
+          148,
+          2,
+          26
+        ],
+        "choices": 63,
+        "panel": [
+          244,
+          177,
+          430,
+          59
+        ]
+      }
+    },
+    "path": "/xos-中文-2026.txt",
+    "pinyin_manifest_sha256": "c3d0fecc0e8cb50ffe24bceb67c692e345a12e5995f509226c04d0fed9ae04bc",
+    "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "reopened_ink": [
+      235,
+      94,
+      72,
+      71,
+      77,
+      85
+    ],
+    "saved_sha256": "c549a9935b62d776103a60b5ae28be866e7f5bc1df733b2931dcdd89d801fe7f",
+    "serial_sha256": "f534432188ad4d50736e0c83eb888543210b47aa832851ca422d7e7456756118",
+    "settings_sha256": "6a4d0655dfad18ba9d7f73b5db5f88da07c5233bd3374da8e6f7680e0b95178f",
+    "source_disk_sha256": "60971885930c4e43123e3a120eb9dd35b3cd20d1ec623af21a5bd8fbd4fac2d9",
+    "status": "passed",
+    "system_build_id": "49ce5c56e65f86c4",
+    "text": "XOS 你好世界 2026\nQt 6 中文",
+    "with_graphics": [
+      122664,
+      4,
+      2
+    ]
+  },
+  "machine": {
+    "accelerator": "TCG",
+    "cpu": "qemu64,+rdrand",
+    "disk": "ATA FAT32",
+    "graphics": "standard VGA 800x600",
+    "memory_mib": 512,
+    "type": "pc-i440fx-10.0",
+    "vcpu": 1
+  },
+  "original_report_sha256": "a4131e46fd41266ad288c15889a109909e98c8354170597aeeca69dd6af13c37",
+  "previous_run": {
+    "changed_driver": "mobius_appearance_guest.py",
+    "checked_frame_count": 9,
+    "matched": [
+      "system, profile and installation disk",
+      "installed packages and ELF files",
+      "saved UTF-8 data",
+      "settings bytes",
+      "resource counters"
+    ],
+    "original_report_sha256": "c52bdb162e43f7f796979cfdb678ccb59f7fd96928bb74adde7f6a06344df19c",
+    "previous_driver_sha256": "887a2c3278806d12e412293e676c5f090af8efa608e6e5ee5aba02cc60275ee6",
+    "reason_for_replay": "Guest path assembly and Pillow compatibility changed in the appearance driver.",
+    "serial_sha256": "ace15d388568c2cef7a374852a10befdd9c6d5bee23e37db904c9b93bfc84bd0",
+    "status": "passed"
+  },
+  "scope": "Daybreak on an installed XOS desktop, preselected version 2 settings profile",
+  "verified_inputs": {
+    "application_git_tree": "0c5bf128936fadc8020e622a87d7b23337d3427f",
+    "products": {
+      "mobius": {
+        "bindings": 431,
+        "elf_sha256": "2511cd697f2e8e101437a6b7acc9545ebc98bb565117ed471cfe81fab4c46822",
+        "receipt_sha256": "9e8e37273b3279e8f8be1b560a6de2eb11b32b50b3fddb690582a3020f33b5e9",
+        "source_count": 248
+      },
+      "mobius_session": {
+        "bindings": 431,
+        "elf_sha256": "ec0af0fc6e4c6476adfe613b07e90ccfe2c7b6b4c1db2884e26c018c68b51bce",
+        "receipt_sha256": "3314de14871d2fd74e86ec02608f675fffbde7e31015e87aecc1470e805b9631",
+        "source_count": 248
+      },
+      "notes": {
+        "bindings": 431,
+        "elf_sha256": "9fffedda0525218fb051be8d2f7c8d59bfac8a087e1bc433d088d948c3aa1c19",
+        "receipt_sha256": "47a6127341a0586197570c3f8e04111eac8d8396133e372aeb4f8f0db559e84e",
+        "source_count": 248
+      },
+      "qt_demo": {
+        "bindings": 431,
+        "elf_sha256": "f67c3470be1354eccf5f1e98cf00c97897923d6e5ede2a5c5d56102057bf723c",
+        "receipt_sha256": "de229ddae374a7b33b58f3c9a1ba3a12ceca0a7548118cb754506cc93e5faa07",
+        "source_count": 248
+      }
+    },
+    "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+    "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+    "system": {
+      "inputs": 3305,
+      "iso_sha256": "a44a6039322cb65ec7dbb90f488dea79c503c29f1228e752673dc93d79936d55",
+      "manifest_sha256": "b723c918dae52c5e1e5bdcccae27bd5f008bf9ce4e079cc328a5527295d9a0a6",
+      "source_sha256": "49ce5c56e65f86c4895df482b3a8f57e9232338e798c8b44b025825a264f7c62"
+    },
+    "widgets_kit_manifest_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  }
+}

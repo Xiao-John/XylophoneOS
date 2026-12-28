@@ -139,3 +139,52 @@ QEMU 11.1.2、pc-i440fx-10.0、TCG、qemu64,+rdrand、1 vCPU、512 MiB 内存、
 | 复测客体 report.json | `f81b818f792a78b76eaca741fb12caf55da9f15afbaf4f60216471becd3e42a3` |
 | 复测客体串口 | `3809a2c9e2a8697f3a0f2eab4762a19302bfce028c4d73bbefeebc744e4b2956` |
 | 复测文件 UTF-8 | `6d9cfdad88aafeda402196454c87f94a1e0a7870a09ebb7304366f59520a99fc` |
+
+## 2026-12-28 · Daybreak 中英文混排复测
+
+[实测截图与派生回执](../reports/mobius_input_daybreak_1228/README.md)使用同一份
+PinyinIME 输入和 Widgets 套件。系统与应用均来自临时树
+`0c5bf128936fadc8020e622a87d7b23337d3427f`，系统来源
+`49ce5c56e65f86c4895df482b3a8f57e9232338e798c8b44b025825a264f7c62`。
+重算 3,305 项系统输入与四份构建回执各 431 项输入，每份 248 项来自该树。
+本轮的输入法、QPA、Notes、Qt Demo、配色订阅和应用 CMake 文件逐字节匹配提交
+`46b7d58b` 的对应文件。
+
+在上述应用构建选项中加入 `--session-appearance`，照常打包并建立新工作盘。
+SYSTEM、APP_SOURCE、B、X 与 RUN 换成本轮目录。测试用
+`mobius_appearance_guest.seed` 在独立盘副本中写入
+`{"version":2,"scheme":"Daybreak"}`，并核对桌面只读标志为零、初始发布为 1、
+两个进程都收到 Daybreak。此处使用已选定的模式，外观切换另走设置专项。
+
+```sh
+"$PY" -B tests/mobius_input_daybreak_guest.py --system "$SYSTEM" --product-source "$APP_SOURCE" \
+  --build "$B" --profile "$PROFILE" --packages "$X" --installed-disk "$X/disk/installed.img" \
+  --output "$RUN" --load-timeout 900
+```
+
+在 Notes 中按 Shift 输入大写字母，用拼音选中文，在拉丁模式输入年份。
+`/xos-中文-2026.txt` 第一行是「XOS 你好世界 2026」，保存并重开为 21 字节。
+切换进程时丢弃尚未提交的 `shijie`，在 Quick note 输入「Qt 6 」，鼠标选择「中文」。
+复制后关闭 Demo 两个窗口，回到 Notes 换行粘贴 11 个字节。再次保存、重开并从工作盘独立
+导出，确认两行之间只有一个 LF，共 33 字节。两次重开都检查亮色纸面上拉丁字母、
+四个汉字区域与数字后缀的深色笔画，设置文件在操作前后逐字节一致。
+
+首轮混排验证通过，记录 9 帧。外观驱动随后改用 PurePosixPath 表达客体配置路径，
+并兼容 Pillow 的像素读取接口。再次核对 3,305 个系统输入及四份应用回执后，
+用同一套系统和应用从新的独立工作盘副本重新启动。12 份验收驱动中只有
+`mobius_appearance_guest.py` 的摘要不同。公开截图与结果取自第二次运行。
+
+复测再次覆盖 9 帧。两轮的配置与文档字节、157 项安装文件、所有 ELF、XPK、
+控制器固定摘要和 SDK 绑定均一致。每次注销后六项图形计数归零，空闲页、任务与
+完成项回到 `[122664, 4, 2]`，停服务后回到 `[129427, 2, 0]`。
+
+| 原件 | SHA-256 |
+|---|---|
+| 当前混排驱动 mobius_input_daybreak_guest.py | `3b0fbd3cedb502837eece2e3039b17382b2488a7e8c6bd955cc5410e15abc172` |
+| 当前外观驱动 mobius_appearance_guest.py | `17a18f8b0c31d3ec87d3c553a9b17208ebd76346618caf59bbdb0a6610583aa5` |
+| 最新 Daybreak report.json | `a4131e46fd41266ad288c15889a109909e98c8354170597aeeca69dd6af13c37` |
+| 最新 Daybreak 串口 | `f534432188ad4d50736e0c83eb888543210b47aa832851ca422d7e7456756118` |
+| 两轮文件 UTF-8 | `c549a9935b62d776103a60b5ae28be866e7f5bc1df733b2931dcdd89d801fe7f` |
+| 首轮外观驱动 | `887a2c3278806d12e412293e676c5f090af8efa608e6e5ee5aba02cc60275ee6` |
+| 首轮 Daybreak report.json | `c52bdb162e43f7f796979cfdb678ccb59f7fd96928bb74adde7f6a06344df19c` |
+| 首轮 Daybreak 串口 | `ace15d388568c2cef7a374852a10befdd9c6d5bee23e37db904c9b93bfc84bd0` |

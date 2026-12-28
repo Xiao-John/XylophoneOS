@@ -112,6 +112,15 @@ class release_pipeline_cases(unittest.TestCase):
         self.assertTrue((source / 'data').is_file())
         self.assertEqual(list(target.iterdir()), [])
 
+    def test_missing_exclusive_rename_preserves_staging(self):
+        source, target = self.root / 'staging', self.root / 'absent'
+        source.mkdir()
+        with mock.patch.object(pipeline.ctypes, 'CDLL', return_value=object()):
+            with self.assertRaisesRegex(ValueError, 'atomic freeze requires'):
+                pipeline.publish_directory(source, target)
+        self.assertTrue(source.is_dir())
+        self.assertFalse(target.exists())
+
     def test_asset_paths_cannot_escape_or_inject_checksum_lines(self):
         for name in ('../asset', '/asset', 'a/b', 'a\\b', 'x\nnew', '..', ''):
             with self.subTest(name=name), self.assertRaises(ValueError):

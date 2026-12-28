@@ -87,6 +87,7 @@ int main(int argc, char **argv) {
         auto *settings = desktop.findChild<ApplicationManager *>()->settingsWindow();
         require(dock && settings && read(file) == old && settings->preferences()["scheme"] == "Midnight",
                 "opening a v1 profile is read only");
+        require(!settings->findChild<QWidget *>("SettingSidebar"), "defer hidden settings controls");
         QTest::mouseClick(dock->findChild<QToolButton *>("setting"),Qt::LeftButton);
         QTest::qWait(600);
         auto *day = settings->findChild<QPushButton *>("Scheme_Daybreak");
@@ -155,6 +156,7 @@ int main(int argc, char **argv) {
             Background desktop;
             desktop.show();
             auto *settings = desktop.findChild<ApplicationManager *>()->settingsWindow();
+            settings->openAnimated({});
             auto *day = settings->findChild<QPushButton *>("Scheme_Daybreak");
             require(day && !day->isEnabled(), "disable writing on bad input");
             day->click();

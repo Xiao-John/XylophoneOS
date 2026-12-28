@@ -364,6 +364,27 @@ SettingWindow::SettingWindow(const QString &configPath, QWidget *desktop, const 
     std::printf("[mobius-settings] load scheme=%s legacy=%d readonly=%d\n",
                 qPrintable(m_saved["scheme"].toString()), int(m_legacy), int(m_readOnly));
 #endif
+    const auto source=m_saved["wallpaper"].toObject();
+    if (!source.isEmpty()) chooseBackground(source["path"].toString(),source["type"]=="video");
+    const int desired_width = qRound(900*desktopScale());
+    resize(desktop ? qMin(desired_width,desktop->width()-8) : desired_width,qRound(650*desktopScale()));
+    hide();
+    // Prepare the real page before WindowEdge takes the opening animation
+    // snapshot. Desktop startup needs the saved values, not the editor widgets.
+    connect(this, &WindowEdge::stateChanged, this, [this](State state) {
+        if (state == State::Running) ensure_controls();
+    });
+}
+
+void SettingWindow::showEvent(QShowEvent *event)
+{
+    ensure_controls();
+    WindowEdge::showEvent(event);
+}
+
+void SettingWindow::ensure_controls()
+{
+    if (m_scroll) return;
     m_icon = new QLabel(this); m_title = new QLabel("Setting",this);
     for (auto *label : {m_icon,m_title}) label->setAttribute(Qt::WA_TransparentForMouseEvents);
     m_title->setStyleSheet("color:#585858;background:transparent");
@@ -421,11 +442,10 @@ SettingWindow::SettingWindow(const QString &configPath, QWidget *desktop, const 
     });
     connect(sidebar,&QListWidget::itemClicked,this,[this]{ if (m_backgroundPage) openBackground(false); });
     connect(m_search,&QLineEdit::textChanged,this,&SettingWindow::search);
-    const auto source=m_saved["wallpaper"].toObject();
-    if (!source.isEmpty()) chooseBackground(source["path"].toString(),source["type"]=="video");
-    const int desired_width = qRound(900*desktopScale());
-    resize(desktop ? qMin(desired_width,desktop->width()-8) : desired_width,qRound(650*desktopScale()));
-    sidebar->setCurrentRow(0); layoutShell(); hide();
+    // layoutShell builds the current page at the active desktop scale.
+    const QSignalBlocker block(sidebar);
+    sidebar->setCurrentRow(0);
+    layoutShell();
 }
 
 QString SettingWindow::clockFormat(const QJsonObject &v)
@@ -452,6 +472,7 @@ bool SettingWindow::save_error(const QString &message, bool uncertain)
 {
     if (uncertain) m_readOnly = true;
     m_warning = message;
+    if (!m_scroll) return false;
     if (auto *label=m_scroll->findChild<QLabel *>("PreferencesWarning")) {
         label->setText(message);
         label->setVisible(!message.isEmpty());
@@ -535,6 +556,7 @@ void SettingWindow::supplyStatus(const QString &pageId,const QString &summary)
     for (const auto &c:categories) for (const auto &section:c.sections) {
         if (section.id!=pageId) continue;
         m_status[pageId]=summary;
+        if (!m_scroll) return;
         if (auto *label=m_scroll->findChild<QLabel *>("Status_"+pageId)) {
             label->setText(summary.isEmpty()?section.detail:summary);
             label->setVisible(!label->text().isEmpty());

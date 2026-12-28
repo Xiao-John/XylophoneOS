@@ -34,7 +34,9 @@ signals:
     void backgroundPickerRequested(bool video);
 protected:
     void resizeEvent(QResizeEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 private:
+    void ensure_controls();
     void layoutShell();
     void moveSelection(bool animate);
     void applyBackground(const QJsonValue &source, const QPixmap &image);

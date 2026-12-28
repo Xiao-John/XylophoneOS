@@ -126,7 +126,7 @@ def desktop_visible(frame):
     return r < 30 and 100 < g < 200 and b > 220 and frame.getpixel((250, 170)) != frame.getpixel((400, 350))
 
 
-def exercise(guest, folder, record, controller, timeout, reopen):
+def exercise(guest, folder, record, controller, timeout, reopen, desktop_only=False):
     def mark(key):
         wall[key] = round(time.monotonic() - began, 3)
         print(key, wall[key], flush=True)
@@ -183,17 +183,18 @@ def exercise(guest, folder, record, controller, timeout, reopen):
     require(dock[NOTES] != dock[DEMO], 'Dock applications overlap')
     mark('desktop_ready')
     scan('desktop', desktop_visible)
-    counter, quick = launch(DEMO, 'demo')
-    editor = launch(NOTES, 'notes')
-    if reopen:
-        start = len(guest.output)
-        gesture(guest, (editor['close_x'], editor['close_y']))
-        guest.expect(b'MU2_EXIT id=xos.notes outcome=1', start=start, timeout=90)
-        scan('survivor', lambda im: title(im, counter) and title(im, quick) and not title(im, editor))
-        launch(NOTES, 'reopened')
+    if not desktop_only:
+        counter, quick = launch(DEMO, 'demo')
+        editor = launch(NOTES, 'notes')
+        if reopen:
+            start = len(guest.output)
+            gesture(guest, (editor['close_x'], editor['close_y']))
+            guest.expect(b'MU2_EXIT id=xos.notes outcome=1', start=start, timeout=90)
+            scan('survivor', lambda im: title(im, counter) and title(im, quick) and not title(im, editor))
+            launch(NOTES, 'reopened')
     output = normalized(bytes(guest.output[begin:]))
     launches = record['launches'] = launched_apps(output)
-    expected = [DEMO, NOTES, NOTES] if reopen else [DEMO, NOTES]
+    expected = [] if desktop_only else [DEMO, NOTES, NOTES] if reopen else [DEMO, NOTES]
     require([item['id'] for item in launches] == expected and
             len({item['pid'] for item in launches}) == len(expected), 'unexpected child identity')
     require(output.count(b'MU1_SESSION_STARTED') == output.count(b'[mobius] ready') == 1 and
@@ -203,13 +204,15 @@ def exercise(guest, folder, record, controller, timeout, reopen):
     start = len(guest.output)
     gesture(guest, (36, 534))
     pump(guest, .9)
-    logout(guest, start, 2)
+    logout(guest, start, 0 if desktop_only else 2)
     mark('logout')
     session_ok = recovered(guest, record['with_graphics'], record.setdefault('after_logout', []))
     stop_services(guest, *services)
     service_ok = recovered(guest, record['baseline'], record.setdefault('after_services', []))
     require(session_ok and service_ok, 'resource recovery mismatch')
     spans = record['durations_wall_s'] = {'desktop': wall['desktop_scanout']}
+    if desktop_only:
+        return
     for label in ('demo', 'notes', 'reopened') if reopen else ('demo', 'notes'):
         spans[label] = round(wall[label + '_scanout'] - wall[label + '_selected'], 3)
 
@@ -223,7 +226,9 @@ def main():
                         help='match the system build, virtio uses trusted QEMU device 06.0')
     parser.add_argument('--rounds', type=int, choices=range(1, 11), default=5)
     parser.add_argument('--load-timeout', type=int, default=900)
-    parser.add_argument('--single-launch', action='store_true', help='omit the second Notes launch')
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument('--desktop-only', action='store_true', help='verify desktop scanout and logout without launching apps')
+    scope.add_argument('--single-launch', action='store_true', help='omit the second Notes launch')
     parser.add_argument('--probe-controller', type=Path, help='use a separate diagnostic controller on the test copy')
     args = parser.parse_args()
     os.environ.setdefault('XOS_QMP_TRANSPORT', 'pipe')
@@ -277,7 +282,8 @@ def main():
                                        work_disk_backend=args.work_disk_backend)
                 try:
                     report['qemu'] = subprocess.check_output([guest.command[0], '--version'], text=True).splitlines()[0]
-                    exercise(guest, folder, record, controller, args.load_timeout, not args.single_launch)
+                    exercise(guest, folder, record, controller, args.load_timeout,
+                             not (args.single_launch or args.desktop_only), args.desktop_only)
                 finally:
                     guest.close()
                     record['serial_sha256'] = sha_file(folder / 'mu7_serial.log')
@@ -290,7 +296,8 @@ def main():
             values = [row['durations_wall_s'][key] for row in samples]
             report['summary_wall_s'][key] = {'median': median(values), 'max': max(values)}
         report['status'] = 'passed'
-        print('PASS fresh launches, scanouts, Notes input and exact session and service reclamation', args.rounds)
+        print('PASS desktop scanout and exact session and service reclamation' if args.desktop_only else
+              'PASS fresh launches, scanouts, Notes input and exact session and service reclamation', args.rounds)
     finally:
         (out / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
 

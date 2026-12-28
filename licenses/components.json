@@ -11,7 +11,7 @@
       "source_lock": "tests/fixtures/mwh/linux_control_inputs.json",
       "license": "Upstream per-package and per-file terms. The lock pins each unmodified Debian copyright notice at usr/share/doc/<package>/copyright inside its original archive.",
       "used_in": [
-        "Offline QEMU Linux controls for the process and XCB probes. These external tools are used only by the independent reference system."
+        "Offline QEMU Linux controls for the process and XCB probes. The same locked libx11-6 package supplies the Xlib shared object used by xwud in XOS."
       ],
       "modifications": "Unmodified upstream test tools and selected data. The reference runner verifies package and copyright bytes before use. No reference binaries, headers, or generated initramfs are committed or included in XOS or its SDK.",
       "artifact_sha256": {
@@ -1200,6 +1200,27 @@
         "Mobius Notes and Qt Demo, opt-in simplified Chinese rendering"
       ],
       "distribution_status": "Local qualification. Preserve the font's OFL and attribution with the binary."
+    },
+    {
+      "name": "MWH Ubuntu xwud image viewer qualification inputs",
+      "version": "Ubuntu 22.04 amd64 x11-apps 7.7+8build2 (xwud 1.0.5) and libx11-6 2:1.7.5-1",
+      "path": "tests/fixtures/mwh/x11_xwud_inputs.json",
+      "source": "https://archive.ubuntu.com/ubuntu/",
+      "source_lock": "tests/fixtures/mwh/x11_xwud_inputs.json",
+      "license": "The Open Group notice from xwud/COPYING and component notices from the Ubuntu libx11-6 copyright file",
+      "notices": [
+        "licenses/mwh_x11_xwud_copying.txt",
+        "licenses/mwh_x11_libx11_copyright.txt"
+      ],
+      "used_in": [
+        "Offline XOS and Ubuntu guest runs of the same xwud ELF and Xlib shared object"
+      ],
+      "modifications": "Unmodified Ubuntu executable and shared object in temporary test roots. The test inputs are external to the XOS release and SDK.",
+      "artifact_sha256": {
+        "tests/fixtures/mwh/x11_xwud_inputs.json": "bcc17e93dba73225d14933e8777a72abbd0046645b7eea8371772a11a515e6a6",
+        "licenses/mwh_x11_xwud_copying.txt": "be3db9aa060c462490a8c1ed44a4d059b32bba359f4688b1ecf3f794d363539e",
+        "licenses/mwh_x11_libx11_copyright.txt": "0b380a7fd5b2228f26e9585e56f14812efd3350f3df307507d2bc055dfd8de3e"
+      }
     }
   ]
 }

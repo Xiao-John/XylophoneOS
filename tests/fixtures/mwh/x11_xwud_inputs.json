@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "profile": "ubuntu_jammy_amd64_xwud",
+  "origin": "https://archive.ubuntu.com/ubuntu/",
+  "runtime_lock_sha256": "ed7da7883a8b0907813187343efeba293b7f36fed3e668c0e3d09f5dcce84498",
+  "x11_lock_sha256": "b863a388b2976ef420582f83ba3c8244ea1c93a9ce0b1b9fb7b8b51000080f9f",
+  "reference_lock_sha256": "d4ae35fc815e895d883728bb2cc6f445aba95aed368cdca84bbdc4eda6281c84",
+  "screenshot": {
+    "path": "docs/reports/mobius_resident_1227/desktop.png",
+    "bytes": 414043,
+    "sha256": "8f8c0ce22eda37247b9e62446c008668bea9c6f3bb1f45e53a527f8b70d4c859",
+    "crop": [
+      200,
+      180,
+      320,
+      200
+    ]
+  },
+  "provenance": {
+    "suite": "jammy/main",
+    "signer": "F6ECB3762474EDA9D21B7022871920D1991BC93C",
+    "inrelease_sha256": "c14060cd8c6d625874dfcb9523a35a395bf4865c28b6b6a82569ef326fe92dc6",
+    "binary_amd64_packages_xz_sha256": "37cb57f1554cbfa71c5a29ee9ffee18a9a8c1782bb0568e0874b7ff4ce8f9c11",
+    "sources_xz_sha256": "a7a5af4a398d06e480a1bfa1318151185cf2bfa6f287def95abeb351a7c853d9",
+    "x11-apps": {
+      "path": "pool/main/x/x11-apps/x11-apps_7.7+8build2.tar.gz",
+      "bytes": 4747658,
+      "sha256": "f12c97c4aa9a4a54856aeb0a2b7e537f53f5a4853b9ad14b5dc3167a6796a6f0",
+      "source": "x11-apps-7.7+8build2/xwud/xwud.c",
+      "source_sha256": "143c61bff04a7cf2f319dd4c5bb26a7b8bb3db1263a265eb0d89dc35066138ab",
+      "notice": "x11-apps-7.7+8build2/xwud/COPYING",
+      "notice_sha256": "be3db9aa060c462490a8c1ed44a4d059b32bba359f4688b1ecf3f794d363539e"
+    },
+    "libx11": {
+      "path": "pool/main/libx/libx11/libx11_1.7.5-1.dsc",
+      "bytes": 2539,
+      "sha256": "16d5e5853b2fc80f058049c0c13aeeaaf2e02bc31b4b0846359ab9cfede4ab70"
+    }
+  },
+  "packages": {
+    "x11-apps": {
+      "version": "7.7+8build2",
+      "path": "pool/main/x/x11-apps/x11-apps_7.7+8build2_amd64.deb",
+      "bytes": 719134,
+      "sha256": "454275b0ffc047839ca6175eb0e30094a0e6681d70b1a2c1fcbc79e4b0c6d947",
+      "copyright_sha256": "35c572c8d69b4e4b42541c4d99ee9724b61ac4705bce63d5eccabadca0c27050",
+      "notice": "licenses/mwh_x11_xwud_copying.txt",
+      "notice_sha256": "be3db9aa060c462490a8c1ed44a4d059b32bba359f4688b1ecf3f794d363539e",
+      "source": "usr/bin/xwud",
+      "target": "bin/xwud",
+      "member": {
+        "bytes": 35120,
+        "sha256": "ee59cd25a1cf2ab24d8106a16ea220d3d7543f4a05e04f7ec35ec03bcbc1b12b"
+      }
+    },
+    "libx11-6": {
+      "version": "2:1.7.5-1",
+      "path": "pool/main/libx/libx11/libx11-6_1.7.5-1_amd64.deb",
+      "bytes": 666288,
+      "sha256": "027e5e6c748c9a826125df013284caa78ca04213aba1967cd8c8067165e58020",
+      "copyright_sha256": "0b380a7fd5b2228f26e9585e56f14812efd3350f3df307507d2bc055dfd8de3e",
+      "notice": "licenses/mwh_x11_libx11_copyright.txt",
+      "notice_sha256": "0b380a7fd5b2228f26e9585e56f14812efd3350f3df307507d2bc055dfd8de3e",
+      "source": "usr/lib/x86_64-linux-gnu/libX11.so.6.4.0",
+      "target": "lib/x86_64-linux-gnu/libX11.so.6",
+      "member": {
+        "bytes": 1306280,
+        "sha256": "accc7d288d57529f11372de222fb2f24794bfc51b1af44e0aaf3f0d4a4e2ee52"
+      }
+    }
+  }
+}

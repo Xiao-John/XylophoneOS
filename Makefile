@@ -29,6 +29,16 @@ smoke_aarch64: aarch64
 aarch64_work:
 	$(PYTHON) scripts/build_aarch64.py --trusted-virtio --build-dir "$(AARCH64_WORK_BUILD)"
 
+.PHONY: aarch64_iso smoke_release_media
+RELEASE_MEDIA ?= build/releases/$(shell cat VERSION)
+MEDIA_TEST_OUTPUT ?= build/media_check/$(shell cat VERSION)
+
+aarch64_iso: aarch64_work
+	$(PYTHON) scripts/build_aarch64_iso.py --system "$(AARCH64_WORK_BUILD)" --output "$(RELEASE_MEDIA)/XOS-$(shell cat VERSION)-aarch64.iso"
+
+smoke_release_media:
+	$(PYTHON) tests/release_media_guest.py --assets "$(RELEASE_MEDIA)" --output "$(MEDIA_TEST_OUTPUT)"
+
 disk_aarch64:
 	$(PYTHON) scripts/make_work_disk.py "$(AARCH64_WORK_DISK)" --size-mib 512
 

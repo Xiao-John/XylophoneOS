@@ -2,8 +2,10 @@
 
 ## 2026-12-28 · 1.0.0 安装介质
 
-[1.0.0](releases/1.0.0.md) 采用 PC BIOS 光盘安装与 Apple Silicon 原生 XEW 安装包两条路径。
-PC 在空白 Virtio 或 IDE 盘上安装系统和 Mobius 桌面。XEW 内置同版本 AArch64 客体和 SDK。
+[1.0.0](releases/1.0.0.md) 并列提供两张独立安装光盘。AArch64 在 QEMU virt 上通过
+[UEFI 安装](work_log/e64b6177_aarch64_1_0_0_uefi_iso_and_dual_release_gate.md)进入原生 Xsh。
+x86-64 在空白 Virtio 或 IDE 盘上安装系统和 Mobius 桌面。Apple Silicon 的 XEW
+内置同版本 AArch64 客体和 SDK，已修正[副核跟踪混入终端](work_log/a78d35c2_xew_quiet_secondary_cpu_entry_on_the_user_consol.md)。
 见[介质构建与实测](work_log/9d12884a_xos_1_0_0_desktop_iso_and_xew_macos_installer.md)。
 
 ## 2026-12-28 · PC 发行准备

@@ -37,6 +37,8 @@ def main():
                         help="approve an installed application release for the resident shell (up to 16)")
     parser.add_argument("--session-clipboard", action="store_true",
                         help="share Ctrl+C and Ctrl+V text between the resident Qt applications")
+    parser.add_argument("--pinyin-inputs", type=Path, metavar="DIR",
+                        help="verified PinyinIME and Mobius Han resources for Notes and Qt Demo")
     parser.add_argument("--shell-python", type=Path, help="Python with the matching PySide6 for shell artwork")
     app_names = ("notes", "clarke", "studio", "demo")
     for name in app_names:
@@ -47,6 +49,8 @@ def main():
     args = parser.parse_args()
     if args.session_clipboard and not args.resident_shell:
         parser.error("--session-clipboard requires --resident-shell")
+    if args.pinyin_inputs and not args.resident_shell:
+        parser.error("--pinyin-inputs requires --resident-shell")
     if args.catalog_package and (not args.resident_shell or len(args.catalog_package) > 16):
         parser.error("--catalog-package requires --resident-shell and accepts up to 16 XPKs")
     selections = [path.resolve(strict=True) for path in args.catalog_package]
@@ -150,6 +154,11 @@ def main():
         product_inputs.extend([PORT / "mu1_app/CMakeLists.txt", QT / "editor/main.cpp",
                                *sorted((QT / "editor").glob("*.hpp")),
                                QT / "aurora/interactium_showcase.cpp", ROOT / "src/user/ssg/pipe_wire.hpp"])
+    if args.pinyin_inputs:
+        sys.path.insert(0, str(QT))
+        from input_method.prepare_inputs import stage_inputs
+        pinyin = output / "pinyin_inputs"
+        product_inputs.extend(stage_inputs(args.pinyin_inputs.absolute(), pinyin))
     if args.build_shell:
         from shell_assets import prepare
         shell = QT / "aurora/shell"
@@ -186,6 +195,8 @@ def main():
         configure.append("-DXOS_INSTALLED_CATALOG=ON")
     if args.session_clipboard:
         configure.append("-DXOS_SESSION_CLIPBOARD=ON")
+    if args.pinyin_inputs:
+        configure.append(f"-DXOS_PINYIN_INPUTS={pinyin}")
     configure.extend(f"-DXOS_MU1_{name.upper()}={path}" for name, path in app_inputs.items())
     configure.extend(f"-D{name}_DIR:PATH={packages / name}"
                      for name in ("Qt6", *(f"Qt6{module}" for module in MODULES)))

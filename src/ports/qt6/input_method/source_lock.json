@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "prepared_manifest_sha256": "026d7df793f35a1889065b2fccfc65930292d5712798f7a10a0f465be74e084d",
+  "engine": {
+    "name": "Android Open Source Project PinyinIME in Qt Virtual Keyboard 6.8.3",
+    "license": "Apache-2.0",
+    "source": "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/qtvirtualkeyboard-everywhere-src-6.8.3.tar.xz",
+    "sha256": "8111061261ed8d88ec40b79083f8ed025650eb1807a05528615265d36213bb1d",
+    "directory": "qtvirtualkeyboard-everywhere-src-6.8.3/src/plugins/pinyin/3rdparty/pinyin/",
+    "upstream_dictionary": "https://android.googlesource.com/platform/packages/inputmethods/PinyinIME/+/49aebad1c1cfbbcaa9288ffed5161e79e57c3679/res/raw/dict_pinyin.dat",
+    "dictionary_sha256": "6bf0bbde4e3134cce38d08524a9f4dc1af40435243c8e36b38eb68d1e14462b2",
+    "patches": {
+      "patches/resource_only.patch": "2d153dd479e4e4b2dbc4e1f875c58a329b611bd3bba2a040ce9578f30a211233",
+      "patches/bounded_search.patch": "f6a4658dca94530aafd4c8b7466093e4167a0313aa6458ff65190ddc9ebbd031"
+    }
+  },
+  "font": {
+    "name": "Noto Sans SC 2.004-H2 variable TrueType",
+    "license": "OFL-1.1",
+    "source": "https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+    "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+    "notice": "https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc/OFL.txt",
+    "tool": "fonttools==4.62.1",
+    "family": "Mobius Han",
+    "weight": 400
+  },
+  "notices": {
+    "licenses/pinyinime_notice.txt": "554aa1a1047c04056ad6206ce942a43f11c2b2daa0c01cb029f2b165072342d8",
+    "licenses/noto_sans_sc_ofl.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9"
+  }
+}

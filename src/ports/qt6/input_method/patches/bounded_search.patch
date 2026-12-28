@@ -1,0 +1,34 @@
+--- a/share/dicttrie.cpp
++++ b/share/dicttrie.cpp
+@@ -1,2 +1,3 @@
++// Modified by XylophoneOS: count only entries placed in the search tables.
+ /*
+  * Copyright (C) 2009 The Android Open Source Project
+@@ -491,7 +492,6 @@
+                   parsing_marks_pos_;
+               parsing_marks_pos_++;
++              ret_val++;
+             }
+-
+-            ret_val++;
+           }
+           break;
+@@ -569,7 +569,6 @@
+                   parsing_marks_pos_;
+               parsing_marks_pos_++;
++              ret_val++;
+             }
+-
+-            ret_val++;
+           }
+           break;
+--- a/share/matrixsearch.cpp
++++ b/share/matrixsearch.cpp
+@@ -1407,5 +1407,6 @@
+
+   if (NULL == dmi_s) {  // from root
+-    assert(0 != handles[0]);
++    if (0 == handles[0])
++      return 0;  // The dictionary has no capacity for another search path.
+     mtrx_dmi_fr = dmi_pool_used_;
+   }

@@ -1,0 +1,113 @@
+--- a/include/matrixsearch.h
++++ b/include/matrixsearch.h
+@@ -1,2 +1,3 @@
++// Modified by XylophoneOS: fixed Qt resource only, no writable user dictionary.
+ /*
+  * Copyright (C) 2009 The Android Open Source Project
+@@ -376,10 +377,5 @@
+   ~MatrixSearch();
+
+-  bool init(const char *fn_sys_dict, const char *fn_usr_dict);
+-
+-  bool init_fd(int sys_fd, long start_offset, long length,
+-               const char *fn_usr_dict);
+-
+-  void init_user_dictionary(const char *fn_usr_dict);
++  bool init(const char *fn_sys_dict);
+
+   bool is_user_dictionary_enabled() const;
+--- a/share/matrixsearch.cpp
++++ b/share/matrixsearch.cpp
+@@ -1,2 +1,3 @@
++// Modified by XylophoneOS: fixed Qt resource only, no writable user dictionary.
+ /*
+  * Copyright (C) 2009 The Android Open Source Project
+@@ -23,5 +24,4 @@
+ #include "../include/mystdlib.h"
+ #include "../include/ngram.h"
+-#include "../include/userdict.h"
+
+ namespace ime_pinyin {
+@@ -72,5 +72,4 @@
+
+   dict_trie_ = new DictTrie();
+-  user_dict_ = static_cast<AtomDictBase*>(new UserDict());
+   spl_parser_ = new SpellingParser();
+
+@@ -87,5 +86,5 @@
+   share_buf_ = new size_t[mtrx_nd_size + dmi_size + matrix_size + dep_size];
+
+-  if (NULL == dict_trie_ || NULL == user_dict_ || NULL == spl_parser_ ||
++  if (NULL == dict_trie_ || NULL == spl_parser_ ||
+       NULL == share_buf_)
+     return false;
+@@ -121,6 +120,6 @@
+ }
+
+-bool MatrixSearch::init(const char *fn_sys_dict, const char *fn_usr_dict) {
+-  if (NULL == fn_sys_dict || NULL == fn_usr_dict)
++bool MatrixSearch::init(const char *fn_sys_dict) {
++  if (NULL == fn_sys_dict)
+     return false;
+
+@@ -131,60 +130,7 @@
+     return false;
+
+-  // If engine fails to load the user dictionary, reset the user dictionary
+-  // to NULL.
+-  if (!user_dict_->load_dict(fn_usr_dict, kUserDictIdStart, kUserDictIdEnd)) {
+-    delete user_dict_;
+-    user_dict_ = NULL;
+-  } else{
+-    user_dict_->set_total_lemma_count_of_others(NGram::kSysDictTotalFreq);
+-  }
+-
+   reset_search0();
+-
+   inited_ = true;
+   return true;
+-}
+-
+-bool MatrixSearch::init_fd(int sys_fd, long start_offset, long length,
+-                           const char *fn_usr_dict) {
+-  if (NULL == fn_usr_dict)
+-    return false;
+-
+-  if (!alloc_resource())
+-    return false;
+-
+-  if (!dict_trie_->load_dict_fd(sys_fd, start_offset, length, 1, kSysDictIdEnd))
+-    return false;
+-
+-  if (!user_dict_->load_dict(fn_usr_dict, kUserDictIdStart, kUserDictIdEnd)) {
+-    delete user_dict_;
+-    user_dict_ = NULL;
+-  } else {
+-    user_dict_->set_total_lemma_count_of_others(NGram::kSysDictTotalFreq);
+-  }
+-
+-  reset_search0();
+-
+-  inited_ = true;
+-  return true;
+-}
+-
+-void MatrixSearch::init_user_dictionary(const char *fn_usr_dict) {
+-  assert(inited_);
+-
+-  if (NULL != user_dict_) {
+-    delete user_dict_;
+-    user_dict_ = NULL;
+-  }
+-
+-  if (NULL != fn_usr_dict) {
+-    user_dict_ = static_cast<AtomDictBase*>(new UserDict());
+-    if (!user_dict_->load_dict(fn_usr_dict, kUserDictIdStart, kUserDictIdEnd)) {
+-      delete user_dict_;
+-      user_dict_ = NULL;
+-    }
+-  }
+-
+-  reset_search0();
+ }
+

@@ -21,6 +21,10 @@
 #include <qpa/qplatformwindow.h>
 #include <qpa/qplatformbackingstore.h>
 #include <qpa/qwindowsysteminterface.h>
+#ifdef XOS_QPA_PINYIN
+#include <QtGui/QInputMethod>
+#include "pinyin_context.hpp"
+#endif
 #ifdef XOS_QPA_TEXT_CLIPBOARD
 #include <qpa/qplatformclipboard.h>
 #include <QtCore/QMimeData>
@@ -92,6 +96,11 @@ public:
         QFile f(QStringLiteral(":/xos/DejaVuSans.ttf"));
         if (!f.open(QIODevice::ReadOnly) || addTTFile(f.readAll(), {}).isEmpty())
             qFatal("XOS QPA: embedded DejaVu font unavailable");
+#ifdef XOS_QPA_PINYIN
+        QFile hans(QStringLiteral(":/xos/mobius_hans.ttf"));
+        if (!hans.open(QIODevice::ReadOnly) || addTTFile(hans.readAll(), {}).isEmpty())
+            qFatal("XOS QPA: embedded Mobius Han font unavailable");
+#endif
     }
 };
 Qt::KeyboardModifiers modifiers(xos::u32 m) {
@@ -456,6 +465,10 @@ class window final : public QPlatformWindow {
             (unsigned long long)e.input_sequence,unsigned(e.kind),e.code,e.modifiers,e.buttons,e.lost,e.x,e.y);
 #endif
         const auto mods=modifiers(e.modifiers);
+#ifdef XOS_QPA_PINYIN
+        if (e.lost || e.kind == xos::interactium::input_kind::resync)
+            QGuiApplication::inputMethod()->reset();
+#endif
 #ifdef XOS_QPA_WINDOW_CONTROL
         if (e.kind == xos::interactium::input_kind::close) {
             WSI::handleCloseEvent(QPlatformWindow::window());
@@ -738,6 +751,9 @@ class integration final : public QPlatformIntegration {
     screen *screen_;
     mutable ::fonts fonts;
     interactium_connection client_;
+#ifdef XOS_QPA_PINYIN
+    mutable mobius::input::pinyin_context pinyin_;
+#endif
 public:
     integration() {
         const auto rc=client_.open();
@@ -768,6 +784,9 @@ public:
     QPlatformBackingStore *createPlatformBackingStore(QWindow *w) const override { return new backing_store(w); }
     QAbstractEventDispatcher *createEventDispatcher() const override { return new gui_dispatcher; }
     QPlatformFontDatabase *fontDatabase() const override { return &fonts; }
+#ifdef XOS_QPA_PINYIN
+    QPlatformInputContext *inputContext() const override { return &pinyin_; }
+#endif
 #ifdef XOS_QPA_TEXT_CLIPBOARD
     QPlatformClipboard *clipboard() const override {
         return &const_cast<interactium_connection&>(client_).clipboard;

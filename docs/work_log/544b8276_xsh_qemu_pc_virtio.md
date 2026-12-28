@@ -51,6 +51,15 @@ make install-iso WORK_DISK_BACKEND=ata
 
 ## 发行准备
 
+- 合流后的 lwIP 2.2.1 系统 `31073b138aeb8b12` 使用默认工作盘。以锁定归档设置
+  `XOS_LWIP_SOURCE_ARCHIVE`，执行 `make build`、`scripts/build_net_lifecycle_probe.py`
+  和 `tests/net_service_guest.py --serial-only`，14 项检查与 12 轮撤销通过。
+  XEW 的单核、四核并行探针也通过。
+- 用 `scripts/package_glibc_sdk.py` 暂存同一 Qt 应用 kit，配合锁定 sbase
+  `c546c3a5` 运行 `scripts/release_pipeline.sh build`。初次在 stock 阶段发现
+  Files 新增依赖的两个 IPC 头未随 xypm 暂存。补齐后五个单元链接成功，
+  生成 46 个成员的 XPK。补充头文件依赖测试，子构建诊断保留在发行日志。
+
 - `tests/glibc_release_pipeline_host.py` 原先在 Darwin 两项失败。按平台选择
   `renameatx_np(RENAME_EXCL)` 后 20 项通过，1 项因宿主未挂载预发布 SDK 跳过。
   已覆盖并发创建空目录、缺少原子操作时的拒绝和冻结后校验。

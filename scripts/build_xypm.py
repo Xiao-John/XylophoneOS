@@ -95,8 +95,8 @@ def native_glibc_inputs():
     files['src/xos/pipe_capacity.h'] = ROOT / 'src/shared/include/xos/pipe_capacity.h'
     for scope, names in (('shared', ('abi_types', 'file_abi', 'process_abi', 'observation_abi',
                                      'process_budget_abi', 'application_file_abi', 'ipc_peer_budget_abi',
-                                     'thread_abi', 'device_abi')),
-                         ('user', ('sdk', 'spawn', 'elf', 'file_client', 'read_chunks'))):
+                                     'thread_abi', 'device_abi', 'ipc_v1_abi')),
+                         ('user', ('sdk', 'spawn', 'elf', 'file_client', 'read_chunks', 'ipc_v1'))):
         for name in names:
             relative = f'xos/{name}.hpp'
             files['src/' + relative] = ROOT / 'src' / scope / 'include' / relative

@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(script, *arguments, capture=False):
     return subprocess.run([sys.executable, str(ROOT / 'scripts' / script), *map(str, arguments)],
-                          check=True, cwd=ROOT, text=True, capture_output=capture)
+                          check=True, cwd=ROOT, text=True, stdout=subprocess.PIPE if capture else None)
 
 
 def main():

@@ -37,13 +37,15 @@ def completed(guest):
     return int(queue[2])
 
 
-def read_once(guest, competing=False, measure_queue=False):
+def read_once(guest, competing=False, measure_queue=False, *, snapshot=False):
     if measure_queue:
         initial = completed(guest)
     began = time.monotonic()
     data = command(guest, 'exec-file /reader.elf once', b'kind=exited', timeout=180)
     elapsed = time.monotonic() - began
     start = data.index(b'STREAM_FOREGROUND')
+    if snapshot:
+        assert b'SNAPSHOT_CHECKS_PASSED' in data[:start]
     end = data.index(b'STREAM_PASSED', start)
     assert b'kind=exited code=0' in data[end:], data[-500:]
     if competing:
@@ -76,7 +78,8 @@ def run(guest, report, rounds):
     baseline = resources(guest), pools(guest)
     report.update(before_graphics=before, with_graphics=baseline, samples=[])
     for _ in range(rounds):
-        report['samples'].append(read_once(guest, measure_queue=report['backend'] == 'virtio'))
+        report['samples'].append(read_once(guest, measure_queue=report['backend'] == 'virtio',
+                                           snapshot=report['snapshot']))
         assert (resources(guest), pools(guest)) == baseline
     start = len(guest.output)
     data = command(guest, 'spawn-file /reader.elf repeat', b'[loader] started pid=', timeout=90)
@@ -84,12 +87,12 @@ def run(guest, report, rounds):
     guest.expect(b'STREAM_PROGRESS', start=start, timeout=60)
     active = pools(guest)
     assert active[0][0] > baseline[1][0][0] and active[1] > baseline[1][1]
-    report['overlap'] = read_once(guest, True)
+    report['overlap'] = read_once(guest, True, snapshot=report['snapshot'])
     command(guest, 'kill ' + str(pid), b'kill: accepted')
     command(guest, 'wait ' + str(pid), b'kind=killed code=-9')
     report['after_kill'] = resources(guest), pools(guest)
     assert report['after_kill'] == baseline
-    report['reopened'] = read_once(guest)
+    report['reopened'] = read_once(guest, snapshot=report['snapshot'])
     assert (resources(guest), pools(guest)) == baseline
     display, compositor = services
     command(guest, f'kill {compositor}', b'kill: accepted')
@@ -114,6 +117,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cpus', type=int, choices=(1, 4), default=1)
     parser.add_argument('--rounds', type=int, choices=range(1, 11), default=3)
+    parser.add_argument('--snapshot', action='store_true', help='exercise Files op46 immutable grants')
     args = parser.parse_args()
     system = args.system.resolve(strict=True)
     out = args.output.resolve()
@@ -129,12 +133,13 @@ def main():
     inputs = (Path(__file__).resolve(), fixture)
     out.mkdir(parents=True, exist_ok=False)
     report = {'status': 'failed', 'cpus': args.cpus, 'system_build_id': manifest['build_id'], 'backend': args.backend,
-              'inputs': {str(path.relative_to(root)): sha(path) for path in inputs},
+              'snapshot': args.snapshot, 'inputs': {str(path.relative_to(root)): sha(path) for path in inputs},
               'system_manifest_sha256': sha(system / 'manifest.json'),
               'sdk_manifest_sha256': sha(sdk / 'manifest.json'), 'iso_sha256': sha(system / 'xos-install.iso')}
     binary = out / 'reader.elf'
     try:
-        build = [tool('g++'), *COMMON_FLAGS, *X86_FLAGS, '-I', str(sdk / 'include'), str(fixture),
+        build = [tool('g++'), *COMMON_FLAGS, *X86_FLAGS, *(['-DXOS_TEST_PIN_SNAPSHOT'] if args.snapshot else []),
+                 '-I', str(sdk / 'include'), str(fixture),
                  '-nostdlib', '-static', '-no-pie', '-Wl,--build-id=none,--strip-debug,--no-undefined,--fatal-warnings,-z,noexecstack',
                  '-T', str(sdk / 'user.ld'), str(sdk / 'crt0.o'), str(sdk / 'lib/libxos.a'), '-o', str(binary)]
         with (out / 'compile.log').open('w') as log:

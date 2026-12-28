@@ -10,6 +10,14 @@ int main() {
     sweep.finish();
     assert(sweep.visit(false));
 
+    // With live but idle sessions we still query every live slot on every
+    // pass. A new client in an empty slot waits for at most seven skips.
+    for (unsigned pass = 0; pass < 40; ++pass) {
+        assert(sweep.visit(false) == (pass % 8 == 0));
+        assert(sweep.visit(true));
+        sweep.finish();
+    }
+
     // Continuous readers, including a completely full table, cannot starve
     // discovery of a client which appeared just after its slot was checked.
     for (unsigned pass = 0; pass < 40; ++pass) {
@@ -25,8 +33,9 @@ int main() {
         sweep.served(true);
         sweep.finish();
         assert(sweep.visit(true) && !sweep.visit(false));
-        // A disconnected slot remains subject to a kernel query. When it
-        // makes no progress, even the very next pass must find replacements.
+        // A disconnected or replaced session resumes discovery immediately.
+        sweep.served(false);
+        assert(sweep.visit(false));
         sweep.finish();
         assert(sweep.visit(false));
         sweep.served(true);

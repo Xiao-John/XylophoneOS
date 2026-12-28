@@ -3,21 +3,24 @@
 #include <xos/abi_types.hpp>
 
 namespace xos::user::files {
-// A positioned read stream often has a single client. Between complete
-// enumerations, skip only previously empty slots. Every known slot is still
+// Large launches alternate positioned reads and VM work with no requests.
+// Between complete enumerations skip only empty slots. Every known slot is
 // queried from the kernel before accepting a request, including a reused slot.
 class read_sweep {
     static constexpr u32 maximum_active_passes = 7;
     u32 remaining_ = 0;
-    bool progress_ = false;
+    bool known_ = false;
     bool mixed_ = false;
 
 public:
-    bool visit(bool known) const { return known || remaining_ == 0; }
+    bool visit(bool known) {
+        known_ |= known;
+        return known || remaining_ == 0;
+    }
 
     void served(bool positioned_progress) {
         if (positioned_progress) {
-            progress_ = true;
+            known_ = true;
         } else {
             // Resume discovery immediately after an unrelated request or
             // failed read. In particular, startup can introduce new children.
@@ -27,10 +30,10 @@ public:
     }
 
     void finish() {
-        if (!progress_ || mixed_) remaining_ = 0;
+        if (!known_ || mixed_) remaining_ = 0;
         else if (remaining_) --remaining_;
         else remaining_ = maximum_active_passes;
-        progress_ = mixed_ = false;
+        known_ = mixed_ = false;
     }
 };
 }

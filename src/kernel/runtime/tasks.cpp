@@ -732,7 +732,7 @@ void copy_bytes(void* destination, const void* source, u64 length) {
     for (u64 i = 0; i < length; ++i) { to[i] = from[i]; }
 }
 
-// IPC payloads are non-overlapping snapshots. Copy full machine words with
+// IPC and user RAM snapshots do not overlap. Copy full machine words with
 // unaligned-safe compiler memcpy lowering, then handle the tail bytewise.
 void copy_ipc_payload(void* destination, const void* source, u32 length) {
     auto* to = static_cast<u8*>(destination);
@@ -829,7 +829,10 @@ void settle_demand_zero_pages(void* context, u32 count, bool publish);
 // readable anonymous page contributes zero bytes without committing a PTE.
 void copy_from_user(void* destination, u64 source, u64 length) {
     if (!active_process() || source < anonymous_vm::arena_begin || source >= anonymous_vm::arena_end) {
-        copy_bytes(destination, reinterpret_cast<const void*>(source), length);
+        if (source >= user_base && source < user_limit && length <= page_size)
+            copy_ipc_payload(destination, reinterpret_cast<const void*>(source), static_cast<u32>(length));
+        else
+            copy_bytes(destination, reinterpret_cast<const void*>(source), length);
         return;
     }
     auto* output = static_cast<u8*>(destination);
@@ -840,7 +843,7 @@ void copy_from_user(void* destination, u64 source, u64 length) {
         if (demand_zero_access(*active_process(), page, false) && vm_empty_user_leaf_in(active_process()->cr3, page, false)) {
             for (u64 offset = 0; offset < amount; ++offset) output[offset] = 0;
         } else {
-            copy_bytes(output, reinterpret_cast<const void*>(source), amount);
+            copy_ipc_payload(output, reinterpret_cast<const void*>(source), static_cast<u32>(amount));
         }
         output += amount;
         source += amount;
@@ -5217,7 +5220,8 @@ void* ipc_v1_syscall(interrupt_frame* frame) {
                     if (allocate_user_page(&physical) != memory_result::none) { allocated = false; break; }
                     grant.pages[i] = physical;
                     auto* bytes = static_cast<u8*>(physical_pointer(physical));
-                    for (u32 j = 0; j < page_size; ++j) { bytes[j] = 0; }
+                    // allocate_user_page already cleared the entire page,
+                    // including the final partial extent and source-less grants.
                     const u64 count = request.length - offset < page_size ? request.length - offset : page_size;
                     if (request.source && count) {
                         copy_from_user(bytes, request.source + offset, count);
@@ -7801,7 +7805,12 @@ void* process_syscall(interrupt_frame* frame) {
         } else {
             const block::result read_result = block::read(sector, block_buffer, static_cast<u32>(count));
             if (read_result != block::result::none) { result = block_status(read_result); break; }
-            copy_to_user(address, block_buffer, bytes);
+            if (address >= user_base && address < user_limit) {
+                commit_user_output();
+                copy_ipc_payload(reinterpret_cast<void*>(address), block_buffer, static_cast<u32>(bytes));
+            } else {
+                copy_to_user(address, block_buffer, bytes);
+            }
             result = 0;
         }
         break;

@@ -15,6 +15,11 @@ struct entry {
     bool directory;
 };
 
+class pin_snapshot_source {
+    friend class client;
+    u64 provider_ = 0;
+};
+
 class client {
 public:
     bool init();
@@ -66,6 +71,7 @@ public:
     i64 read(u32 handle, void* data, u32 length);
     i64 write(u32 handle, const void* data, u32 length);
     i64 read_at(u32 handle, void* data, u32 length, u64 offset);
+    i64 read_pin_snapshot(u32 handle, void* data, u32 length, u64 offset, pin_snapshot_source& source);
     i64 write_at(u32 handle, const void* data, u32 length, u64 offset);
     i64 seek(u32 handle, u32 offset);
     i64 seek(u32 handle, i64 offset, u32 origin);

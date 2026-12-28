@@ -2,6 +2,7 @@
 // Historical MIT base and pre-migration Apache-2.0 grants are retained.
 #include <xos/sdk.hpp>
 #include <xos/file_abi.hpp>
+#include <xos/ipc_v1.hpp>
 #include <xos/elf.hpp>
 #include <xos/text.hpp>
 #include <stddef.h>
@@ -2104,6 +2105,59 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
         write_stat_metadata(out, object.directory, object.metadata_attrib, object.mtime_sec);
         break;
     }
+    case op::read_pin_snapshot: {
+        static_assert(pin_snapshot_bytes <= ipc_v1_max_grant_pages * 4096);
+        if (in.flags || in.reserved || in.name_length || in.length > pin_snapshot_bytes ||
+            (!in.length && in.offset)) { reply(out, in, status::invalid); break; }
+        auto* desc = description_for(find_open(session, in.handle));
+        if (!desc) { reply(out, in, status::bad_handle); break; }
+        if ((desc->flags & (open_access_mask | open_pin)) != (read_only | open_pin) ||
+            object_for(*desc).directory || object_for(*desc).null_device) {
+            reply(out, in, status::access_denied); break;
+        }
+        ipc_v1_feature_query features{};
+        constexpr auto required = static_cast<u64>(ipc_v1_feature::bulk_grant) |
+            static_cast<u64>(ipc_v1_feature::grant_release) |
+            static_cast<u64>(ipc_v1_feature::delegation_consent);
+        if (ipc_v1::query_features(features, false, true, true) ||
+            (features.supported_features & required) != required) {
+            reply(out, in, status::not_supported); break;
+        }
+        if (!in.length) {
+            reply(out, in, status::ok);
+            const pin_snapshot_reply control{1, 0, sdk::pid()};
+            __builtin_memcpy(out.data, &control, sizeof(control));
+            break;
+        }
+        FIL& source = file_for(*desc);
+        const u64 size = f_size(&source);
+        if (in.offset > size || in.length > size - in.offset) { reply(out, in, status::invalid); break; }
+        if (f_tell(&source) != in.offset) {
+            const auto seek = seek_description(*desc, static_cast<u32>(in.offset));
+            if (seek != status::ok) { reply(out, in, seek); break; }
+        }
+        // The service serializes reads. Only the requested extent is copied
+        // into the immutable grant, never the previous request's tail.
+        alignas(4096) static u8 scratch[pin_snapshot_bytes];
+        UINT count = 0;
+        if (f_read(&source, scratch, in.length, &count) != FR_OK || count != in.length) {
+            reply(out, in, status::io); break;
+        }
+        constexpr auto read = static_cast<u32>(ipc_v1_grant_right::read_mapping);
+        constexpr auto rights = read | static_cast<u32>(ipc_v1_grant_right::delegate);
+        u64 grant = 0, actual = 0, remote = 0;
+        if (ipc_v1::grant_create(reinterpret_cast<u64>(scratch), count, rights, grant, actual)) {
+            reply(out, in, status::not_supported); break;
+        }
+        const bool sent = actual == count && !ipc_v1::grant_delegate(grant, session.pid, read, remote);
+        if (ipc_v1::grant_release(grant)) { reply(out, in, status::io); break; }
+        reply(out, in, sent ? status::ok : status::not_supported);
+        if (sent) {
+            const pin_snapshot_reply control{1, count, remote};
+            __builtin_memcpy(out.data, &control, sizeof(control));
+        }
+        break;
+    }
     case op::read:
     case op::read_at: {
         const bool positioned = operation == op::read_at;
@@ -2724,10 +2778,11 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             if (info.pid == own_pid) { continue; }
             client_session& session = sessions[index];
             if (info.pid == 0) {
-                if (session.pid != 0) { close_session(session); session = client_session{}; }
+                if (session.pid != 0) { sweep.served(false); close_session(session); session = client_session{}; }
                 continue;
             }
             if (session.pid != info.pid) {
+                sweep.served(false);
                 if (session.pid != 0) { close_session(session); }
                 session = client_session{};
                 session.pid = info.pid;
@@ -2768,8 +2823,9 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             }
 #endif
             const auto sent = sdk::ipc_send(session.response_handle, &out, sizeof(out));
-            sweep.served(sent == 0 && received == sizeof(in) && in.operation == static_cast<u16>(op::read_at) &&
-                         out.status_code == 0 && out.length != 0);
+            sweep.served(sent == 0 && received == sizeof(in) && out.status_code == 0 &&
+                         ((in.operation == static_cast<u16>(op::read_at) && out.length != 0) ||
+                          (in.operation == static_cast<u16>(op::read_pin_snapshot) && in.length != 0)));
         }
         sweep.finish();
 #if XOS_FILES_PRIVATE_CLIENT_PROBE

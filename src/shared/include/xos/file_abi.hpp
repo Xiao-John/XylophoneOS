@@ -15,6 +15,7 @@ inline constexpr u32 message_size = 4096;
 inline constexpr u32 max_name = 256; // UTF-8 bytes including room for NUL.
 inline constexpr u32 fat32_max_file_bytes = 0xfffffffeu;
 inline constexpr u32 max_block_bench_bytes = 8 * 1024 * 1024;
+inline constexpr u32 pin_snapshot_bytes = 256 * 1024;
 inline constexpr u32 max_open = XOS_FILE_HANDLE_CAPACITY;
 inline constexpr u32 max_sessions = XOS_PROCESS_CAPACITY;
 inline constexpr u32 max_open_descriptions = XOS_FILE_DESCRIPTION_CAPACITY;
@@ -46,6 +47,7 @@ enum class op : u16 {
     application_volume = 36, // versioned native application-volume payload; independent of FAT widths.
     storage_recover = 44, // bootstrap-only explicit invalidation, reopen and recovery.
     rename_noreplace = 45, // rename layout; an existing destination always returns exists.
+    read_pin_snapshot = 46, // immutable grant of bytes from an owned read-only pin.
 };
 
 enum seek_origin : u32 { seek_set = 0, seek_current = 1, seek_end = 2 };
@@ -104,6 +106,10 @@ struct [[gnu::packed]] response {
     char name[max_name];
     u8 data[response_data_size];
 };
+
+// The control record is fixed. No inline file bytes accompany the grant.
+struct pin_snapshot_reply { u32 version, bytes; u64 identifier; };
+static_assert(sizeof(pin_snapshot_reply) == 16);
 
 inline constexpr u32 resource_snapshot_version = 1;
 inline constexpr u32 resource_volume_valid = 1u << 0;

@@ -29,9 +29,11 @@ def build_driver(sdk, source, image, out):
         str(image.stat().st_size) + '};\n')
     # x86-64 GCC C++ ABI for xos::file::client::read_at(u32, void*, u32, u64).
     symbol = '_ZN3xos4file6client7read_atEjPvjm'
+    snapshot = '_ZN3xos4file6client17read_pin_snapshotEjPvjmRNS0_19pin_snapshot_sourceE'
     binary = out / 'launcher.elf'
     build = [tool('g++'), *COMMON_FLAGS, *X86_FLAGS, '-I', str(sdk / 'include'), '-I', str(out),
-             '-DXOS_READ_AT_SYMBOL="' + symbol + '"', str(source), '-nostdlib', '-static', '-no-pie',
+             '-DXOS_READ_AT_SYMBOL="' + symbol + '"', '-DXOS_SNAPSHOT_SYMBOL="' + snapshot + '"',
+             str(source), '-nostdlib', '-static', '-no-pie', '-Wl,--wrap=' + snapshot,
              '-Wl,--build-id=none,--strip-debug,--no-undefined,--fatal-warnings,-z,noexecstack,--wrap=' + symbol,
              '-T', str(sdk / 'user.ld'), str(sdk / 'crt0.o'), str(sdk / 'lib/libxos_loader.a'),
              str(sdk / 'lib/libxos.a'), '-o', str(binary)]
@@ -77,11 +79,13 @@ def run(guest, report):
         assert result == b'xsh> ', data[-1600:]
         assert data.count(expected) == 1, data[-1600:]
         assert data.count(b'hello from file') == int(name != 'altered'), data[-1600:]
-        record = re.search(rb'VERIFIED_IO digest_reads=(\d+) digest_bytes=(\d+) followup_reads=(\d+)', data)
+        record = re.search(rb'VERIFIED_IO digest_reads=(\d+) digest_bytes=(\d+) followup_reads=(\d+) snapshots=(\d+)', data)
         assert record, data[-1600:]
-        reads, size, followup = map(int, record.groups())
+        reads, size, followup, snapshots = map(int, record.groups())
         assert size == report['image_bytes'] and reads and bool(followup) == (name == 'budget')
-        report['observations'][name] = {'digest_reads': reads, 'digest_bytes': size, 'followup_reads': followup}
+        assert snapshots == (reads if name != 'budget' and size >= 262144 else 0)
+        report['observations'][name] = {'digest_reads': reads, 'digest_bytes': size,
+                                        'followup_reads': followup, 'snapshots': snapshots}
         launcher = re.search(rb'\[loader\] started pid=(\d+) file=/launcher.elf', data)
         assert launcher and re.search(rb'\[wait\] pid=' + launcher[1] + rb' kind=exited code=0\r?\n', data), data[-1600:]
         after = sample(guest)

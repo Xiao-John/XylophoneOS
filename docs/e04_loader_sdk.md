@@ -121,6 +121,7 @@ controller 当前策略决定；执行字节须由加载器独立验证。SDK、
 | `write_at` | 31 |
 | `remove_directory` | 32 |
 | `rename_noreplace` | 45 |
+| `read_pin_snapshot` | 46 |
 
 ## 谁负责什么
 

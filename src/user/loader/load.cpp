@@ -641,22 +641,31 @@ i64 spawn_reader(const char* name, u64 size, elf::read_exact_fn read_exact,
         const u64 first = segment.address & ~u64{4095};
         const u64 end = (segment.address + segment.memory_bytes + 4095) & ~u64{4095};
         for (u64 address = first; address < end; address += 4096) {
-            for (usize byte = 0; byte < sizeof(page_buffer); ++byte) { page_buffer[byte] = 0; }
             const u64 start = address > segment.address ? address : segment.address;
             u64 file_end = segment.address + segment.file_bytes;
             if (file_end > address + 4096) { file_end = address + 4096; }
             u8* const output = page_buffer + (start - address);
             const auto count = start < file_end ? static_cast<u32>(file_end - start) : 0u;
-            if (count && !(stream_file
+            // Full pages of a verified private snapshot already have the
+            // exact bytes for process_map. Keep padding and BSS zero-filled.
+            const u64 offset = segment.offset + start - segment.address;
+            const u8* mapping_source = page_buffer;
+            if (snapshot && count == sizeof(page_buffer) && read_exact == loader::memory_read &&
+                offset <= size && count <= size - offset) {
+                mapping_source = snapshot->data() + offset;
+            } else if (count && count < sizeof(page_buffer)) {
+                __builtin_memset(page_buffer, 0, sizeof(page_buffer));
+            }
+            if (mapping_source == page_buffer && count && !(stream_file
                     ? stream.copy(read_context, startup_page, output, count)
-                    : read_exact(read_context, segment.offset + start - segment.address, output, count))) {
+                    : read_exact(read_context, offset, output, count))) {
                 result = static_cast<i64>(file::status::io);
                 if (diagnostic != nullptr) {
                     *diagnostic = {execution::launch_stage::file_setup, result, elf::error::io};
                 }
                 break;
             }
-            mapping = {address, reinterpret_cast<u64>(page_buffer), 4096,
+            mapping = {address, count ? reinterpret_cast<u64>(mapping_source) : 0, count ? 4096u : 0u,
                        segment.permissions};
             result = syscall(sys_process_map, static_cast<u64>(child),
                               reinterpret_cast<u64>(&mapping));
@@ -840,8 +849,25 @@ i64 spawn_file_diagnosed_impl(const char* path, u32 argc, const char* const* arg
         // payload and would require a second exchange for every short tail.
         constexpr u32 chunk = file::response_data_size;
         static_assert(chunk > 0 && chunk <= sizeof(page_buffer));
+        bool bulk = captured && size >= file::pin_snapshot_bytes;
+        file::pin_snapshot_source provider;
         for (u32 offset = 0; offset < size;) {
             const u32 remaining = size - offset;
+            if (bulk) {
+                const u32 bytes = remaining > file::pin_snapshot_bytes ? file::pin_snapshot_bytes : remaining;
+                const auto received = file_client.read_pin_snapshot(handle, captured + offset, bytes, offset, provider);
+                if (received == bytes) {
+                    digest.update(captured + offset, bytes);
+                    offset += bytes;
+                    continue;
+                }
+                if (received != static_cast<i64>(file::status::not_supported)) {
+                    (void)file_client.close(handle);
+                    diagnostic = {execution::launch_stage::inspect, process_error_invalid, elf::error::io};
+                    return process_error_invalid;
+                }
+                bulk = false;
+            }
             const u32 amount = remaining > chunk ? chunk : remaining;
             u8* destination = captured == nullptr ? page_buffer : captured + offset;
             if (!file_read(&source, offset, destination, amount)) {

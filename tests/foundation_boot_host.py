@@ -25,11 +25,13 @@ def sha(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=ROOT / 'build/foundation_boot_host')
+    parser.add_argument('--loader-only', action='store_true',
+                        help='run the sanitized ELF reader fixtures separately from the media limits')
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     checks = []
-    report = {'version': 1, 'status': 'failed', 'checks': checks,
+    report = {'version': 1, 'status': 'failed', 'checks': checks, 'loader_only': args.loader_only,
               'scope': 'host production code with simulated syscalls; guest results are separate'}
 
     def run(name, command, env=None):
@@ -47,11 +49,22 @@ def main():
         sources = ['src/user/loader/load.cpp', 'src/user/loader/elf.cpp',
                    'src/user/sdk/file_client.cpp', 'src/user/sdk/text.cpp', 'src/user/arch/x86_64/tls.cpp']
         environment = dict(os.environ, ASAN_OPTIONS='detect_leaks=0')
+        if sys.platform == 'darwin':
+            # Mach-O requires explicit permission for these optional ELF
+            # hooks. Keep missing non-optional symbols as link errors.
+            flags += ['-Wl,-U,_xos_' + hook for hook in (
+                'console_write_hook', 'dynamic_spawn_hook', 'file_request_id', 'file_session_exchange',
+                'file_session_exchange_until', 'file_session_lock', 'file_session_lock_until',
+                'file_session_unlock')]
         for name in ('loader_boot_reader', 'loader_file_reader'):
             binary = output / name
             run(name + '_build', [*flags, 'tests/' + name + '.cpp', *sources, '-o', str(binary)])
             run(name, [str(binary)], env=environment)
             checks.append({'name': name, 'passed': True, 'sanitizers': ['address', 'undefined']})
+        if args.loader_only:
+            report['status'] = 'passed'
+            print('PASS loader boot and file readers with ASan and UBSan')
+            return
         binary = output / 'boot_info_cases'
         run('boot_info_build', ['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
                                '-Isrc/kernel/include', '-Isrc/shared/include', 'tests/boot_info_cases.cpp',
@@ -161,7 +174,7 @@ def main():
         report['status'] = 'passed'
     finally:
         report['sources'] = {path: sha(ROOT / path) for path in [
-            'src/user/loader/load.cpp', 'src/user/loader/image_reader.hpp',
+            'src/user/loader/load.cpp', 'src/user/loader/image_reader.hpp', 'src/user/sdk/file_client.cpp',
             'src/boot/x86/kernel_loader_iso_file.asm', 'src/kernel/core/boot_info.cpp',
             'scripts/make_iso.py', 'scripts/xos_bundle.py']}
         (output / 'report.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')

@@ -284,6 +284,8 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
             const bool second = service.split && page.address >= process_user_begin + 8192;
             assert(page.length == 4096 && page.permissions == (map_read | (second ? map_write : map_execute)));
             const auto* bytes = reinterpret_cast<const u8*>(page.source);
+            if (service.committed && !service.split && page.address - process_user_begin + 4096 <= image.size())
+                assert(bytes == snapshot + (page.address - process_user_begin));
             for (u32 i = 0; i < page.length; ++i) {
                 const auto offset = page.address - process_user_begin + i;
                 const bool from_file = service.split

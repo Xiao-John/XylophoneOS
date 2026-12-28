@@ -17,6 +17,7 @@ from f20_files_resource_observation_guest import operator_sample
 from graphics_guest import start_graphics
 from make_work_disk import make_image
 from process_smoke import command, resources
+from release_launcher import storage_backend
 from shell_launch_support import bind_system, sha
 from task_smoke import send_bytes
 from toolchain import COMMON_FLAGS, X86_FLAGS, tool
@@ -113,7 +114,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', type=Path, required=True)
     parser.add_argument('--source', type=Path, default=root)
-    parser.add_argument('--backend', choices=('ata', 'virtio'), default='ata')
+    parser.add_argument('--backend', choices=('ata', 'virtio'))
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cpus', type=int, choices=(1, 4), default=1)
     parser.add_argument('--rounds', type=int, choices=range(1, 11), default=3)
@@ -124,9 +125,10 @@ def main():
     source = args.source.resolve(strict=True)
     manifest = bind_system(system, source)
     storage = manifest['storage_backend']
+    args.backend = args.backend or storage_backend(storage)
     expected = {'ata': ('ata_primary_master', 0, 'dma_denied'),
                 'virtio': ('virtio_blk_modern', 49, 'trusted_device_no_iommu')}
-    if (storage['backend'], storage['pci_instance'], storage['dma_remapping']) != expected[args.backend]:
+    if (storage['backend'], storage['pci_instance'], storage['dma_remapping']) != expected.get(args.backend):
         raise ValueError('unexpected storage configuration')
     sdk = system / 'sdk'
     fixture = root / 'tests/fixtures/file_semantics/files_read_sweep.cpp'

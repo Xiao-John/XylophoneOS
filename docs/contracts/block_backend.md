@@ -28,7 +28,11 @@ syscall、Files wire 或 SDK ABI。4096 profile 的起始扇区和计数必须�
 [F27 工作记录](../work_log/e37a0f27_virtio_4k_geometry.md)。
 
 后端由系统构建封存，并写入 source digest 与 `manifest.json.storage_backend`。
-默认 `--virtio-block-instance 0` 使用原有 ATA primary-master 系统调用。
+PC Makefile 的普通构建、安装和运行目标以及 `build_candidate.py` 默认传入
+`--qemu-work-disk virtio`，选择现代 PCI 00:06.0（实例 49）和受信虚拟机 DMA。
+`WORK_DISK_BACKEND=ata` 对应 `--qemu-work-disk ata`，使用旧 ATA primary-master 并关闭 DMA。
+该预设与显式 PCI 实例和 DMA 策略互斥。直接使用底层 `scripts/build.py` 且省略
+QEMU 预设时，初始值仍为 `--virtio-block-instance 0`，使用 ATA。
 非零值选择用户态现代 Virtio 驱动，设备实例编码为 `1 + PCI BDF`。
 `--nvme-block-instance` 则选择同样编码的 NVMe 控制器 namespace 1；两种用户态
 后端选项互斥。选择进入构建摘要、kernel bootstrap grant 和 manifest，初始化
@@ -52,7 +56,7 @@ Files 由内核启动流程创建，既不是该 supervisor 的 building child�
 非 supervisor、非 closing、无 pending replacement。进程名、可执行文件路径与请求
 均不参与认证。输入必须为空，object_token 必须为 0；调用者无法选择 BDF、目标 PID
 或权利。设备实例来自系统构建，权利固定为 QUERY | MMIO | DMA。
-普通进程和 supervisor 调用均返回 DENIED；默认 ATA 构建中真实 Files 调用返回
+普通进程和 supervisor 调用均返回 DENIED；ATA 构建中真实 Files 调用返回
 NO_DEVICE。输出缓冲在任何副作用前验证与 pin，沿用 64 字节请求、56 字节输出和
 现有错误数值。旧内核对 operation 12 返回 INVALID，operations 1–11 行为不变。
 
@@ -137,7 +141,8 @@ reset 超时仍调用 close，未证明停止的页进入 quarantine，绝不先
 原始 CPU 映射撤销不等于 DMA 停止。选择
 `--trusted-dma-without-remapping` 时，受权驱动与设备仍属于信任边界，未实现 IOMMU。
 
-安全默认 profile 拒绝 Virtio DMA；上述兼容路径必须显式选择。NVMe 可另外选择构建封存的
+底层隔离配置拒绝无重映射的 Virtio DMA。QEMU PC 预设显式选择上述兼容路径，
+其信任范围包括模拟的 PCI 设备。NVMe 可另外选择构建封存的
 `--dma-remapping-required`，通过[VT-d DMA 隔离](dma_isolation.md)在分配器
 启动前启用默认拒绝，并把实际 DMA 对象绑定到独立 requester domain；无法
 确认映射、撤销或 drain 时保持 quarantine。该选项不为未协商 ACCESS_PLATFORM

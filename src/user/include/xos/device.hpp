@@ -24,6 +24,27 @@ inline i64 grant(u64 process_object, u64 instance, u64 rights, device_output& ou
 inline i64 bootstrap_claim(device_output& out) {
     return invoke(device_operation::bootstrap_claim, 0, nullptr, 0, &out);
 }
+// Only the boot supervisor can read this immutable snapshot. On failure
+// leave the caller's record intact, including when running on an old kernel.
+inline i64 pci_boot_entry(u64 index, device_pci_entry& out) {
+    const device_resource_input input{index, 0};
+    device_pci_entry entry{};
+    device_request request{};
+    request.version = 1;
+    request.size = sizeof(request);
+    request.operation = device_operation::pci_boot_entry;
+    request.input_address = reinterpret_cast<u64>(&input);
+    request.input_length = sizeof(input);
+    request.output_address = reinterpret_cast<u64>(&entry);
+    request.output_length = sizeof(entry);
+    const i64 result = sdk::syscall(sys_device, reinterpret_cast<u64>(&request), 0, 0);
+    if (result) return result;
+    if (entry.version != 1 || entry.size != sizeof(entry) || entry.index != index ||
+        entry.index >= entry.count || entry.count > device_pci_entry_limit ||
+        !entry.instance || entry.instance > 65536 || entry.vendor == 0xffff) return device_io;
+    out = entry;
+    return 0;
+}
 inline i64 query(u64 token, u64 index, device_output& out) {
     const device_resource_input input{index, 0};
     return invoke(device_operation::query, token, &input, sizeof(input), &out);

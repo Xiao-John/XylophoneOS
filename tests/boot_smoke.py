@@ -21,7 +21,7 @@ from run_qemu import MACHINE, QmpPipe, qemu_command
 class Guest:
     def __init__(self, image, name, *, cpu="qemu64,+rdrand", debug_port=None, work_disk=None, iso=None, network=False,
                  qmp_enabled=True, network_capture=None, network_peer_port=None, log_dir=None, network_device_id=None,
-                 qtest_enabled=False, work_disk_backend="ata", work_disk_read_only=False, work_disk_logical_bytes=512,
+                 qtest_enabled=False, work_disk_backend=None, work_disk_read_only=False, work_disk_logical_bytes=512,
                  disk_boot=False, boot_disk_backend="ata", cpus=1, pcm_capture=None, dma_remapping=False,
                  serial_command=None):
         if serial_command is not None and (qmp_enabled or qtest_enabled):

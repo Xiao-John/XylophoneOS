@@ -16,6 +16,7 @@ from mobius_mu1_product_disk import PRODUCTS, verify_product_disk
 from mobius_mu1_qt_guest import Guest, command, editor_key, launched_apps, logout, pump, send_bytes
 from mobius_mu2_qt_guest import DEMO, NOTES, geometry, gesture, point, title
 from mobius_guest_frames import capture
+from release_launcher import storage_backend
 from xypm_format import load_json, require, sha_file
 from xypm_image import Disk
 
@@ -222,7 +223,7 @@ def main():
     for name in ('system', 'build', 'profile', 'packages', 'installed-disk', 'output'):
         parser.add_argument('--' + name, required=True, type=Path)
     parser.add_argument('--cpus', type=int, choices=(1, 4), default=1)
-    parser.add_argument('--work-disk-backend', choices=('ata', 'virtio'), default='ata',
+    parser.add_argument('--work-disk-backend', choices=('ata', 'virtio'),
                         help='match the system build, virtio uses trusted QEMU device 06.0')
     parser.add_argument('--rounds', type=int, choices=range(1, 11), default=5)
     parser.add_argument('--load-timeout', type=int, default=900)
@@ -235,6 +236,8 @@ def main():
     manifest = args.system / 'manifest.json'
     image = args.system / 'xos-install.iso'
     metadata = load_json(manifest)
+    args.work_disk_backend = args.work_disk_backend or storage_backend(metadata['storage_backend'])
+    require(args.work_disk_backend in ('ata', 'virtio'), 'unsupported desktop work disk')
     check_storage(metadata, args.work_disk_backend)
     require(sha_file(image) == metadata['artifacts'][image.name]['sha256'], 'wrong XOS ISO')
     packages = dict(zip(PRODUCTS, (args.packages / (name + '.xpk') for name in ('mobius', 'notes', 'qt_demo'))))

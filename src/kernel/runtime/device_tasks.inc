@@ -269,7 +269,7 @@ i64 read_device_request(interrupt_frame* frame, device_request& request, device_
     copy_from_user(&request, frame->first, sizeof(request));
     const auto operation = static_cast<u32>(request.operation);
     if (request.version != 1 || request.size != sizeof(request) || request.flags || request.reserved ||
-        operation < 1 || operation > 15 || (request.deadline_ns && request.operation != device_operation::irq_wait))
+        operation < 1 || operation > static_cast<u32>(device_operation::pci_boot_entry) || (request.deadline_ns && request.operation != device_operation::irq_wait))
         return device_invalid;
     u32 input_length = 0;
     bool output = false;
@@ -277,6 +277,7 @@ i64 read_device_request(interrupt_frame* frame, device_request& request, device_
     case device_operation::grant: input_length = sizeof(device_grant_input); output = true; break;
     case device_operation::memory_claim: case device_operation::lend_extent:
     case device_operation::bootstrap_claim: output = true; break;
+    case device_operation::pci_boot_entry:
     case device_operation::query: case device_operation::irq_bind:
         input_length = sizeof(device_resource_input); output = true; break;
     case device_operation::map: input_length = sizeof(device_map_input); output = true; break;
@@ -285,22 +286,24 @@ i64 read_device_request(interrupt_frame* frame, device_request& request, device_
     case device_operation::irq_ack: input_length = sizeof(device_irq_input); break;
     default: break;
     }
-    if (request.input_length != input_length || request.output_length != (output ? sizeof(device_output) : 0) ||
+    const bool inventory = request.operation == device_operation::pci_boot_entry;
+    const u32 output_length = inventory ? sizeof(device_pci_entry) : output ? sizeof(device_output) : 0;
+    if (request.input_length != input_length || request.output_length != output_length ||
         (!input_length && request.input_address) || (!output && request.output_address) ||
         (request.input_address & 7) || (request.output_address & 7) ||
-        (((request.operation == device_operation::grant || request.operation == device_operation::bootstrap_claim ||
-           request.operation == device_operation::memory_claim)) !=
+        ((inventory || request.operation == device_operation::grant ||
+          request.operation == device_operation::bootstrap_claim || request.operation == device_operation::memory_claim) !=
          (request.object_token == 0))) return device_invalid;
     if (input_length) {
         if (!user_range_ok(request.input_address, input_length, false)) return device_fault;
         copy_from_user(&input, request.input_address, input_length);
     }
-    if ((request.operation == device_operation::query || request.operation == device_operation::irq_bind) &&
+    if ((inventory || request.operation == device_operation::query || request.operation == device_operation::irq_bind) &&
         input.resource.reserved) return device_invalid;
     if ((request.operation == device_operation::irq_wait || request.operation == device_operation::irq_ack) &&
         input.irq.reserved) return device_invalid;
-    if (output && (!user_range_ok(request.output_address, sizeof(device_output), true) ||
-        !active_thread()->ipc_v1_pins[0].set(request.output_address, sizeof(device_output)))) return device_fault;
+    if (output && (!user_range_ok(request.output_address, output_length, true) ||
+        !active_thread()->ipc_v1_pins[0].set(request.output_address, output_length))) return device_fault;
     return 0;
 }
 
@@ -312,6 +315,23 @@ void* device_authorize_syscall(interrupt_frame* frame) {
     if (result) { frame->result = static_cast<u64>(result); return frame; }
     const u64 pid = active_process()->pid, token = request.object_token;
     switch (request.operation) {
+    case device_operation::pci_boot_entry: {
+        const auto* caller = active_process();
+        device_pci_entry entry{};
+        if (!caller->supervisor || caller->closing || caller->replacement_pending || caller->image_generation != 1)
+            result = device_denied;
+#if XOS_PC_RUNTIME
+        else result = platform::device_pci_boot_entry(input.resource.index, entry);
+#else
+        else result = device_io;
+#endif
+        auto& pin = active_thread()->ipc_v1_pins[0];
+        if (!pin.active()) result = device_fault;
+        if (!result) copy_to_user(request.output_address, &entry, sizeof(entry));
+        pin.clear();
+        frame->result = static_cast<u64>(result);
+        return frame;
+    }
     case device_operation::grant: result = device_store.grant(device_backend, pid, input.grant, out); break;
     case device_operation::memory_claim: result = device_bootstrap_claim(out, true); break;
     case device_operation::lend_extent: case device_operation::return_extent:

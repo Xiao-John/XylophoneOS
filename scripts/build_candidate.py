@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def validate_install_identity(system, install):
     kernel_name = system.get('boot_kernel', 'kernel.bin')
     if (install['build_id'] != system['build_id'] or
+            install.get('storage_backend') != system.get('storage_backend') or
             install['kernel_sha256'] != system['artifacts'][kernel_name]['sha256']):
         raise ValueError('install ISO does not belong to the final system build')
 
@@ -28,6 +29,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True, help='new directory below build/candidates/')
     parser.add_argument('--toolchain-prefix', type=Path)
+    parser.add_argument('--qemu-work-disk', choices=('virtio', 'ata'), default='virtio',
+                        help='QEMU PC work disk (default: modern Virtio with trusted DMA)')
     parser.add_argument('--glibc-app-kit', type=Path,
                         help='use an independently staged glibc C/C++ application SDK for the installer shell')
     parser.add_argument('--glibc-daily-source', type=Path,
@@ -60,7 +63,7 @@ def main():
     env = os.environ.copy()
     if args.toolchain_prefix:
         env.update(toolchain_environment(args.toolchain_prefix.resolve()))
-    system_command = [sys.executable, 'scripts/build.py']
+    system_command = [sys.executable, 'scripts/build.py', '--qemu-work-disk', args.qemu_work_disk]
     dash_command = [sys.executable, 'scripts/build_dash.py', '--receipt', str(output / 'dash_manifest.json')]
     if app_sdk is not None:
         report['application_sdk'] = app_sdk
@@ -88,7 +91,8 @@ def main():
                              str(output / 'threading_cpp'), '--logs-dir', str(output / 'threading_sdk_logs'), '--cpp']),
         ])
     if args.guest:
-        smoke_command = ['make', '-o', 'build', 'smoke'] if app_sdk is not None else ['make', 'smoke']
+        # Exercise exactly the system that supplied the installer kernel and SDK.
+        smoke_command = ['make', '-o', 'build', 'smoke']
         commands.append(('smoke', smoke_command))
     if test_installer:
         commands.append(('installer_smoke', [sys.executable, 'tests/iso_dash_install.py',

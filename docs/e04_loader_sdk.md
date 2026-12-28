@@ -77,6 +77,18 @@ SDK 通过 `available_process_views` 校验 sys128 op40 的 v11/240 字节回执
 详见[授权契约](contracts/device_authorization_v1.md#10-f09-初始-files-的封存设备认领)、
 [virt 串口服务](contracts/device_authorization_v1.md#virt-串口服务)及[用户态块后端](contracts/block_backend.md)。
 
+## M2 只读 PCI 启动清单
+
+`xos/device.hpp` 导出 `xos::device::pci_boot_entry(u64 index, device_pci_entry& out)`。
+PC 原始 supervisor 可用 sys112 v1 operation 16 读取从 0 开始的条目。每条记录含本次
+引导的总数、实例、PCI 标识、类别和修订号。先读索引 0，若返回 `device_no_device`
+则清单为空。成功后读满首条声明的 `count`，上限 1024。枚举不创建授权或映射。
+普通进程收到 `device_denied`，旧内核返回 `device_invalid`，清单不可用时返回
+`device_io`。封装检查回包，失败保留调用方的 `out`。普通和线程 SDK 由
+`scripts/device_manifest.py` 导出操作描述。布局与兼容规则见
+[设备授权契约 §12](contracts/device_authorization_v1.md#12-pci-启动清单)，
+用户态选择和启动见 [Xsh driver](usage/supervisor/driver.md)。
+
 ## 启动控制与公共等待
 
 可选 [launch-control v1](contracts/launch_control.md) 用共享 C wire 与 sys81

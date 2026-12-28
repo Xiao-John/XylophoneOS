@@ -1,5 +1,13 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-28 · PC 发行准备
+
+普通 PC Make 目标和发行候选默认使用受信 QEMU 的 Virtio 工作盘，实例 49。
+`make run WORK_DISK_BACKEND=ata` 可复用原盘。安装清单记录后端，解压启动器支持旧 ATA 清单。
+[驱动管理](usage/supervisor/driver.md)已合流，sys112 op16 读取 PCI 启动清单。
+网卡和 Virtio 工作盘同时挂载时，网络使用实例 57，轮询声卡使用 41。
+见[本轮实测](work_log/544b8276_xsh_qemu_pc_virtio.md)和[下一版准备](releases/next_release.md)。
+
 ## 2026-12-28 · #699 后本地联调
 
 各组使用独立冻结的系统、SDK 和应用输入。下列范围按各自客体回执登记。
@@ -18,7 +26,7 @@
   [Virtio 等待优化](reports/mobius_io_1228/README.md)后，固定文件首读 13.27 → 1.05 秒，完整桌面与应用启动、注销通过。
   合入 #700、#701 后，本地 `92a68049` 的 [Files 批量读取与设置页延迟创建](reports/mobius_first_frame_1228/README.md)
   在单核 TCG、Virtio 工作盘上五次首屏中位 4.763 秒，最慢 4.798 秒。
-  从会话命令到真实扫描输出，同盘完整交互首屏 Virtio 4.659 秒、默认 ATA 7.094 秒。
+  从会话命令到真实扫描输出，同盘完整交互首屏 Virtio 4.659 秒、当时默认的 ATA 7.094 秒。
 - MWH 已支持限定的 [fork 与套接字继承](work_log/77391719_mwh_fork_unix_sockets.md)、
   [execve](work_log/0395c896_mwh_linux_execve.md)、[glibc posix_spawn](work_log/18682eff_mwh_linux_glibc_posix_spawn.md)。
   Linux [xwud](reports/mwh_x11_xwud_1228/README.md) 和

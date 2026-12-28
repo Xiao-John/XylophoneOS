@@ -4,6 +4,7 @@
 import copy
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import glibc_release_pipeline as pipeline
+from build_xypm import native_glibc_inputs
 from package_application_preview import artifact
 from xypm_format import canonical, sha_file
 
@@ -28,6 +30,16 @@ class release_pipeline_cases(unittest.TestCase):
                                  '--dash-manifest', 'historical.json'], capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
         self.assertIn('requires exactly one --release-dir', result.stderr)
+
+    def test_xypm_native_sources_have_all_xos_headers(self):
+        files = native_glibc_inputs()
+        # The common xypm project stages both text headers. Capacity comes from the selected SDK.
+        for name in ('text.hpp', 'unicode_width_data.hpp'):
+            files['src/xos/' + name] = ROOT / 'src/user/include/xos' / name
+        sdk = {'src/xos/resource_capacity.h', 'src/xos/resource_profile.h', 'src/xos/resource_limits.h'}
+        for name, source in files.items():
+            for header in re.findall(r'^\s*#\s*include\s*[<"](xos/[^>"]+)[>"]', source.read_text(), re.M):
+                self.assertIn('src/' + header, files.keys() | sdk, name)
 
     def test_explicit_historical_route_remains_available(self):
         result = subprocess.run(['bash', ROOT / 'scripts/release_pipeline.sh', '--newlib',
@@ -111,6 +123,15 @@ class release_pipeline_cases(unittest.TestCase):
             pipeline.publish_directory(source, target)
         self.assertTrue((source / 'data').is_file())
         self.assertEqual(list(target.iterdir()), [])
+
+    def test_missing_exclusive_rename_preserves_staging(self):
+        source, target = self.root / 'staging', self.root / 'absent'
+        source.mkdir()
+        with mock.patch.object(pipeline.ctypes, 'CDLL', return_value=object()):
+            with self.assertRaisesRegex(ValueError, 'atomic freeze requires'):
+                pipeline.publish_directory(source, target)
+        self.assertTrue(source.is_dir())
+        self.assertFalse(target.exists())
 
     def test_asset_paths_cannot_escape_or_inject_checksum_lines(self):
         for name in ('../asset', '/asset', 'a/b', 'a\\b', 'x\nnew', '..', ''):

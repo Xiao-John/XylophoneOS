@@ -6,16 +6,19 @@
 
 ## SDK 预发布
 
-[xos-sdk-preview-2](https://github.com/Xiao-John/XylophoneOS/releases/tag/xos-sdk-preview-2) 面向 x86-64 Linux 原生开发。
-解压即可使用 GCC/G++、Binutils、NASM、QEMU 和隔离的 GNU 工具。宿主需要 Bubblewrap 和 zstd。
-包内 XOS sysroot 沿用原预览版的 newlib。
+[xos-sdk-glibc-preview-4](https://github.com/Xiao-John/XylophoneOS/releases/tag/xos-sdk-glibc-preview-4)
+面向 x86-64 Linux，默认构建静态 glibc 2.44 C/C++ 应用。下载该页的二进制包、源码包、
+回执和 `SHA256SUMS`，宿主安装 Bubblewrap 和 zstd 后，在下载目录执行以下命令。
 
 ```sh
-sha256sum -c CHECKSUMS.sha256
-tar --zstd -xf xos-sdk-preview-2-linux-x86_64.tar.zst
-./xos-sdk-preview-2-linux-x86_64/xos-sdk --offline xos-sdk-smoke
+sha256sum -c SHA256SUMS
+tar --zstd -xf xos-sdk-glibc-preview-4-linux-x86_64.tar.zst
+mkdir consumer
+./xos-sdk-glibc-preview-4-linux-x86_64/xos-sdk --workdir consumer xos-sdk-smoke
 ```
 
+详见[应用开发示例](docs/releases/glibc_host_sdk.md)。旧 newlib 工具链仍可从
+[Preview 2](https://github.com/Xiao-John/XylophoneOS/releases/tag/xos-sdk-preview-2) 获取。
 想体验已发布的 XOS 镜像，从下方稳定发行开始。要参与开发，可直接跳到[从源码构建](#从源码构建)。
 
 ## 稳定发行 0.0.2-1103
@@ -59,11 +62,16 @@ make dash         # 构建 dash
 make install-iso  # 构建带 dash payload 的 install ISO
 make license-audit
 make smoke        # 串行跑既有回归与许可材料检查
+make disk         # 首次创建 FAT32 工作盘
 make run          # 启动 install ISO（需要已有工作盘）
 make run_file     # 启动无 dash payload 的 file-backed ISO
-make disk         # 新建 FAT32 工作盘；dash 由 install ISO 安装
 make clean        # 只删除 build/（含验证产物）
 ```
+
+PC 的 `make build`、`make run` 和发行候选默认使用受信 QEMU 的现代 Virtio 工作盘
+（PCI 00:06.0，实例 49，DMA 未经 IOMMU 重映射）。已有 FAT 工作盘可以直接复用。
+需要 ATA 时运行 `make run WORK_DISK_BACKEND=ata`。启动器按镜像清单连接工作盘。
+设备管理命令见 [driver](docs/usage/supervisor/driver.md)。
 
 工具链默认使用已准备的 `x86_64-elf` GCC/G++ 16.2.0 和 NASM；可用
 `make smoke NASM=... QEMU=...` 覆盖路径。镜像只读、网络关闭，不安装到宿主磁盘。

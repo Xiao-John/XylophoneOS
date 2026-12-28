@@ -36,6 +36,11 @@ class DeliveryChecks(unittest.TestCase):
                   'artifacts': {'kernel.bin': {'sha256': 'raw'},
                                 'kernel_boot.elf': {'sha256': 'elf'}}}
         validate_install_identity(modern, {'build_id': 'current', 'kernel_sha256': 'elf'})
+        sealed = dict(modern, storage_backend={'backend': 'virtio_blk_modern', 'pci_instance': 49})
+        matching = {'build_id': 'current', 'kernel_sha256': 'elf', 'storage_backend': sealed['storage_backend']}
+        validate_install_identity(sealed, matching)
+        with self.assertRaises(ValueError):
+            validate_install_identity(sealed, dict(matching, storage_backend={'backend': 'ata_primary_master'}))
         historical = {'build_id': 'old', 'artifacts': {'kernel.bin': {'sha256': 'raw'}}}
         validate_install_identity(historical, {'build_id': 'old', 'kernel_sha256': 'raw'})
         for install in ({'build_id': 'current', 'kernel_sha256': 'raw'},

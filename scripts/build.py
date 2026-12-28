@@ -92,7 +92,9 @@ def main():
                         help="select 32..4096 anonymous fragments per process (default 256)")
     parser.add_argument("--vma-other-capacity", type=int,
                         help="select 32..4096 nonanonymous records per process (default 512)")
-    parser.add_argument("--virtio-block-instance", type=int, default=0,
+    parser.add_argument("--qemu-work-disk", choices=("virtio", "ata"),
+                        help="QEMU PC profile: modern Virtio at 06.0 with trusted DMA, or legacy ATA without DMA")
+    parser.add_argument("--virtio-block-instance", type=int,
                         help="seal Files storage to this modern Virtio PCI instance (1+BDF); 0 keeps ATA")
     parser.add_argument("--nvme-block-instance", type=int, default=0,
                         help="seal Files storage to NVMe namespace 1 at this PCI instance (1+BDF)")
@@ -100,6 +102,8 @@ def main():
                         help="require pre-allocator Intel VT-d isolation for root-bus NVMe; fail closed if unsupported")
     parser.add_argument("--trusted-dma-without-remapping", action="store_true",
                         help="enable legacy unremapped DMA only for trusted devices; outside the malicious-device boundary")
+    parser.add_argument("--driver-autostart", choices=("off", "net", "pcm", "net,pcm", "raw", "raw,pcm"),
+                        default="off", help="Xsh boot policy for matching Virtio devices on PC")
     parser.add_argument("--net-dns-probe", action="store_true",
                         help="build an isolated Xsh diagnostic with the private resolver")
     parser.add_argument("--net-dhcp-profile", type=Path,
@@ -168,6 +172,20 @@ def main():
     parser.add_argument("--pumpkin-named-resource-store", action="store_true",
                         help="enable named resources in the anchored replay or operator broker profile")
     args = parser.parse_args()
+    if args.qemu_work_disk:
+        if (args.virtio_block_instance is not None or args.nvme_block_instance or
+                args.trusted_dma_without_remapping or args.dma_remapping_required):
+            parser.error("--qemu-work-disk conflicts with explicit PCI or DMA settings")
+        if args.qemu_work_disk == "virtio":
+            args.virtio_block_instance = 49
+            args.trusted_dma_without_remapping = True
+    if args.virtio_block_instance is None:
+        args.virtio_block_instance = 0
+    if args.driver_autostart != "off" and (args.dynamic_terminal_supervisor or args.terminal_supervisor_probe or
+            args.ncurses_supervisor_probe or args.pumpkin_anchored_probe):
+        parser.error("--driver-autostart requires the normal Xsh supervisor")
+    if args.driver_autostart.startswith("raw") and (args.net_static_profile or args.net_dhcp_profile):
+        parser.error("a sealed network installation requires stack mode")
     resource_options = {'descriptor_capacity': args.descriptor_capacity,
                         'files_handle_capacity': args.files_handle_capacity,
                         'files_object_capacity': args.files_object_capacity,
@@ -402,6 +420,7 @@ def main():
                                       "resource_capacity": resource_policy,
                                       "capacity_probe_mib": args.capacity_probe_mib,
                                       "storage_backend": storage_configuration,
+                                      "driver_autostart": args.driver_autostart,
                                       "terminal_supervisor_probe": args.terminal_supervisor_probe,
                                       "ncurses_supervisor_probe": args.ncurses_supervisor_probe,
                                       "clock_irq_probe": args.clock_irq_probe, "vm1_probe": args.vm1_probe,
@@ -461,6 +480,8 @@ def main():
                                  pumpkin_launch_probe=launch_probe,
                                  pumpkin_launch_storage_lease=args.pumpkin_launch_storage_lease,
                                  quiet_demos_on_launch=args.quiet_demos_on_launch,
+                                 driver_dma_enabled=args.trusted_dma_without_remapping,
+                                 driver_autostart=args.driver_autostart,
                                  net_dns_probe=args.net_dns_probe, net_static_profile=net_static_profile, net_dhcp_profile=net_dhcp_profile,
                                  dynamic_terminal_supervisor=terminal_binary,
                                  virtio_block_instance=args.virtio_block_instance,
@@ -632,6 +653,7 @@ def main():
         "build_id": build_id,
         "resource_capacity": resource_policy,
         "storage_backend": storage_configuration,
+        "driver_autostart": args.driver_autostart,
         "version": (ROOT / "VERSION").read_text().strip(), "source_sha256": source_digest,
         "vm1_probe": args.vm1_probe, "cow1_probe": args.cow1_probe, "cow_fork": not args.eager_fork,
         "capacity_probe": args.capacity_probe, "capacity_probe_mib": args.capacity_probe_mib,

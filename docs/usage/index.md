@@ -17,6 +17,10 @@ PC 和 AArch64 工作环境分别使用独立的 FAT32 工作盘。两者都能�
 内核控制台单向进入 supervisor，不返回。实模式练习是另一镜像，不互相切换。
 `make run_vga` 只是显示后端，内核控制台仍从串口读取输入。
 
+PC 首次运行先执行 `make disk`，再执行 `make run`。默认使用受信 QEMU 的 Virtio
+工作盘，`make run WORK_DISK_BACKEND=ata` 可用原盘切回 ATA。单独运行
+`python3 scripts/run_qemu.py --install-iso` 时按安装清单选择工作盘。
+
 在 ARM 工作环境可依次运行 `ps`、`ls`、`exec-file hello.elf` 和 `sync`。
 `make run_aarch64` 启动恢复环境，禁用工作盘 DMA。直接 EFI、GRUB、A/B 选槽和
 回滚见[引导管理](../boot_manager.md)。
@@ -78,6 +82,7 @@ PC 和 AArch64 工作环境分别使用独立的 FAT32 工作盘。两者都能�
 | `exec <image> [args]` | 装载并等待 | [exec](supervisor/exec.md) |
 | `spawn <image> [args]` | 装载后返回终端 | [spawn](supervisor/spawn.md) |
 | `wait <pid>` | 收集子任务结果 | [wait](supervisor/wait.md) |
+| `driver` | 扫描 PCI 启动清单，匹配、查询与启停网络和 PCM 驱动 | [driver](supervisor/driver.md) |
 | `stats` | 资源计数 | [stats](supervisor/stats.md) |
 | `maint-run` / `maint-recover` / `maint-status` | 单worker维护会话与恢复入口（P2-1） | [maintenance](supervisor/maintenance.md) |
 | `primtest` | 构造机制边界/回滚检查 | [primtest](supervisor/primtest.md) |

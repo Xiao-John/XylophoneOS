@@ -44,11 +44,11 @@ struct model {
     }
     u64 queue_get(u32 index, u32 offset, u32 bytes) const {
         require(index < 4 && offset >= 24 && offset + bytes <= 56, "queue register bounds");
-        u64 value = 0; std::memcpy(&value, queue_registers[index] + offset - 24, bytes); return value;
+        u64 value = 0; std::memcpy(&value, queue_registers[index] + (offset - 24), bytes); return value;
     }
     void queue_put(u32 index, u32 offset, u32 bytes, u64 value) {
         require(index < 4 && offset >= 24 && offset + bytes <= 56, "queue write bounds");
-        std::memcpy(queue_registers[index] + offset - 24, &value, bytes);
+        std::memcpy(queue_registers[index] + (offset - 24), &value, bytes);
     }
     void reset_queues() {
         std::memset(queue_registers, 0, sizeof(queue_registers));
@@ -70,7 +70,7 @@ struct model {
     u8* dma(u64 address, u32 bytes) {
         require(address >= physical && address - physical <= sizeof(memory) &&
                 bytes <= sizeof(memory) - (address - physical), "physical DMA bounds");
-        return memory + address - physical;
+        return memory + (address - physical);
     }
     vs::descriptor* descriptors(u32 index) { return reinterpret_cast<vs::descriptor*>(memory + index * 4096); }
     void complete(u32 queue, u32 head, u32 length) {

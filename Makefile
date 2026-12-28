@@ -1,12 +1,13 @@
 PYTHON ?= python3
 export NASM ?= nasm
 export QEMU ?= qemu-system-x86_64
+WORK_DISK_BACKEND ?= virtio
 
 .PHONY: all build uefi dash disk install-iso run run_file run_install run_uefi libc-audit license-audit binutils-smoke run run_vga run_real_mode debug smoke clean
 all: build
 
 build:
-	$(PYTHON) scripts/build.py
+	$(PYTHON) scripts/build.py --qemu-work-disk "$(WORK_DISK_BACKEND)"
 
 uefi: build
 	$(PYTHON) scripts/build_uefi.py
@@ -58,7 +59,7 @@ smoke_xew: package_xew
 
 .PHONY: candidate
 candidate:
-	$(PYTHON) scripts/build_candidate.py --output "$(CANDIDATE_OUTPUT)" $(CANDIDATE_ARGS)
+	$(PYTHON) scripts/build_candidate.py --output "$(CANDIDATE_OUTPUT)" --qemu-work-disk "$(WORK_DISK_BACKEND)" $(CANDIDATE_ARGS)
 
 dash: build
 	$(PYTHON) scripts/build_dash.py
@@ -132,7 +133,7 @@ threading-probes:
 	$(PYTHON) scripts/build_threading_probes.py
 # Keep the shared build stages and guest checks sequential even under make -j.
 threading-smoke:
-	$(PYTHON) scripts/build.py
+	$(PYTHON) scripts/build.py --qemu-work-disk "$(WORK_DISK_BACKEND)"
 	$(PYTHON) scripts/build_threading_sdk.py --newlib-prefix "$(THREADING_NEWLIB_PREFIX)" --gcc-source "$(GCC_SOURCE)" --cpp
 	$(PYTHON) scripts/build_threading_probes.py
 	$(PYTHON) tests/threading_compile_checks.py

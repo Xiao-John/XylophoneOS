@@ -150,6 +150,28 @@ bool dma_unisolated_compatibility_enabled() { return trusted_dma_compatibility; 
 }
 
 int main() {
+    scenario("PCI_BOOT_INVENTORY_READ_ONLY_PASS", [] {
+        device_pci_entry entry{};
+        assert(platform::device_pci_boot_entry(0, entry) == device_io);
+        device(0xe0000000); peer_device(0xe0010000); config[2] = 0x02000107;
+        freeze_resources();
+        const auto writes = command_writes;
+        config[2] = 0x04010000;
+        assert(!pci::resources_unchanged({0, 5, 0}));
+        config[2] = 0x02000107;
+        config[0] = 0x10591af4;
+        selected = 123;
+        assert(platform::device_pci_boot_entry(0, entry) == 0 && entry.instance == 1);
+        assert(platform::device_pci_boot_entry(1, entry) == 0 && entry.instance == 41);
+        assert(entry.version == 1 && entry.size == 32 && entry.count == 3 && entry.index == 1);
+        assert(entry.vendor == 0x1af4 && entry.device == 0x1041 && entry.class_code == 2 &&
+               entry.subclass == 0 && entry.interface == 1 && entry.revision == 7);
+        assert(platform::device_pci_boot_entry(2, entry) == 0 && entry.instance == 49);
+        assert(platform::device_pci_boot_entry(3, entry) == device_no_device);
+        assert(platform::device_pci_boot_entry(~u64{0}, entry) == device_no_device);
+        assert(selected == 123 && command_writes == writes && !maps);
+        assert(!pci::resources_unchanged({0, 5, 0}));
+    });
     scenario("PCI_DMA_SECURE_DEFAULT_DENY_PASS", [] {
         platform::trusted_dma_compatibility = false;
         device(0xe0000000); freeze_resources(); device_grants::description resources{};

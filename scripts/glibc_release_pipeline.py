@@ -156,14 +156,17 @@ def sdk_bindings(path, release):
 
 
 def publish_directory(source, destination):
-    # The supported prerelease development environment is Linux. RENAME_NOREPLACE
-    # closes the check/rename race without exposing an incomplete output directory.
+    # Use the platform's atomic no-replace operation even for an empty destination.
     libc = ctypes.CDLL(None, use_errno=True)
-    rename = getattr(libc, 'renameat2', None)
-    require(rename is not None, 'atomic freeze requires Linux renameat2 support')
+    if sys.platform == 'darwin':
+        function, cwd, exclusive = 'renameatx_np', -2, 0x00000004  # AT_FDCWD, RENAME_EXCL
+    else:
+        function, cwd, exclusive = 'renameat2', -100, 1  # Linux AT_FDCWD, RENAME_NOREPLACE
+    rename = getattr(libc, function, None)
+    require(rename is not None, 'atomic freeze requires ' + function + ' support')
     rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
     rename.restype = ctypes.c_int
-    if rename(-100, os.fsencode(source), -100, os.fsencode(destination), 1) != 0:
+    if rename(cwd, os.fsencode(source), cwd, os.fsencode(destination), exclusive) != 0:
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code), destination.name)
 

@@ -1,4 +1,5 @@
 {
+  "version": 1,
   "files": {
     "distribution_manifest.json": "80b2f3c6bb757be9a3b161ed8c05bd33f572f3b5b366cc376fdcdaf3ca69487d",
     "distribution_checksums.txt": "ec428d2b28ee985f23fd0d63b91e27ae13e15874b3f52242e316ff5d931e9176",

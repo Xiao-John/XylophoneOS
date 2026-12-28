@@ -56,6 +56,7 @@ memory_result allocate_page_in_range(u64 minimum, u64 limit, u64* physical);
 memory_result release_page(u64 physical);
 // Kernel metadata blocks: contiguous RAM with no user-page references. A
 // failed allocation/release leaves the entire block and counters unchanged.
+memory_result lend_free_extent(u64 ceiling, u64* physical);
 memory_result allocate_kernel_pages(u32 count, u64* physical);
 memory_result release_kernel_pages(u64 physical, u32 count);
 // User data-page references are separate from page-table/kernel allocations.

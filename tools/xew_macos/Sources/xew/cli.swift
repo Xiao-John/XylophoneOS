@@ -10,6 +10,7 @@ usage: xew                               attach to a running VM or boot Xsh
        xew validate                      check the existing default instance
        xew start | serve                 start a background or foreground command VM
        xew status | pause | resume       inspect or suspend a resident command VM
+       xew memory [MiB]                  inspect or resize resident guest RAM
        xew last-exit                     read the last managed VM exit record
        xew stop [--force]                sync and stop, or explicitly force a stop
        xew ping | query                  check the guest or show its capabilities

@@ -9,7 +9,7 @@ private let max_file = 60 * 1024
 private let max_stdin = 60 * 1024
 
 enum agent_operation: UInt32 {
-    case ping = 1, query, exec, import_file, export_file, shutdown, open_console, exec_stdin
+    case ping = 1, query, exec, import_file, export_file, shutdown, open_console, exec_stdin, memory
 
     var runs_program: Bool { self == .exec || self == .exec_stdin }
 }

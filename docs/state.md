@@ -1,5 +1,12 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-28 · XEW Virtio balloon
+
+Apple VZ 客体 `07e5da6b332cb38a` 已接入常驻在线调节和空闲借页。
+6144 → 512 → 6144 MiB 精确借还 1,441,792 页，12 轮跨队列索引回绕通过。
+单独借出 512 MiB 后宿主物理记账仅下降 16 KiB，宿主等量回收仍待验证。
+[实测](reports/xew_balloon/README.md) · [工作记录](work_log/8b40de17_xew_virtio_balloon.md)
+
 ## 2026-12-28 · XEW 同进程多线程并行与空闲资源
 
 Apple VZ 客体 `86c87824e617f187` 支持 1 至 16 核、512 MiB 至 48 GiB，

@@ -10,12 +10,13 @@ struct window { u64 address; u32 length; };
 inline u64 now() { return static_cast<u64>(sdk::syscall(sys_clock_monotonic)); }
 inline bool rest() { return sdk::syscall(sys_sleep_until, now() + thread_tick_ns) >= 0; }
 
-// These two modern devices share the same narrow VZ PCI transport. Each
+// These modern devices share the same narrow VZ PCI transport. Each
 // process has its own grant, DMA region and reset lifetime.
 template<u32 identity, u32 buffer_size>
 struct port {
     static constexpr bool socket = identity == 0x10531af4;
-    static_assert((socket || identity == 0x10431af4) && buffer_size > 4);
+    static constexpr bool balloon = identity == 0x10451af4;
+    static_assert((socket || balloon || identity == 0x10431af4) && buffer_size > 4);
     u64 grant;
     window common, notify, config;
     u32 multiplier, doorbell[3];
@@ -39,7 +40,7 @@ struct port {
         if (target.address || start % 4096 || length < (kind == 1 ? 56u : kind == 2 ? 2u : 8u) || length > 4096) return false;
         if (kind == 2 && device::configuration(grant, offset + 16, multiplier)) return false;
         device_output mapping{};
-        const u64 rights = kind == 4 ? device_memory_read : device_memory_read | device_memory_write;
+        const u64 rights = kind == 4 && !balloon ? device_memory_read : device_memory_read | device_memory_write;
         if (device::map(grant, 0, start, 4096, rights, mapping) ||
             !mapping.address || mapping.length != 4096) return false;
         target = {mapping.address, length};
@@ -56,13 +57,13 @@ struct port {
             seen |= u64{1} << (pos / 4);
             if (device::configuration(grant, pos, value)) return false;
             const u32 kind = value >> 24, length = (value >> 16) & 255;
-            if ((value & 255) == 9 && (kind == 1 || kind == 2 || (socket && kind == 4))) {
+            if ((value & 255) == 9 && (kind == 1 || kind == 2 || ((socket || balloon) && kind == 4))) {
                 if (length < (kind == 2 ? 20u : 16u) || length > 256 - pos ||
                     !map_capability(pos, kind)) return false;
             }
             pos = (value >> 8) & 255;
         }
-        return common.address && notify.address && (!socket || config.address);
+        return common.address && notify.address && (!(socket || balloon) || config.address);
     }
 
     bool reset() {
@@ -111,7 +112,8 @@ struct port {
         constexpr u64 stride = sizeof(split_page<buffer_size>);
         constexpr u64 total = 2 * stride + (socket ? sizeof(split_page<4>) : 0);
         device_output claim{}, dma{};
-        if (device::bootstrap_claim(claim)) return false;
+        if (balloon ? device::invoke(device_operation::memory_claim, 0, nullptr, 0, &claim)
+                    : device::bootstrap_claim(claim)) return false;
         grant = claim.token;
         if (claim.rights != (device_right_query | device_right_mmio | device_right_dma) ||
             !discover() || !reset() ||
@@ -122,11 +124,15 @@ struct port {
         field<u8>(20) = 3;
         field<u32>(0) = 1;
         if (!(field<u32>(4) & 1)) return false;
-        // VERSION_1, split rings. No optional device features.
+        // VERSION_1, split rings. VZ requires MUST_TELL_HOST on the balloon.
         field<u32>(8) = 1;
         field<u32>(12) = 1;
         field<u32>(8) = 0;
-        field<u32>(12) = 0;
+        if (balloon) {
+            field<u32>(0) = 0;
+            if (!(field<u32>(4) & 1)) return false;
+        }
+        field<u32>(12) = balloon ? 1 : 0;
         field<u16>(16) = 0xffff;
         field<u8>(20) = 11;
         if (field<u8>(20) != 11 || field<u16>(18) < (socket ? 3 : 2) ||
@@ -134,7 +140,8 @@ struct port {
             (socket && !configure(event, dma, 2, 2 * stride))) return false;
         barrier();
         field<u8>(20) = 15;
-        return ready() && (!socket || post(event, 4)) && post(rx, buffer_size);
+        if (balloon) rx.outbound = true;
+        return ready() && (!socket || post(event, 4)) && (balloon || post(rx, buffer_size));
     }
     bool ready() { return live() && field<u8>(20) == 15; }
     void close() {

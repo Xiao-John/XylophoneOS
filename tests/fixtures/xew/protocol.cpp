@@ -25,6 +25,8 @@ void messages() {
     h.type = 8;
     assert(h.valid(1) && static_cast<operation>(h.type) == operation::exec_stdin);
     ++h.type;
+    assert(h.valid(1) && static_cast<operation>(h.type) == operation::memory);
+    ++h.type;
     assert(!h.valid(1));
     h.type = 1;
     h.id = ~u64{0};

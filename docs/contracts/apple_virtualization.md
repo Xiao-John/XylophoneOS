@@ -414,8 +414,29 @@ query 在 `capabilities` 中追加 `stdin`，并报告 `max_stdin=61440`。
 无活动请求、终端会话和待发送输入时，常驻实例由 running 经 sleeping 进入 asleep。
 status 仅读取状态。下一条工作请求经 waking 恢复同一代次，stop 先恢复再同步停机。
 转换中可暂存一条请求，其余返回 busy。手动 pause 保持 paused 直至 resume 或停机。
-暂停保留内存。CPU 数和内存容量在启动时确定。
+启动时确定 CPU 数与内存上限。手动暂停保留现有容量，自动暂停前可归还空闲页。
 
 `XEW_IDLE_ACTION` 默认为 `pause`。显式选择 `stop` 时，达到相同空闲条件后
 执行 XEW1 同步停机，释放这代实例的内存。若客体拒绝停机，重新计算空闲时间。
 下一次无代次约束的命令沿用原工作盘冷启动。绑定旧代次的客户端收到代次失效。
+
+## 18. Virtio balloon
+
+常驻模式校验 ESP 同目录的 `balloon_v1`（32 字节原始 ESP SHA-256），匹配时添加
+一个 VZVirtioTraditionalMemoryBalloonDeviceConfiguration。缺少或不匹配则沿用原拓扑。
+Apple VZ 只接收唯一 1af4:1045。初始 EL0 agent 在连接前通过 sys112 op13 领取
+QUERY、MMIO、DMA，完成 reset、VERSION_1、MUST_TELL_HOST、两条 split queue 和
+DRIVER_OK。配置页允许写 actual 字段。队列内存仍受 DMA32 约束，队列中传输的是
+4 KiB 物理页号，覆盖管理范围内的高地址 RAM。
+
+`memory` 为本地控制动作，operation=0 仅读取最近回执，非零值指定 512 MiB 至启动
+上限的工作容量。负载必须为空。宿主串行调整 VZ 目标，并发出 XEW1 私有 op9，
+请求为小端 u32 目标借出页数。普通 perform 禁止转发 op9。agent 读取 num_pages
+确认目标，按 256 个小端 u32 PFN 一批提交。inflate 前通过 op14 预留，deflate 的
+used 项确认后通过 op15 归还。每批完成写回 actual。成功输出依次为借出页数、
+调整前后空闲页数，均为小端 u32。缺少连续空闲区时允许部分收缩，VZ 目标回调到
+实际容量，手动命令返回 1。设备或传输状态不确定时终止会话，保留未确认页。
+
+`XEW_IDLE_MEMORY_MIB` 默认为 512，允许 0 或 512 至 49152。0 禁用自动借出。
+进入 asleep 前缩至工作容量与空闲设置中的较小值，唤醒后先恢复工作容量再分派。
+自动停机直接执行同步关机。命令进行中及 Xsh 会话尚未交还时不进行调节。

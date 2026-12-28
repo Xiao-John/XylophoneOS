@@ -6,7 +6,7 @@ import Foundation
 // Only a successful attach continues as a raw duplex console after the reply.
 // The CLI alone reads and publishes local files.
 enum control_action: String, Codable {
-    case status, pause, resume, stop, force, perform, attach
+    case status, pause, resume, stop, force, perform, attach, memory
 }
 
 struct control_request: Codable {
@@ -16,11 +16,11 @@ struct control_request: Codable {
     let operation: UInt32
     let payload: Data
 
-    init(_ action: control_action, request: agent_request? = nil) {
+    init(_ action: control_action, request: agent_request? = nil, mib: UInt32 = 0) {
         version = 1
         self.action = action
         generation = ProcessInfo.processInfo.environment["XEW_GENERATION"]
-        operation = request?.operation.rawValue ?? 0
+        operation = request?.operation.rawValue ?? mib
         payload = request?.payload ?? Data()
     }
 }

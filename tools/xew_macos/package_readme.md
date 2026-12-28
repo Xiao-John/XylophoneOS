@@ -13,9 +13,9 @@ Virtualization.framework。包内的 `xew` 使用本地 ad hoc 签名，首次�
 设置在启动时生效。无需为每条命令重设。
 
 常驻实例空闲 5 秒后自动暂停，`status` 显示 `asleep`，下一条命令自动唤醒。
-这会保留内存和实例代次。手动 `pause` 后用 `resume` 恢复。
+暂停前通过 Virtio balloon 借出空闲页，默认保留 512 MiB，唤醒时恢复工作容量和原代次。手动 `pause` 后用 `resume` 恢复。
 接入或断开后仍有 Xsh 会话时保持运行。可用 `XEW_IDLE_SECONDS` 设置
-1 至 86400 秒，设为 0 关闭自动暂停。如需自动释放内存，用
+1 至 86400 秒，设为 0 关闭自动暂停。如需自动释放整个实例，用
 `XEW_IDLE_ACTION=stop XEW_IDLE_SECONDS=60 ./xew start`，空闲一分钟后同步停机。
 下次 `exec` 从同一工作盘冷启动。需要继续常驻时，重新运行 `start`。
 
@@ -25,6 +25,24 @@ XEW_CPUS=8 XEW_MEMORY_MIB=4096 ./xew start
 ./xew stop
 XEW_CPUS=1 XEW_MEMORY_MIB=512 ./xew run
 ```
+
+### 在线调节内存
+
+```sh
+XEW_MEMORY_MIB=4096 XEW_IDLE_MEMORY_MIB=768 ./xew start
+./xew memory
+./xew memory 2048
+./xew exec hello
+./xew memory 4096
+./xew stop
+```
+
+`memory` 查询最近确认的容量和借出页数，保持休眠状态。指定 MiB 时调整工作容量，
+以 1 MiB 为单位，范围从 512 到启动上限。常驻实例空闲时以当前工作容量和
+`XEW_IDLE_MEMORY_MIB` 中的较小值为目标。设为 0 可以仅暂停 CPU。
+当空闲内存碎片较多时，实际容量可能高于目标，手动调节会返回 1 并显示实际值。
+有活动命令或 Xsh 会话时不能调整。旧系统镜像缺少配套设备标记时显示 `balloon=off`。
+`loan_pages` 以 4 KiB 页为单位。宿主实际节省的物理内存取决于此前触碰过的页。
 
 XOS 可以并行调度多个进程，也可以把同一进程的多个就绪线程分配到不同核心。
 常驻 `exec` 仍按请求顺序执行，在 Xsh 中可用 `spawn-file` 并发启动多个程序。

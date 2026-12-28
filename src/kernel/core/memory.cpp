@@ -331,6 +331,29 @@ memory_result release_page(u64 physical) {
     release_claim(index);
     return memory_result::none;
 }
+// Reserve a whole aligned MiB from the high end without touching its
+// contents. Ordinary allocation zeroes frames before their next use.
+memory_result lend_free_extent(u64 ceiling, u64* physical) {
+    constexpr u32 pages = 256;
+    constexpr u64 bytes = pages * page_size;
+    if (!physical || free_page_count < 32768 + pages || !allocation_budget(pages))
+        return memory_result::out_of_memory;
+    for (u32 i = bank_count; i; --i) {
+        const auto& b = banks[i - 1];
+        const u64 end = b.begin + u64{b.pages} * page_size;
+        u64 cursor = (end < ceiling ? end : ceiling) & ~(bytes - 1);
+        while (cursor >= b.begin + bytes) {
+            cursor -= bytes;
+            const u32 index = b.index + static_cast<u32>((cursor - b.begin) / page_size);
+            if (find_page_by_usage(index, index + pages, true) != invalid_index) continue;
+            claim(index, pages, false);
+            *physical = cursor;
+            return memory_result::none;
+        }
+    }
+    return memory_result::out_of_memory;
+}
+
 memory_result allocate_kernel_pages(u32 count, u64* physical) {
     return contiguous(count, page_size, supported_physical_address_limit(), false, physical);
 }

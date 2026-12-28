@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 
+import CryptoKit
 import Darwin
 import Foundation
 import Virtualization
@@ -129,6 +130,14 @@ final class instance_files {
         if agent {
             configuration.socketDevices = [VZVirtioSocketDeviceConfiguration()]
             if let console {
+                let marker = paths[0].deletingLastPathComponent().appendingPathComponent("balloon_v1")
+                var info = stat()
+                if lstat(marker.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+                   info.st_size == 32, let expected = try? Data(contentsOf: marker),
+                   let esp = try? Data(contentsOf: paths[0], options: .mappedIfSafe),
+                   expected.elementsEqual(SHA256.hash(data: esp)) {
+                    configuration.memoryBalloonDevices = [VZVirtioTraditionalMemoryBalloonDeviceConfiguration()]
+                }
                 port.attachment = console.attachment
             } else {
                 let log = trace_agent ? FileHandle.standardError : FileHandle(forWritingAtPath: "/dev/null")

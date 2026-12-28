@@ -48,6 +48,12 @@ struct xew_command {
             service.complete(status)
             return status
         }
+        if command == "memory" {
+            guard args.count <= 1, let mib = UInt32(args.first ?? "0"), args.isEmpty || mib >= 512 else {
+                throw xew_error(usage, 2)
+            }
+            return try resident_client.call(managed_instance(), .memory, mib: mib) ?? 1
+        }
         if let action = control_action(rawValue: command), action != .force && action != .perform {
             let force = action == .stop && args == ["--force"]
             guard args.isEmpty || force else { throw xew_error(usage, 2) }

@@ -208,7 +208,7 @@ int main() {
     using namespace xos;
     using tlb::result;
     constexpr u64 physical_base = 0x10000000;
-    constexpr u64 physical_bytes = 32 * 1024 * 1024;
+    constexpr u64 physical_bytes = 160 * 1024 * 1024;
     // Production physical addresses are translated by the test ISA adapter;
     // the host chooses a vacant range, including on native arm64 macOS.
     void* mapping = mmap(nullptr, physical_bytes, PROT_READ | PROT_WRITE,
@@ -222,6 +222,26 @@ int main() {
     info.region_count = 1;
     memory_region region{physical_base, physical_bytes, memory_kind::usable, 0};
     memory_init(info, &region);
+    // The host adapter can address the exact physical frames, including
+    // an occupied high page which must prevent a whole extent loan.
+    constexpr u64 mib = 1ull << 20, top = physical_base + physical_bytes;
+    const auto initial = memory_status().free_pages;
+    u64 pinned = 0, loan = 0, loan_page = 0;
+    assert(allocate_page_in_range(top - page_size, top, &pinned) == memory_result::none);
+    assert(lend_free_extent(top, &loan) == memory_result::none && loan == top - 2 * mib);
+    assert(memory_status().free_pages == initial - 257);
+    assert(allocate_page_in_range(loan, loan + mib, &loan_page) == memory_result::out_of_memory);
+    assert(release_kernel_pages(loan, 256) == memory_result::none);
+    assert(allocate_page_in_range(loan, loan + page_size, &loan_page) == memory_result::none && loan_page == loan);
+    *static_cast<u64*>(physical_pointer(loan_page)) = 0x1122334455667788ull;
+    assert(release_page(loan_page) == memory_result::none);
+    assert(lend_free_extent(top, &loan) == memory_result::none && loan == loan_page);
+    assert(release_kernel_pages(loan, 256) == memory_result::none);
+    assert(allocate_page_in_range(loan, loan + page_size, &loan_page) == memory_result::none);
+    assert(!*static_cast<u64*>(physical_pointer(loan_page)));
+    assert(release_page(loan_page) == memory_result::none && release_page(pinned) == memory_result::none);
+    assert(memory_status().free_pages == initial);
+    std::puts("PASS free extents skip live pages, exclude allocation and return zeroed frames on reuse");
     u64 pdpt = 0, pd = 0;
     assert(allocate_page(&host_active_cr3) == memory_result::none);
     assert(allocate_page(&pdpt) == memory_result::none);

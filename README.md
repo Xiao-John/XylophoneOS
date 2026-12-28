@@ -81,7 +81,8 @@ make clean        # 只删除 build/（含验证产物）
 
 `hello` 输出 `hello from file`。新实例还可以用
 `printf '来自 macOS\n' | ./xew exec -i cat` 把管道内容传给 XOS 程序。
-默认按宿主活动核心数和四分之一内存启动，支持同进程多线程并行。常驻实例空闲 5 秒后自动暂停，收到命令时恢复。
+默认按宿主活动核心数和四分之一内存启动，支持同进程多线程并行。常驻实例空闲 5 秒后通过 Virtio balloon 尝试缩至 512 MiB 再暂停，收到命令时恢复工作容量。
+用 `./xew memory` 查询，`./xew memory 2048` 在线调整至 2 GiB。[客体与宿主实测](docs/reports/xew_balloon/README.md)
 可用 `XEW_CPUS=8 XEW_MEMORY_MIB=4096 ./xew start` 指定八核、4 GiB。
 在 Xsh 中用 `spawn-file` 启动多个进程并行计算。
 想在停机前进入同一台 VM，运行 `./xew attach`。

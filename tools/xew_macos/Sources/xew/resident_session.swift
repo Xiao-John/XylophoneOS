@@ -16,6 +16,11 @@ final class resident_session {
     private var active: control_peer? {
         didSet { schedule_rest() }
     }
+    private var current_mib: UInt32 = 0
+    private var working_mib: UInt32 = 0
+    private var free_before: UInt32 = 0
+    private var free_after: UInt32 = 0
+    private let idle_mib: UInt32
     private let idle_seconds: Int
     private let stop_on_idle: Bool
     private var idle_task: Task<Void, Never>?
@@ -31,6 +36,9 @@ final class resident_session {
         stop_on_idle = action == "stop"
         guard let seconds = Int(environment["XEW_IDLE_SECONDS"] ?? "5"),
               (0...86400).contains(seconds) else { throw xew_error("invalid_config XEW_IDLE_SECONDS=0...86400") }
+        guard let idle = UInt32(environment["XEW_IDLE_MEMORY_MIB"] ?? "512"),
+              idle == 0 || (512...49152).contains(idle) else { throw xew_error("invalid_config XEW_IDLE_MEMORY_MIB") }
+        idle_mib = idle
         idle_seconds = seconds
         console = try resident_console()
         self.instance = instance
@@ -45,6 +53,8 @@ final class resident_session {
     }
 
     func ready(_ session: vm_session) throws {
+        current_mib = session.maximum_mib
+        working_mib = current_mib
         vm = session
         generation = session.session_id
         guard let lock = session.history?.machine, let endpoint = try control_endpoint(instance, locked: lock) else {
@@ -82,6 +92,43 @@ final class resident_session {
         }
     }
 
+    private func memory_status(_ vm: vm_session) -> String {
+        let enabled = !vm.machine.memoryBalloonDevices.isEmpty
+        return "balloon=\(enabled ? "on" : "off") memory_mib=\(current_mib) maximum_mib=\(vm.maximum_mib) working_mib=\(working_mib) loan_pages=\((vm.maximum_mib - current_mib) * 256) free_before=\(free_before) free_after=\(free_after)"
+    }
+
+    private func resize(_ vm: vm_session, _ target: UInt32, then: @escaping () -> Void) {
+        guard target != current_mib else { then(); return }
+        guard let device = vm.machine.memoryBalloonDevices.first as? VZVirtioTraditionalMemoryBalloonDevice else {
+            vm.abort(xew_error("unsupported_profile balloon", 125))
+            return
+        }
+        let pages = (vm.maximum_mib - target) * 256
+        device.targetVirtualMachineMemorySize = UInt64(target) << 20
+        var data = Data()
+        data.put(pages)
+        vm.perform(agent_request(.memory, data)) { [weak self, weak vm] reply, _, _ in
+            guard let self, let vm else { return }
+            guard reply.result == 0, reply.output.count == 12 else {
+                vm.abort(xew_error("balloon unconfirmed", 125))
+                return
+            }
+            let actual: UInt32 = reply.output.number(0)
+            let previous = (vm.maximum_mib - self.current_mib) * 256
+            // A fragmented guest may have fewer aligned free extents than
+            // requested. Deflation must always return the exact target.
+            guard actual == pages || (pages > previous && actual >= previous && actual < pages && actual % 256 == 0) else {
+                vm.abort(xew_error("balloon invalid page count", 125))
+                return
+            }
+            self.current_mib = vm.maximum_mib - actual / 256
+            if actual != pages { device.targetVirtualMachineMemorySize = UInt64(self.current_mib) << 20 }
+            self.free_before = reply.output.number(4)
+            self.free_after = reply.output.number(8)
+            then()
+        }
+    }
+
     private func rest() {
         guard let vm, phase == "running", active == nil, !console.capturing else { return }
         guard !console.pending_input else { schedule_rest(); return }
@@ -92,9 +139,22 @@ final class resident_session {
         }
         guard vm.machine.canPause else { schedule_rest(); return }
         phase = "sleeping"
+        let target = idle_mib == 0 || vm.machine.memoryBalloonDevices.isEmpty ? current_mib : min(current_mib, idle_mib)
+        resize(vm, target) { [weak self, weak vm] in
+            guard let self, let vm, self.phase == "sleeping" else { return }
+            self.pause_idle(vm)
+        }
+    }
+
+    private func pause_idle(_ vm: vm_session) {
         vm.machine.pause { [weak self, weak vm] _ in
             guard let self, let vm, self.phase == "sleeping" else { return }
             self.phase = vm.machine.state == .paused ? "asleep" : "running"
+            if self.phase == "running" {
+                self.phase = "waking"
+                self.restore_working_set(vm)
+                return
+            }
             self.schedule_rest()
             if let (request, peer) = self.waiting {
                 self.waiting = nil
@@ -108,19 +168,29 @@ final class resident_session {
         phase = "waking"
         waiting = (request, client)
         vm.machine.resume { [weak self, weak vm] result in
-            guard let self, let vm, self.phase == "waking", let (next, peer) = self.waiting else { return }
-            self.waiting = nil
-            self.phase = vm.machine.state == .paused ? "asleep" : "running"
+            guard let self, let vm, self.phase == "waking", let (_, peer) = self.waiting else { return }
+            if case .failure(let error) = result {
+                self.waiting = nil
+                self.phase = "asleep"
+                peer.respond(control_reply("virtualization_error \(error_summary(error))", 1))
+                vm.stop_if_ready()
+            } else {
+                self.restore_working_set(vm)
+            }
+        }
+    }
+
+    private func restore_working_set(_ vm: vm_session) {
+        resize(vm, working_mib) { [weak self, weak vm] in
+            guard let self, let vm, self.phase == "waking" else { return }
+            self.phase = "running"
             self.schedule_rest()
             defer { vm.stop_if_ready() }
+            guard let (next, peer) = self.waiting else { return }
+            self.waiting = nil
             guard !peer.closed else { return }
-            if case .failure(let error) = result {
-                peer.respond(control_reply("virtualization_error \(error_summary(error))", 1))
-            } else if next.action == .resume {
-                peer.respond(control_reply(self.description))
-            } else {
-                self.handle(next, peer)
-            }
+            if next.action == .resume { peer.respond(control_reply(self.description)) }
+            else { self.handle(next, peer) }
         }
     }
 
@@ -163,7 +233,7 @@ final class resident_session {
 
     private func handle(_ request: control_request, _ client: control_peer) {
         guard let vm, request.version == 1, request.payload.count <= 65536,
-              request.action == .perform || (request.operation == 0 && request.payload.isEmpty) else {
+              request.action == .perform || ((request.action == .memory || request.operation == 0) && request.payload.isEmpty) else {
             client.respond(control_reply("invalid_config control request", 2))
             return
         }
@@ -172,9 +242,17 @@ final class resident_session {
             return
         }
         if request.action == .status { client.respond(control_reply(description)); return }
+        if request.action == .memory && request.operation == 0 {
+            client.respond(control_reply(memory_status(vm)))
+            return
+        }
         if phase == "sleeping" || phase == "waking" {
             if waiting == nil { waiting = (request, client) }
             else { client.respond(control_reply("busy wake in progress", 1)) }
+            return
+        }
+        if phase == "paused" && request.action == .resume && current_mib != working_mib {
+            wake(request, client, vm)
             return
         }
         if phase == "asleep" {
@@ -199,6 +277,19 @@ final class resident_session {
             return
         }
         switch request.action {
+        case .memory:
+            let target = request.operation
+            guard phase == "running", !console.capturing else { client.respond(control_reply("busy memory", 1)); return }
+            guard !vm.machine.memoryBalloonDevices.isEmpty, target >= 512, target <= vm.maximum_mib else {
+                client.respond(control_reply("invalid_config memory", 1)); return
+            }
+            active = client
+            resize(vm, target) { [weak self, weak vm] in
+                guard let self, let vm else { return }
+                self.working_mib = self.current_mib
+                self.active = nil
+                client.respond(control_reply(self.memory_status(vm), self.current_mib == target ? 0 : 1))
+            }
         case .attach:
             guard phase == "running" else { client.respond(control_reply("invalid_state paused", 1)); return }
             active = client
@@ -213,7 +304,7 @@ final class resident_session {
             }
         case .perform:
             guard phase == "running" else { client.respond(control_reply("invalid_state paused", 1)); return }
-            guard let op = agent_operation(rawValue: request.operation), op != .shutdown, op != .open_console else {
+            guard let op = agent_operation(rawValue: request.operation), op != .shutdown, op != .open_console, op != .memory else {
                 client.respond(control_reply("invalid_config command", 2))
                 return
             }

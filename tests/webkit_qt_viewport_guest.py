@@ -133,6 +133,18 @@ def at_end(frame, width):
                for x in range(24, 200) for y in range(468, 492)) >= 12
 
 
+def preparing(frame):
+    if frame.size != (800, 600) or not near(frame.getpixel((6, 6)), (17, 47, 52)):
+        return False
+    # The loading widget has a paper background and centered text. The
+    # loaded atlas instead has a colored bookmark button at this location.
+    paper = (248, 247, 242)
+    if not all(near(frame.getpixel(point), paper) for point in ((622, 174), (180, 265), (620, 265))):
+        return False
+    return sum(near(frame.getpixel((x, y)), (66, 98, 99))
+               for x in range(330, 470) for y in range(287, 317)) >= 8
+
+
 def exercise(guest, args, report):
     from mobius_guest_frames import capture
 
@@ -160,6 +172,18 @@ def exercise(guest, args, report):
                 return actual, limit
             start = end + 1
 
+    def close_reader():
+        start = len(guest.output)
+        click(guest, 728, 33)
+        outcome = guest.expect_any([b'kind=exited code=0', b'kind=faulted', b'xsh> '], start=start, timeout=60)
+        require(outcome == b'kind=exited code=0', 'Reader did not exit normally')
+        guest.expect_supervisor(start=start, timeout=60)
+        report['after_close'] = resources(guest)
+        require(report['after_close'] == active, 'Qt reader leaked guest resources')
+        stop_graphics(guest, display, compositor)
+        report['after'] = resources(guest)
+        require(report['after'] == baseline, 'Graphics service cleanup differs')
+
     guest.expect(b'xos64> ', timeout=60)
     send_bytes(guest, b'run\r')
     guest.expect_supervisor(trace=True, timeout=60)
@@ -171,6 +195,12 @@ def exercise(guest, args, report):
     report['with_display'] = active
     begin = len(guest.output)
     send_bytes(guest, f'interactium-run {probe_path}\r'.encode())
+    if args.close_loading:
+        guest.expect(b'CLARKE_THREADS budget=16', start=begin, timeout=args.timeout)
+        screenshot('preparing', preparing)
+        close_reader()
+        require(b'CLARKE_VIEW width=' not in guest.output[begin:], 'Page was presented before shutdown')
+        return
     _, limit = event(begin, 696, 0, timeout=args.timeout)
     require(b'CLARKE_THREADS budget=16' in guest.output[begin:],
             'Reader did not select its thread profile before opening Qt')
@@ -215,16 +245,7 @@ def exercise(guest, args, report):
         time.sleep(args.idle_before_close)
     screenshot('expanded', lambda frame: atlas(frame, 696, False))
 
-    start = len(guest.output)
-    click(guest, 728, 33)
-    outcome = guest.expect_any([b'kind=exited code=0', b'kind=faulted', b'xsh> '], start=start, timeout=60)
-    require(outcome == b'kind=exited code=0', 'Reader did not exit normally')
-    guest.expect_supervisor(start=start, timeout=60)
-    report['after_close'] = resources(guest)
-    require(report['after_close'] == active, 'Qt reader leaked guest resources')
-    stop_graphics(guest, display, compositor)
-    report['after'] = resources(guest)
-    require(report['after'] == baseline, 'Graphics service cleanup differs')
+    close_reader()
 
 
 def run(args):
@@ -267,7 +288,7 @@ def run(args):
         require(verify_target(args) == inputs and digest(system_path) == system_digest
                 and digest(image) == iso_digest and digest(Path(__file__)) == report['runner_sha256'],
                 'Qt viewport inputs changed during the guest run')
-        report['status'] = 'passed_offline_viewport'
+        report['status'] = 'passed_loading_close' if args.close_loading else 'passed_offline_viewport'
     finally:
         (args.output / 'report.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
     return report
@@ -283,7 +304,11 @@ def main():
     parser.add_argument('--timeout', type=int, default=600)
     parser.add_argument('--idle-before-close', type=int, default=0,
                         help='leave the page running without input for 0 to 30 seconds before the last scanout')
+    parser.add_argument('--close-loading', action='store_true',
+                        help='close the visible loading window before WebCore presents a frame')
     args = parser.parse_args()
+    if args.close_loading and args.idle_before_close:
+        parser.error('Loading close cannot include a post-render idle period')
     if not 0 <= args.idle_before_close <= 30:
         parser.error('Expected an idle period between 0 and 30 seconds')
     if not 120 <= args.timeout <= 600:

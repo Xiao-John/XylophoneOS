@@ -121,6 +121,17 @@ class scanout_tests(unittest.TestCase):
         def getpixel(self, point):
             return self.colors.get(point, (0, 0, 0))
 
+    def test_loading_needs_centered_label_and_unrendered_page(self):
+        frame = self.samples()
+        self.assertFalse(guest.preparing(frame))
+        for point in ((622, 174), (180, 265), (620, 265)):
+            frame.colors[point] = (248, 247, 242)
+        self.assertFalse(guest.preparing(frame))
+        frame.colors.update({(x, 300): (66, 98, 99) for x in range(390, 410)})
+        self.assertTrue(guest.preparing(frame))
+        frame.colors[622, 174] = (7, 93, 87)
+        self.assertFalse(guest.preparing(frame))
+
     def test_rejects_geometry_alpha_missing_ink_and_stale_state(self):
         frame = self.samples()
         self.assertTrue(guest.atlas(frame, 696, False))

@@ -29,7 +29,17 @@ def pools(guest):
     return state['used'], state['pinned'], state['closing']
 
 
-def read_once(guest, competing=False):
+def completed(guest):
+    data = command(guest, 'files-resources', b'[storage-queue]')
+    assert b'[storage] backend=virtio ' in data and b'ready=1 failed=0' in data
+    queue = re.search(rb'\[storage-queue\].* in_flight=0 .* submitted=(\d+) completed=(\d+) failures=0', data)
+    assert queue and queue[1] == queue[2], data[-500:]
+    return int(queue[2])
+
+
+def read_once(guest, competing=False, measure_queue=False):
+    if measure_queue:
+        initial = completed(guest)
     began = time.monotonic()
     data = command(guest, 'exec-file /reader.elf once', b'kind=exited', timeout=180)
     elapsed = time.monotonic() - began
@@ -39,6 +49,9 @@ def read_once(guest, competing=False):
     if competing:
         assert b'STREAM_PROGRESS' in data[start:end], data[-500:]
     result = {'command_wall_s': round(elapsed, 3)}
+    if measure_queue:
+        result['command_requests'] = completed(guest) - initial
+        assert result['command_requests'] > 0
     if not competing:
         # The background actor can write to the same console between fragments.
         result['read_ns'] = int(re.search(rb'STREAM_PASSED elapsed_ns=(\d+)\r?\n', data)[1])
@@ -63,7 +76,7 @@ def run(guest, report, rounds):
     baseline = resources(guest), pools(guest)
     report.update(before_graphics=before, with_graphics=baseline, samples=[])
     for _ in range(rounds):
-        report['samples'].append(read_once(guest))
+        report['samples'].append(read_once(guest, measure_queue=report['backend'] == 'virtio'))
         assert (resources(guest), pools(guest)) == baseline
     start = len(guest.output)
     data = command(guest, 'spawn-file /reader.elf repeat', b'[loader] started pid=', timeout=90)
@@ -96,18 +109,26 @@ def run(guest, report, rounds):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--system', type=Path, required=True)
+    parser.add_argument('--source', type=Path, default=root)
+    parser.add_argument('--backend', choices=('ata', 'virtio'), default='ata')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cpus', type=int, choices=(1, 4), default=1)
     parser.add_argument('--rounds', type=int, choices=range(1, 11), default=3)
     args = parser.parse_args()
     system = args.system.resolve(strict=True)
     out = args.output.resolve()
-    manifest = bind_system(system)
+    source = args.source.resolve(strict=True)
+    manifest = bind_system(system, source)
+    storage = manifest['storage_backend']
+    expected = {'ata': ('ata_primary_master', 0, 'dma_denied'),
+                'virtio': ('virtio_blk_modern', 49, 'trusted_device_no_iommu')}
+    if (storage['backend'], storage['pci_instance'], storage['dma_remapping']) != expected[args.backend]:
+        raise ValueError('unexpected storage configuration')
     sdk = system / 'sdk'
     fixture = root / 'tests/fixtures/file_semantics/files_read_sweep.cpp'
     inputs = (Path(__file__).resolve(), fixture)
     out.mkdir(parents=True, exist_ok=False)
-    report = {'status': 'failed', 'cpus': args.cpus, 'system_build_id': manifest['build_id'],
+    report = {'status': 'failed', 'cpus': args.cpus, 'system_build_id': manifest['build_id'], 'backend': args.backend,
               'inputs': {str(path.relative_to(root)): sha(path) for path in inputs},
               'system_manifest_sha256': sha(system / 'manifest.json'),
               'sdk_manifest_sha256': sha(sdk / 'manifest.json'), 'iso_sha256': sha(system / 'xos-install.iso')}
@@ -131,14 +152,15 @@ def main():
             transfer(disk, 'import', '/payload.bin', payload)
             transfer(disk, 'import', '/reader.elf', binary)
             report['disk_sha256'] = sha(disk)
-            guest = Guest(system / 'xos-install.iso', 'read', cpus=args.cpus, log_dir=out, work_disk=disk)
+            guest = Guest(system / 'xos-install.iso', 'read', cpus=args.cpus, log_dir=out, work_disk=disk,
+                          work_disk_backend=args.backend)
             try:
                 report['qemu'] = subprocess.check_output([guest.command[0], '--version'], text=True).splitlines()[0]
                 run(guest, report, args.rounds)
             finally:
                 guest.close()
                 report['serial_sha256'] = sha(out / 'read_serial.log')
-        if bind_system(system) != manifest or report['inputs'] != {
+        if bind_system(system, source) != manifest or report['inputs'] != {
                 str(path.relative_to(root)): sha(path) for path in inputs} or sha(binary) != report['elf_sha256']:
             raise ValueError('guest inputs changed during qualification')
         report['status'] = 'passed'

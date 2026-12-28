@@ -15,16 +15,18 @@
   [发行链接优化](reports/mobius_release_1228/README.md)将四份程序总大小缩减 34.22%。
   新一轮同系统 ATA 独占客体对照中，桌面首屏 17.804 → 13.139 秒，
   Notes 首开 28.795 → 21.389 秒。首屏从会话命令算起。
+  [Virtio 等待优化](reports/mobius_io_1228/README.md)后，固定文件首读 13.27 → 1.05 秒，完整桌面与应用启动、注销通过。
 - MWH 已支持限定的 [fork 与套接字继承](work_log/77391719_mwh_fork_unix_sockets.md)、
   [execve](work_log/0395c896_mwh_linux_execve.md)、[glibc posix_spawn](work_log/18682eff_mwh_linux_glibc_posix_spawn.md)。
   Linux [xwud](reports/mwh_x11_xwud_1228/README.md) 和
   [双顶层窗口](reports/mwh_x11_pair_1228/README.md)已在 Interactium 显示。
   [ClientMessage 和关闭协议](work_log/db52e1e2_mwh_x11_private_clientmessage_and_wm_delete_wind.md)通过宿主测试。
-  [单核与四核客体](work_log/d64dd4cc_mwh_xcb_close_guest.md)已用受控桌面验证取消关闭、继续输入、确认退出。Dock 菜单联动待验。
+  [单核与四核客体](work_log/d64dd4cc_mwh_xcb_close_guest.md)已用受控桌面验证取消关闭、继续输入、确认退出。
+  [双窗实测](work_log/666ac46c_mwh_xcb_window_manager_guest.md)覆盖最小化、恢复和关窗后的焦点。Dock 菜单联动待验。
 - [ClarkE 离线整页](work_log/5d30c5cc_clarke_webcore_offline_page_and_qt_viewport.md)完成
   WebCore 静态链接、DOM/CSS、JSC 事件与 Qt 阅读器。三次冷启动共 27 帧，均退出并回收。
   新版另验[正常交互与首帧前关闭](work_log/e2f9a293_clarke_loading_close_guest.md)，两轮均恢复资源基线。
-  [本地图册与帮助页往返](work_log/d19e01e9_clarke_qt_webcore_help_round_trip.md)通过客体 11 帧，取消与失败保留旧页通过宿主测试。
+  [本地图册与帮助页往返](work_log/d19e01e9_clarke_qt_webcore_help_round_trip.md)通过客体 11 帧，[取消加载保留书签](work_log/883e8ece_clarke_guest_cancellation_with_retained_bookmark.md)已在客体通过，失败保留旧页通过宿主测试。
 - [默认 BIOS](reports/x86_runtime_1228/README.md)在 QEMU 11.1.3 通过 79 项。
   [双架构预合流](reports/dual_isa_runtime_1228/README.md)另验直接 EFI、GRUB、BIOS、
   安装及恢复。[XEW](work_log/653a5183_apple_vz_native_files_cold_reads_through_xew.md)
@@ -33,6 +35,7 @@
   [客体组盘](work_log/97097abb_f31_x86_64_bios.md)已用初始内核冷启单核和四核。
   [内核重编及串口重放](work_log/be68bf94_f31.md)已验证 3 个汇编对象和首批 4 个 C++ 单元。
   [入口和物理内存管理](work_log/dc2e24d2_f31_core_kernel_main_and_physical_memory_checkpo.md)将 C++ 进度推进到 6/27。
+  [core 目录完成](work_log/f252fd28_f31_core_completion_and_native_compile_checkpoin.md)后累计 8/27，下一项 tasks.cpp。
 
 ## 2026-12-24 · 开放 PR 组合
 
@@ -624,16 +627,16 @@ Pumpkin 的显式 Linux 配置已接入独立 UID 的代际提供者，实测首
 | 总协调 | 本轮 P0 模块已合并，glibc SDK prerelease 与 R1 公开资产均完成下载核验；维护交付回执及下一轮计划、产品标识、公共 ABI 与 profile 边界。 |
 | P1-A 系统底座 | #434 已交付有界只读观察、普通客户端、proposal 和离线重放的限定资格；接入普通消费者，持久写入依赖 P1-B 与相关 P1-C/E 的授权、预算和恢复契约。 |
 | 运行库 | GNU rtld 独立堆、首线程 TLS 与文件状态交接，范围为 glibc sysdeps 和 D1 私有 loader。另行推进 glibc dash 命令替换与 stock 安装，覆盖 shell、候选构建和应用组合。 |
-| Qt 与浏览器 | Qt Quick v2 已验断网接收与双 Shell，推进 Mobius v2 Widgets 和 Curvive 分发材料。ClarkE [本地 WebCore 页面与 Qt 视口](work_log/5d30c5cc_clarke_webcore_offline_page_and_qt_viewport.md)通过。推进客体内取消、网络提供者与 WebKit2 隔离。[ClarkE 升级计划](plans/clarke_modern_browser_upgrade.md)。 |
+| Qt 与浏览器 | Qt Quick v2 已验断网接收与双 Shell，推进 Mobius v2 Widgets 和 Curvive 分发材料。ClarkE [本地 WebCore 页面与 Qt 视口](work_log/5d30c5cc_clarke_webcore_offline_page_and_qt_viewport.md)通过。推进网络提供者与 WebKit2 隔离。[ClarkE 升级计划](plans/clarke_modern_browser_upgrade.md)。 |
 | 身份 | Pumpkin 私有客户端、监督器与操作者工具负责在线撤销及 Mobius 会话回收。生产凭据、独立代际来源和长期资源归属继续验收。 |
 
 [阶段计划](plans/next_stage.md)
 
 ## 下一步
 
-- 分解桌面装载器读盘与校验耗时，定位 Virtio 档等待。MWH 复验并发负载下的四核 TLB
+- 分解桌面装载器读盘与校验耗时，复测不同负载下的轮询成本。MWH 复验并发负载下的四核 TLB
   等待尾延迟，保留[首次超时与严格复测](work_log/f8063f9d_primary_bios_runtime_and_pinned_qemu_regression.md)。
-- ClarkE 复验客体加载中取消，推进网络提供者。F31 继续在 XOS 内构建剩余 21 个 C++ 单元，
+- ClarkE 推进网络提供者。F31 继续在 XOS 内构建剩余 19 个 C++ 单元，
   核对链接产物并用新内核组盘启动。
 - 后续构建及复验以已核实的 SDK/R1 发布回执选择输入；保持两者 profile、源材料和
   冻结 newlib 回退的明确对应，不替换历史资格。

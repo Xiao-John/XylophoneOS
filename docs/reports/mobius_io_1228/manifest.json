@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "3e37e71edfa1ae7cb8e9046322d5638c14e238fc137a10f3fe83b11cdadeeef4",
+    "ata.json": "6688fb7a288cc7ef0b0d09ae73e6865ed408d2608c5fd1b13524e6380ef87ba7",
+    "ata1.serial.log.gz": "0eb106e508b42b73f379f1529cc9615c481fa2e00745d507799a44b9c7e3632f",
+    "base_ata.serial.log.gz": "94ab78a9a8839427f692868d76a0d420cb93ac3b8cd80deb9349bda7fb99f2da",
+    "base_virtio.serial.log.gz": "14f68078584b7a017fbbe698f81d0901105ec4807227a4b92827960affcc76b2",
+    "both_ata.serial.log.gz": "c608a05428e6245bf1e519d3907f7c999c5a99fe8ee7031017a6e03fde0a5520",
+    "both_virtio.serial.log.gz": "c9332eec49adfefce37b5e4fafbf7d4edc1408d51b8a2b80fde9b4b7185510b2",
+    "files.json": "1495b3c1288bca35e6ef425611b255c7bdc19f6cc5c25162246e0722ebb5fd31",
+    "interrupted.serial.log.gz": "cee5c90067a2c56227228f9f920036591dba27b52120f45c998a6a3f8fb53e15",
+    "normal.json": "26de25991cab0ea554724f0b31fa5ef4487652c70d9681e3d7be4221b7f362a6",
+    "poll_virtio.serial.log.gz": "e3e2575cd419b696793930bbb5e2dd15a922b9959af49d0cd75206492baeaddc",
+    "sanitize.json": "926084aade8f9996b2a8124b7fe8b49fdf23e46e4c1d87a850a738c430ed5d87",
+    "virtio.json": "442b23c4be50272153ba49927f22df841c44dff8d33228bb7bf71d0fff0b6ab1",
+    "virtio1.serial.log.gz": "d4f08008990c8a586cd5cbfc28b58c6ad6c42f10e59bce5a5d76033e1c8eda87"
+  }
+}

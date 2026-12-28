@@ -23,7 +23,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     binary = output / "virtio_block_host"
-    checks = (["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+    checks = (["-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
               if args.sanitize else ["-O2"])
     sources = ["tests/fixtures/ipc_device/virtio_block_host.cpp", "src/user/drivers/virtio_block.cpp",
                "src/user/services/block_backend.cpp", "src/user/services/fatfs_diskio.cpp"]

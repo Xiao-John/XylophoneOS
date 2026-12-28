@@ -2132,8 +2132,12 @@ void handle(const request& in, response& out, client_session& session, u32 sessi
                           : static_cast<UINT>(in.length);
         const u32 remaining = size - position;
         if (wanted > remaining) { wanted = remaining; }
-        const status seek = seek_description(*description, position);
-        if (seek != status::ok) { reply(out, in, seek); break; }
+        // A sequential reader already owns the correct physical cursor.
+        // Compare the shared FIL, since another description may have moved it.
+        if (f_tell(&file_for(*description)) != position) {
+            const status seek = seek_description(*description, position);
+            if (seek != status::ok) { reply(out, in, seek); break; }
+        }
         // reply() clears the buffer, so acknowledge before f_read fills data.
         reply(out, in, status::ok);
         UINT read = 0;

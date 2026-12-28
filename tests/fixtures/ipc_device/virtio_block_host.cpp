@@ -33,6 +33,7 @@ struct model {
     bool claimed = false, closed = false, reject_features = false, refuse_reset = false, refuse_initial_reset = false;
     bool unstable_config = false, deny_claim = false, malformed_dma = false, reset_seen_before_dma = false;
     bool resize_on_notify = false;
+    bool defer_index = false, pending_index = false;
     u32 block_size_on_notify = 0;
     completion next = completion::good;
     const vb::driver* observer = nullptr;
@@ -68,7 +69,7 @@ struct model {
     u8* dma(u64 address, u32 bytes) {
         require(address >= physical && address - physical <= sizeof(memory) &&
                 bytes <= sizeof(memory) - (address - physical), "device DMA bounds");
-        return memory + address - physical;
+        return memory + (address - physical);
     }
     void notify() {
         ++requests;
@@ -116,6 +117,10 @@ struct model {
             next == completion::long_length ? written + 1 : next == completion::short_length ? written - 1 :
             next == completion::zero_length ? 0 : written};
         completions = static_cast<u16>(completions + (next == completion::bad_index ? 2 : 1));
+        if (defer_index) {
+            pending_index = true;
+            return;
+        }
         *reinterpret_cast<u16*>(memory + vb::used_offset + 2) = completions;
     }
     static i64 control(void* context, device_operation op, u64 token, const void* input, u32 bytes, device_output* out) {
@@ -163,7 +168,15 @@ struct model {
         }
         require(false, "no unsafe DMA release or unexpected device operation"); return device_invalid;
     }
-    static u64 now(void* context) { return static_cast<model*>(context)->time; }
+    static u64 now(void* context) {
+        auto& m = *static_cast<model*>(context);
+        // Publish just as the driver checks its deadline after a missed poll.
+        if (m.pending_index) {
+            *reinterpret_cast<u16*>(m.memory + vb::used_offset + 2) = m.completions;
+            m.pending_index = false;
+        }
+        return m.time;
+    }
     static void wait(void* context) { static_cast<model*>(context)->time += 100000000; }
     static u64 read(void* context, u64 address, u32 bytes) {
         auto& m = *static_cast<model*>(context);
@@ -200,7 +213,11 @@ void success_paths() {
                 static_cast<unsigned long long>(m.allocation_bytes), m.allocations);
     require(m.allocations == 1 && m.allocation_bytes == 8192, "one two-page DMA allocation");
     require(driver.open(m.transport()) == device_busy, "duplicate open rejected");
+    m.defer_index = true;
+    const auto before_read = m.time;
     require(driver.read(3, buffer, 8) == 0 && !std::memcmp(buffer, m.disk + 3 * 512, sizeof(buffer)), "read through real ring");
+    require(m.time == before_read && !m.pending_index, "short completion avoids sleeping");
+    m.defer_index = false;
     const auto* descriptors = reinterpret_cast<const vb::descriptor*>(m.memory);
     require(descriptors[0].address == m.physical + vb::header_offset &&
             descriptors[2].address == m.physical + vb::status_offset &&

@@ -301,6 +301,7 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
     observation_.increment(observation_.submitted);
     if (type == 4) observation_.increment(observation_.flush_submitted);
     store(notify_, notify_offset_, 2, 0);
+    bool first_poll = true;
     for (;;) {
         if (!alive()) return fail(device_unknown);
         if (load(common_, 20, 1) != 15) return fail(device_unknown);
@@ -328,6 +329,14 @@ i64 driver::request(u32 type, u64 sector, void* data, u32 count, u64 deadline) {
             return 0;
         }
         if (io_.now(io_.context) >= deadline) return fail(device_unknown);
+        // Short completions can arrive between the first check and a timer
+        // tick. Probe only DMA memory, once per request, then revalidate the
+        // device and descriptor through the normal completion path.
+        if (first_poll) {
+            first_poll = false;
+            for (u32 probe = 0; probe < 16384 && *used_index == used_; ++probe) {}
+            continue;
+        }
         io_.wait(io_.context);
     }
 }

@@ -38,7 +38,6 @@ void create(client& files, const QString& path, const QByteArray& bytes) {
 }
 
 namespace xos::sdk {
-u16 target_elf_machine() { return 62; }
 i64 syscall(u64 number, u64 first, u64 second, u64 third) {
     if (number == 6) return 10;
     if (number == sys_ipc_handles) {

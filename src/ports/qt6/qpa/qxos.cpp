@@ -426,6 +426,15 @@ class window final : public QPlatformWindow {
     xos::u64 nextDrop=0;
     std::unique_ptr<QObject> delivery;
     bool connected=false, visible=false;
+    static void change_focus(QWindow *target) {
+#ifdef XOS_QPA_PINYIN
+        // Qt may commit composition before delivering FocusOut. Discard the
+        // old window's preedit before handing focus to Qt or another process.
+        if (auto *old = QGuiApplication::focusWindow(); old && old != target)
+            QGuiApplication::inputMethod()->reset();
+#endif
+        WSI::handleFocusWindowChanged(target);
+    }
 #ifdef XOS_QPA_WINDOW_CONTROL
     // GUI visibility changes invalidate samples collected before a hide/show.
     std::atomic<unsigned> visibility_epoch{0};
@@ -439,9 +448,9 @@ class window final : public QPlatformWindow {
             if (!visible || visibility_epoch.load() != epoch || stopping.load()) return;
             auto* target = QPlatformWindow::window();
             if (focused) {
-                if (QGuiApplication::focusWindow() != target) WSI::handleFocusWindowChanged(target);
+                if (QGuiApplication::focusWindow() != target) change_focus(target);
             } else {
-                if (QGuiApplication::focusWindow() == target) WSI::handleFocusWindowChanged(nullptr);
+                if (QGuiApplication::focusWindow() == target) change_focus(nullptr);
                 if (target->type() == Qt::Popup) WSI::handleCloseEvent(target);
             }
             std::printf("[qpa-focus] object=%llu active=%u popup=%u\n",
@@ -680,12 +689,12 @@ public:
         visibility_epoch.fetch_add(1);
 #endif
         if(activated || (!v && QGuiApplication::focusWindow()==QPlatformWindow::window()))
-            WSI::handleFocusWindowChanged(activated?QPlatformWindow::window():nullptr);
+            change_focus(activated?QPlatformWindow::window():nullptr);
         WSI::handleExposeEvent(QPlatformWindow::window(),v?QRegion(QRect(QPoint(),geometry().size())):QRegion());
     }
     bool isExposed() const override { return visible; }
     void requestActivateWindow() override {
-        if(visible && !client_->focus(id_)) WSI::handleFocusWindowChanged(QPlatformWindow::window());
+        if(visible && !client_->focus(id_)) change_focus(QPlatformWindow::window());
     }
     xos::i64 flush(const QImage& image,const QRegion& region) {
         using namespace xos;

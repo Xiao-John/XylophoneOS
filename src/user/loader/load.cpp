@@ -68,10 +68,14 @@ public:
         const u64 rounded = (static_cast<u64>(size) + vm_page_size - 1) & ~(vm_page_size - 1);
         const u64 pages = rounded / vm_page_size;
         if (pages == 0 || pages > process_max_pages) { return 0; }
-        process_stats available{};
-        // The extra copy must leave the budget of a full child address space.
-        if (syscall(sys_process_stats, reinterpret_cast<u64>(&available)) != 0 ||
-            available.free_pages <= pages + process_max_pages) { return 0; }
+        // Ordinary launchers can query their own thread and budget records.
+        // Keep enough physical and shared credits for a full child image.
+        thread_stats available{};
+        if (syscall(sys_thread_stats, reinterpret_cast<u64>(&available)) != 0 ||
+            available.header.version != thread_abi_version || available.header.size != sizeof(available) ||
+            available.header.reserved != 0 || available.free_pages <= pages + process_max_pages ||
+            available.process_user_pages > process_max_pages - pages ||
+            !budget_allows_copy(pages)) { return 0; }
         const i64 address = vm_reserve(0, rounded);
         if (address <= 0) { return 0; }
         address_ = static_cast<u64>(address);
@@ -102,6 +106,21 @@ public:
     }
 
 private:
+    // Query the newest inherited domain. These samples do not reserve pages:
+    // VM and child mapping still check every ancestor at admission time.
+    static bool budget_allows_copy(u64 pages) {
+        const u64 self = pid();
+        process_budget_snapshot budget{};
+        if (!self || query_process_budget(self, budget) != 0 ||
+            budget.version != process_budget_version || budget.size != sizeof(budget) ||
+            budget.pid != self || !budget.image_generation) return false;
+        if (!budget.domain_id)
+            return !budget.owner_pid && !budget.flags && !budget.limits.pages && !budget.usage.pages;
+        return budget.owner_pid && budget.flags == process_budget_active &&
+            budget.usage.pages <= budget.limits.pages &&
+            budget.limits.pages - budget.usage.pages >= pages + process_max_pages;
+    }
+
     // The VM continuation can stage at most this many pages in an operation.
     static constexpr u64 vm_batch = 4096 * vm_page_size;
     u64 address_ = 0;

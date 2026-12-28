@@ -2,6 +2,7 @@
 #include <xos/execution.hpp>
 #include <xos/file_abi.hpp>
 #include <xos/sdk.hpp>
+#include <xos/thread_abi.hpp>
 #include <xos/vm_abi.hpp>
 
 #include <algorithm>
@@ -75,6 +76,9 @@ constexpr u8 expected_digest[] = {
 };
 enum class behavior { positioned, legacy, unsupported, eof, premature_eof, malformed,
                       malformed_legacy, later_invalid };
+enum class headroom { normal, unavailable, wrong_version, short_header, nonzero_reserved,
+                      process_full, reserve_failed, commit_failed, no_domain, budget_denied,
+                      budget_tight, budget_overflow, bad_domain, wrong_caller };
 struct service_state {
     behavior mode;
     bool split = false;
@@ -88,7 +92,8 @@ struct service_state {
     u32 maximum_read = 1853;
     bool allow_snapshot = false, reserved = false, committed = false;
     bool fail_unmap_once = false, close_failed = false;
-    u32 allocations = 0, releases = 0;
+    headroom capacity = headroom::normal;
+    u32 queries = 0, reservations = 0, allocations = 0, releases = 0;
     u32 receipt_next = 0;
     file::response response{};
 } service;
@@ -176,10 +181,41 @@ u16 target_elf_machine() { return elf::machine_x86_64; }
 
 i64 syscall(u64 number, u64 first, u64 second, u64 third) {
     switch (number) {
-    case sys_process_stats: {
-        auto& info = *reinterpret_cast<process_stats*>(first);
+    case sys_process_stats:
+        // An ordinary launcher has child construction rights, not global stats.
+        return process_error_denied;
+    case sys_thread_stats: {
+        assert(!second && !third && service.pinned && !service.positioned_reads && !service.sequential_reads);
+        assert(++service.queries == 1);
+        if (service.capacity == headroom::unavailable) return thread_error_unsupported;
+        auto& info = *reinterpret_cast<thread_stats*>(first);
         info = {};
-        info.free_pages = service.allow_snapshot ? process_max_pages + image_pages + 1 : process_max_pages + image_pages;
+        info.header = {thread_abi_version, sizeof(info), 0};
+        if (service.capacity == headroom::wrong_version) ++info.header.version;
+        if (service.capacity == headroom::short_header) --info.header.size;
+        if (service.capacity == headroom::nonzero_reserved) info.header.reserved = 1;
+        info.free_pages = process_max_pages + image_pages + (service.allow_snapshot ? 1 : 0);
+        info.process_user_pages = process_max_pages - image_pages;
+        if (service.capacity == headroom::process_full) ++info.process_user_pages;
+        return 0;
+    }
+    case sys_process_authority: {
+        assert(first == 42 && second == static_cast<u64>(process_authority_mode::budget_query));
+        auto& budget = *reinterpret_cast<process_budget_snapshot*>(third);
+        assert(budget.version == process_budget_version && budget.size == sizeof(budget));
+        assert(!budget.domain_id && !budget.flags && service.queries == 1 && !service.reservations);
+        if (service.capacity == headroom::budget_denied) return process_error_denied;
+        budget.pid = service.capacity == headroom::wrong_caller ? 41 : first;
+        budget.image_generation = 1;
+        if (service.capacity == headroom::no_domain) return 0;
+        budget.domain_id = 3;
+        budget.owner_pid = 22;
+        budget.flags = service.capacity == headroom::bad_domain ? 0 : process_budget_active;
+        budget.usage.pages = process_max_pages - image_pages;
+        budget.limits.pages = budget.usage.pages + image_pages + process_max_pages;
+        if (service.capacity == headroom::budget_tight)
+            budget.limits.pages = budget.usage.pages + 32 + startup_page_count + image_pages;
+        if (service.capacity == headroom::budget_overflow) budget.usage.pages = ~u64{0};
         return 0;
     }
     case sys_vm: {
@@ -188,6 +224,8 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
         const u64 address = reinterpret_cast<u64>(snapshot);
         if (vm.operation == static_cast<u32>(vm_operation::reserve)) {
             assert(!service.reserved && service.allow_snapshot && vm.address == 0);
+            ++service.reservations;
+            if (service.capacity == headroom::reserve_failed) return vm_error_resources;
             ++service.allocations;
             service.reserved = true;
             return static_cast<i64>(address);
@@ -195,11 +233,15 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
         assert(service.reserved && vm.address == address && !service.started);
         if (vm.operation == static_cast<u32>(vm_operation::commit)) {
             assert(!service.committed && vm.protection == static_cast<u32>(vm_protection::read_write));
+            if (service.capacity == headroom::commit_failed) return vm_error_resources;
             service.committed = true;
             return 0;
         }
         assert(vm.operation == static_cast<u32>(vm_operation::unmap));
-        assert(service.committed && service.closes == 1);
+        if (service.capacity == headroom::commit_failed)
+            assert(!service.committed && !service.positioned_reads && !service.sequential_reads);
+        else
+            assert(service.committed && service.closes == 1);
         if (service.fail_unmap_once) {
             service.fail_unmap_once = false;
             return vm_error_busy;
@@ -234,6 +276,8 @@ i64 syscall(u64 number, u64 first, u64 second, u64 third) {
         return 0;
     case sys_process_map: {
         assert(first == child_pid && service.pinned);
+        // A live snapshot uses the same domain as the child being mapped.
+        if (service.capacity == headroom::budget_tight && service.committed) return process_error_resources;
         const auto& page = *reinterpret_cast<const process_page*>(second);
         if (page.address >= process_user_begin && page.address < mapped_end) {
             assert(page.address == process_user_begin + 4096 * service.maps++);
@@ -338,7 +382,7 @@ int main() {
         service.maximum_read = file::response_data_size;
         service.allow_snapshot = true;
         assert(verified(expected) == child_pid && service.started && service.releases == 1);
-        assert(service.receipt_next == image.size());
+        assert(service.queries == 1 && service.receipt_next == image.size());
         if (mode == behavior::positioned) {
             assert(service.positioned_reads == packed_reads && !service.seeks && service.cursor == 313);
         } else {
@@ -350,6 +394,29 @@ int main() {
         service = {mode};
         assert(verified(expected) == child_pid && service.started && !service.allocations);
     }
+    service = {behavior::positioned};
+    service.capacity = headroom::no_domain;
+    service.allow_snapshot = true;
+    service.maximum_read = file::response_data_size;
+    assert(verified(expected) == child_pid && service.started && service.positioned_reads == packed_reads);
+    for (auto capacity : {headroom::budget_tight, headroom::budget_overflow, headroom::bad_domain,
+                         headroom::budget_denied, headroom::wrong_caller,
+                         headroom::unavailable, headroom::wrong_version, headroom::short_header,
+                         headroom::nonzero_reserved, headroom::process_full, headroom::reserve_failed,
+                         headroom::commit_failed}) {
+        service = {behavior::positioned};
+        service.capacity = capacity;
+        service.allow_snapshot = true;
+        service.maximum_read = file::response_data_size;
+        assert(verified(expected) == child_pid && service.started && service.queries == 1);
+        assert(service.reservations == (capacity == headroom::reserve_failed || capacity == headroom::commit_failed));
+        assert(service.allocations == (capacity == headroom::commit_failed));
+        assert(service.positioned_reads == 2 * packed_reads + 2 && service.receipt_next == 0);
+    }
+    service = {behavior::positioned};
+    service.capacity = headroom::commit_failed;
+    service.allow_snapshot = service.fail_unmap_once = true;
+    assert(verified(expected) == vm_error_busy && !service.started && !service.positioned_reads);
     auto changed = expected;
     ++changed.size;
     service = {behavior::positioned};
@@ -373,5 +440,5 @@ int main() {
         service.fail_unmap_once = !fail_close;
         assert(verified(expected) < 0 && !service.started && service.aborted && service.releases == 1);
     }
-    std::puts("PASS loader positioned reads, packed verified snapshots, pressure fallback, pin and VM recovery");
+    std::puts("PASS loader positioned reads, ordinary launcher snapshots, capacity fallback, pin and VM recovery");
 }

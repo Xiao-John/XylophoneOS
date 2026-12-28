@@ -15,7 +15,8 @@ from mwh_linux_initramfs import newc
 
 root = Path(__file__).resolve().parents[1]
 modes = ('raw', 'glibc', 'pipe', 'stream', 'seqpacket', 'rights', 'status', 'memory', 'fault',
-         'exec_child', 'exec_chain', 'exec_errors', 'exec_shared', 'long')
+         'exec_child', 'exec_chain', 'exec_errors', 'exec_shared', 'spawn', 'spawn_actions',
+         'spawn_errors', 'spawn_view', 'long')
 kernel_sha = 'f429529f3a54a26a737f8ff8d4087702e88218fe906da91fdc80c76a225ae31b'
 busybox_sha = '3651ed178198a66aeae5a7eb10d41aa5525efd14659343eb53c00fa77a087ca5'
 runtime_files = ('bin/true', 'lib64/ld-linux-x86-64.so.2', 'lib/x86_64-linux-gnu/libc.so.6')

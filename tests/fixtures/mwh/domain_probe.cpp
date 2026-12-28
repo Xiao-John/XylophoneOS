@@ -322,6 +322,7 @@ static void live_vm_record(const char (&label)[n], const i64 (&fields)[count]) {
 #include "shared_pages_broker.hpp"
 #include "controlled_processes_broker.hpp"
 #include "controlled_images_broker.hpp"
+#include "controlled_views_broker.hpp"
 // The parent runs only userspace instructions between its initial clone trap
 // and final exit. A separately trapped child authenticates every VM operation.
 static int live_vm_broker(u64 binding,const char* mode) {
@@ -630,6 +631,7 @@ static int broker(const char* mode) {
     }
     if(!strncmp(mode,"process_",8))return controlled_processes::broker(binding,mode);
     if (!strncmp(mode, "image_", 6)) return controlled_images::broker(binding, mode);
+    if (!strncmp(mode, "view_", 5)) return controlled_views::serve(binding, mode);
     if(!strncmp(mode,"shared_pages",12))return shared_pages::broker(binding,mode);
     if(!strcmp(mode,"context_frames"))return frame_broker(binding);
     if(!strncmp(mode,"word_",5))return word_broker(binding,mode);
@@ -746,10 +748,11 @@ static i64 bind_target(u64 target,void* context) {
     auto request=ed::make_request(ed::operation::bind);
     request.target_pid=target; request.broker_pid=s.broker; request.timeout_ns=!strcmp(s.mode,"timeout")?100000000ull:3000000000ull;
     if(!strncmp(s.mode,"contexts",8) || !strncmp(s.mode,"word_",5) || !strncmp(s.mode,"live_vm",7) || !strcmp(s.mode,"context_frames")) {request.flags=ed::bind_contexts;request.length=3;request.timeout_ns=!strcmp(s.mode,"contexts_timeout")?1000000000ull:10000000000ull;}
-    if (!strncmp(s.mode, "process_", 8) || !strncmp(s.mode, "image_", 6)) {
+    if (!strncmp(s.mode, "process_", 8) || !strncmp(s.mode, "image_", 6) || !strncmp(s.mode, "view_", 5)) {
         request.flags = ed::bind_contexts;
         request.length = 2;
         request.timeout_ns = !strcmp(s.mode, "process_timeout") ? 1000000000ull : 10000000000ull;
+        if (!strncmp(s.mode, "view_", 5)) request.timeout_ns = ed::timeout_limit_ns;
     }
     i64 bound=ed::invoke(request); check(bound>0,"bind"); s.binding=bound;
     check(sdk::syscall(sys_process_start,target,0)==process_error_state,"start requires confirmation");
@@ -783,6 +786,8 @@ static i64 bind_target(u64 target,void* context) {
         s.reserved_child = controlled_processes::reserve(s.broker, s.binding, s.send, s.ack);
     if (!strncmp(s.mode, "image_", 6))
         s.reserved_child = controlled_images::stage(s.broker, s.binding, s.send, s.ack, s.mode);
+    if (!strncmp(s.mode, "view_", 5))
+        s.reserved_child = controlled_views::reserve_view(s.broker, s.binding, s.send, s.ack);
     return 0;
 }
 static void run_one(const char* path,const char* mode) {
@@ -807,6 +812,11 @@ static void run_one(const char* path,const char* mode) {
         check(target > 0, "image original target");
         expect_kill = !strcmp(mode, "image_broker_exit");
         controlled_images::controller(s.reserved_child, s.send, s.ack, mode);
+    }
+    if (!strncmp(mode, "view_", 5)) {
+        check(target > 0, "view start target");
+        expect_kill = !strcmp(mode, "view_broker_exit") || !strcmp(mode, "view_parent_revoke");
+        if (!expect_kill) controlled_views::watch(s.broker, s.binding, s.reserved_child, s.send, s.ack);
     }
     if (!strncmp(mode, "process_", 8)) {
         check(target > 0, "process start target");

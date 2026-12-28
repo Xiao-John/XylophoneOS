@@ -58,6 +58,15 @@ SDK 通过 `available_images` 校验 sys128 op38 的 v10/224 字节回执。
 与亲子关系并消费原 token。拒绝时旧映像仍可恢复执行。阶段目标的预算、
 提交和撤销条件见[映像契约](contracts/mwh_controlled_images.md)。
 
+## F13-D4 受控进程页视图
+
+SDK 通过 `available_process_views` 校验 sys128 op40 的 v11/240 字节回执。
+控制者按受控进程契约预留空白子目标。代理确认后以父 token、子绑定和
+16 字节对齐的用户栈顶调用 op41。每批至多接入 16 个现驻页，两个页表
+各自持有引用。子从新栈返回零，父 token 留在代理手中，可接入 op28 等待，
+在子换图或退出后由 op25 唤回。页权限、批间撤销及适用范围见
+[页视图契约](contracts/mwh_controlled_process_views.md)。
+
 ## F09 设备认领扩展
 
 `xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。

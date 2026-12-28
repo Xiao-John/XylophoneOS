@@ -185,6 +185,7 @@ static int scope(void) {
 #include "process_lifetime.h"
 #include "process_sockets.h"
 #include "process_exec.h"
+#include "process_spawn.h"
 
 int main(int argc, char **argv, char **envp) {
     if (argc == 1 && !*argv[0] && !*envp && getauxval(at_execfn) &&
@@ -192,9 +193,18 @@ int main(int argc, char **argv, char **envp) {
         return !mark("MWH_PROCESS_EXEC_LIMITS_PASS\n");
     if (argc >= 2 && !strcmp(argv[1], "new_child")) return exec_new_child(argc, argv, envp);
     if (argc >= 2 && !strcmp(argv[1], "new_shared")) return exec_new_shared(argc, argv);
+    if (argc >= 2 && !strcmp(argv[1], "spawned_actions")) return spawned_actions(argc, argv, envp);
     if (argc >= 2 && (!strcmp(argv[1], "chain_one") || !strcmp(argv[1], "chain_two")))
         return exec_next(argc, argv, envp);
     if (argc != 2) return 2;
+    if (!strcmp(argv[1], "exit_127")) return 127;
+    if (!strcmp(argv[1], "spawn")) return spawn_basic();
+    if (!strcmp(argv[1], "spawn_actions")) return spawn_actions();
+    if (!strcmp(argv[1], "spawn_errors")) return spawn_errors();
+    if (!strcmp(argv[1], "spawn_view")) return spawn_view();
+    if (!strcmp(argv[1], "spawn_scope")) return spawn_scope();
+    if (!strcmp(argv[1], "spawn_busy")) return spawn_busy();
+    if (!strcmp(argv[1], "spawn_old")) return spawn_old();
     if (!strcmp(argv[1], "exec_child")) return exec_child();
     if (!strcmp(argv[1], "exec_chain")) return exec_chain();
     if (!strcmp(argv[1], "exec_errors")) return exec_errors();

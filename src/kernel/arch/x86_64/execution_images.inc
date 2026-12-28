@@ -58,6 +58,7 @@ domain::result domain_process_replace(execution_binding& source, process_record&
     target.initial_stack = entry.stack;
     target.startup = entry.startup;
     target.heap_break = process_heap_begin;
+    domains.detach_view(source);
     source.target_generation = ++target.image_generation;
     source.published_token = 0;
     thread.thread_pointer = thread.tls_begin = thread.tls_end = 0;

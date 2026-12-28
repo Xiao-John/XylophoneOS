@@ -1,4 +1,4 @@
-# MWH Linux 进程、execve 与 wait4
+# MWH Linux 进程、posix_spawn、execve 与 wait4
 
 F13-D2 给 x86-64 Linux 动态程序提供单线程主进程的 fork、glibc fork 和 wait4。
 每次启动对应一个 PID 命名空间。它依赖 [F13-D1 受控进程](mwh_controlled_processes.md)
@@ -12,6 +12,7 @@ F13-D2 给 x86-64 Linux 动态程序提供单线程主进程的 fork、glibc for
 | --- | --- |
 | fork (57) | 从已交付的系统调用创建一个私有快照。父进程取得正 Linux PID，子进程取得 0 |
 | clone (56) 进程形式 | 退出信号 SIGCHLD，栈参数为零，允许 CHILD_SETTID 和 CHILD_CLEARTID。Ubuntu glibc 2.35 的 fork 使用 0x1200011 |
+| clone (56) 启动助手 | 精确接受 0x4111 和独立子栈，供 glibc posix_spawn 使用。要求 [F13-D4 页视图](mwh_controlled_process_views.md) 的 v11 回执 |
 | clone (56) 线程形式 | 见[线程契约](mwh_linux_threads.md)。存在未回收子进程时暂停创建工作线程 |
 | execve (59) | 初始进程或直接子进程的唯一存活主线程，使用私有根内绝对路径、argv 和 envp。要求 [F13-D3 映像替换](mwh_controlled_images.md) 的 v10 回执 |
 | getpid、gettid、getppid | 初始 PID 和主 TID 均为 1，父 PID 为 0。每个直接子进程的主 TID 等于自身 PID，父 PID 为 1 |
@@ -25,8 +26,8 @@ prlimit64 查询限当前进程。kill、tkill 与 tgkill 限当前进程及自�
 凭据，子进程自行创建的端点返回子进程凭据。
 
 仅根进程的唯一存活主线程在处理函数之外可创建子进程。要求 SIGCHLD 默认处置、
-未屏蔽且未设置 SA_NOCLDWAIT。存在子进程时拒绝把 SIGCHLD 设为非默认、开启
-SA_NOCLDWAIT 或用 rt_sigprocmask 阻塞它。子进程有自己的信号动作、掩码和
+未设置 SA_NOCLDWAIT。fork 还要求 SIGCHLD 未屏蔽。存在子进程时拒绝把
+SIGCHLD 设为非默认、开启 SA_NOCLDWAIT 或新屏蔽 SIGCHLD。子进程有自己的信号动作、掩码和
 备用信号栈，初始值从父调用线程继承。待处理队列、投递目标、活动帧与 robust
 头从空状态开始。子进程通过自己的首个系统调用绑定原生 TID。
 
@@ -55,6 +56,36 @@ op36，结束后以比较交换恢复父字。失败时撤销预留、关闭临�
 半关闭状态及排队的 SCM_RIGHTS。一个进程的 I/O 或退出释放最后引用时，
 broker 在各进程自己的描述符表中复查就绪条件，以 op25 捕获已停驻的等待。
 处理完成再释放独立的阻塞引用。
+
+## posix_spawn
+
+锁定的 Ubuntu glibc 2.35 先尝试 clone3 (435)，收到 ENOSYS 后使用 clone (56)
+和 CLONE_VM | CLONE_VFORK | SIGCHLD。启动助手要求当前无未回收子进程，子栈
+顶在用户范围内并按 16 字节对齐。调用方可在创建期间临时屏蔽信号，恢复先前
+已含 SIGCHLD 的掩码时允许保留该位。未发现 v11 返回 ENOSYS，栈顶为空、
+未对齐或超出范围返回 EINVAL，栈顶下方不可写返回 EFAULT。
+
+这里的错误码指 clone 系统调用的结果。锁定的 glibc 在创建前失败时由
+`__clone` 把正错误码存入 errno 并返回 −1，posix_spawn 对该返回值取负，
+因此库函数实际返回 1。该现象与创建成功后由子助手写回文件或换图错误的
+路径分开核对。
+
+broker 按 fork 的描述符与资源规则准备独立子进程。op41 让两进程各自的页表
+引用同一组现驻页。子进程从指定栈收到零返回值。父线程停在原 token 上，
+代理在处理任何子事件之前先用 op28 令父线程无限期停驻。子进程的 op39
+成功提交，或子绑定退休且本地资源清理完成，才由 op25 捕获父线程。只在取得
+该线程的新期限等待事件后返回正 Linux PID。父进程仍须用 wait4 领取状态。
+若执行前的文件动作或 execve 失败，glibc 助手把 errno 写入父可见的内存，
+退出 127，随后父 glibc 领取这个子结果并返回错误。换图成功的目标自行退出
+127 时，posix_spawn 返回成功，程序通过 wait4 观察到 127。
+
+助手换图前允许 close、dup2、fcntl、openat、rt_sigaction、rt_sigprocmask、
+getpid、getppid、gettid、prlimit64、execve、exit 和 exit_group，均沿用原
+参数范围。其余系统调用返回 EOPNOTSUPP，包括 mmap、mprotect、munmap 和
+嵌套 fork。文件动作使用独立的槽表，close 不改父表，dup2 的同号动作由
+glibc 通过 fcntl 清除 FD_CLOEXEC，共享的打开文件描述仍在父子间传递偏移、
+计数和队列。换图后的程序恢复常规 Linux 代理路径。该范围只覆盖受限启动
+助手所需的共享现驻页，后续不提供一般 CLONE_VM 线程组的共同映射操作。
 
 ## execve
 
@@ -116,7 +147,7 @@ SIGILL，17 映射 SIGBUS，其余映射 SIGSEGV。当前处理终止状态，�
 不支持的 SIGCHLD 策略和继承显示套接字、epoll、memfd 或共享页返回 EOPNOTSUPP。
 套接字附件中仍持有 memfd 的情形也在预检中拒绝。跨进程传递范围和解除共享
 后的行为见[附件契约](mwh_linux_descriptors.md#消息身份与-scm_rights)。
-不支持的 wait 标志、进程 clone 的非空栈或额外标志返回 EINVAL。
+不支持的 wait 标志、私有快照 clone 的非空栈或额外标志返回 EINVAL。
 多线程 execve、共享映射跨进程继承、多线程 fork、完整 SIGCHLD 投递和进程组
 仍需独立设计与客体验收。
 

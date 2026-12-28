@@ -8,6 +8,7 @@
 #include "linux_poll.hpp"
 #include "linux_futex_op.hpp"
 #include "linux_signal_frame.hpp"
+#include "linux_spawn.hpp"
 #include <xos/process_abi.hpp>
 #include <xos/thread_abi.hpp>
 
@@ -1052,12 +1053,12 @@ void select_linux_process(u32 index, bool has_children) {
     group = &groups[index];
     group->has_children = has_children;
 }
-i64 prepare_linux_process(const ed::event& event) {
+i64 prepare_linux_process(const ed::event& event, bool spawn) {
     // Forking requires a quiescent leader and the default SIGCHLD policy.
     // No user handler may observe the temporary CHILD_SETTID publication.
     if (threads.index || threads[0].native_tid != event.target_tid || threads[0].signal_depth ||
         group->actions[16].handler || (group->actions[16].flags & 2) ||
-        (threads[0].signal_mask & signal_bit(17))) return -95;
+        (!spawn && (threads[0].signal_mask & signal_bit(17)))) return -95;
     for (const auto& thread : threads)
         if (&thread != &threads[0] && thread.native_tid) return -95;
     return next_tid <= 0x3fffffff ? static_cast<i64>(next_tid) : -11;
@@ -1346,7 +1347,8 @@ thread_result linux_signal_on_interrupt(u64 binding, const execution_domain::eve
     return {thread_action::consumed, 0, delivery.retired};
 }
 
-thread_result linux_thread_call(u64 binding, const execution_domain::event& event, target_copy copy) {
+thread_result linux_thread_call(u64 binding, const execution_domain::event& event, target_copy copy,
+                                bool spawn_helper) {
     if (!group->binding) {
         group->binding = binding;
         threads[0].native_tid = event.target_tid;
@@ -1365,6 +1367,9 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
     if (thread->epoll.queue && !drop_epoll_wait(*thread)) return fatal();
     thread->delay = {};
     if (expired_wait) reconsider_process_signal_targets(binding, thread->native_tid, thread);
+    // Even a refused first syscall must associate the child with its
+    // native TID so the common signal and return path can deliver errno.
+    if (spawn_helper && !spawn_helper_call(event.number)) return reply(-95);
     const auto* args = event.arguments;
     switch (event.number) {
     case 0: case 1: case 19: case 20: case 44: case 45: case 46: case 47:
@@ -1409,7 +1414,7 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         return reply(copy(args[4], &length, sizeof(length), true) == sizeof(length) ? 0 : -14);
     }
     case 56:
-        if ((args[0] & 255) == 17 && !(args[0] & clone_vm))
+        if (spawn_clone(event.number, args) || ((args[0] & 255) == 17 && !(args[0] & clone_vm)))
             return {thread_action::unhandled, 0};
         if (threads.index || group->has_children) return reply(-95);
         return clone_context(binding, event, *thread);
@@ -1457,7 +1462,10 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
         if (args[2] && copy(args[2], &thread->signal_mask, sizeof(thread->signal_mask), true) !=
                            sizeof(thread->signal_mask)) return reply(-14);
         if (args[1]) {
-            if (group->has_children && args[0] != 1 && (requested & signal_bit(17))) return reply(-95);
+            // The spawn helper blocks every signal across clone. Restoring
+            // a pre-existing SIGCHLD block must still restore the other bits.
+            if (group->has_children && args[0] != 1 &&
+                (requested & ~thread->signal_mask & signal_bit(17))) return reply(-95);
             if (args[0] == 0) thread->signal_mask |= requested;
             else if (args[0] == 1) thread->signal_mask &= ~requested;
             else thread->signal_mask = requested;

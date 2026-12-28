@@ -33,6 +33,11 @@ HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖
   套接字，独立维护私有映射与 FD 表。初始进程或直接子进程的唯一存活主线程
   可在信号处理函数外使用 execve (59) 执行私有根内绝对路径的动态 ET_DYN。
   未取得 F13-D3 v10 完整回执时，execve 返回 ENOSYS。
+- [F13-D4 页视图](mwh_controlled_process_views.md)协商 v11 后，单主线程且没有待回收
+  子进程时，支持 glibc [posix_spawn](mwh_linux_processes.md#posix_spawn) 使用的
+  精确 `clone(0x4111)` 与独立子栈。子助手继承现驻页视图，父调用等到助手
+  完成换图或退出才恢复。换图前只允许约定的文件动作、信号设置、查询、
+  换图和退出，拒绝修改地址映射。通用 CLONE_VM 和多线程派生另行处理。
 - Linux read/pread、write/writev、close、fstat、lseek、openat 的只读绝对路径、
   newfstatat 的 AT_EMPTY_PATH 子集，access、uname、PID/TID、prlimit 查询和 getrandom。
   普通输出分别使用继承的 stdout/stderr，内部确认使用独立管道引用。

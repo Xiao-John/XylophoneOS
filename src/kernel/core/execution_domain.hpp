@@ -28,7 +28,11 @@ struct execution_binding {
     // constructor changes. Only a populated image stage may replace a target.
     bool confirmed, multiple_contexts, process_child, image_stage;
     // Only a reserved child owns a cursor. Identities survive slot reuse.
-    u64 clone_source = 0, clone_token = 0, copy_cursor = 0;
+    // A nonzero stack selects a page view. A private copy always uses zero.
+    u64 clone_source = 0, clone_token = 0, copy_cursor = 0, view_stack = 0;
+    // Only published views link both live bindings. Each page table owns
+    // its references separately, even when the peer has already retired.
+    u64 view_peer = 0;
     u64 published_token = 0;
     // A published process child may block its single main context while
     // the broker services its parent. This never admits a second context.
@@ -72,6 +76,12 @@ struct execution_bindings {
     execution_binding* copying_from(u64 binding) {
         for (auto& item : slots) if (item.id && item.clone_source == binding) return &item;
         return nullptr;
+    }
+    void detach_view(execution_binding& binding) {
+        if (!binding.view_peer) return;
+        auto* peer = find(binding.view_peer);
+        if (peer && peer->view_peer == binding.id) peer->view_peer = 0;
+        binding.view_peer = 0;
     }
     bool process_child(u64 pid) {
         const auto* item = target(pid);

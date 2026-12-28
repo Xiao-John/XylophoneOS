@@ -5,6 +5,7 @@
 #include "linux_display.hpp"
 #include "linux_identity.hpp"
 #include "linux_processes.hpp"
+#include "linux_spawn.hpp"
 #include "linux_threads.hpp"
 #include <string.h>
 #include <xos/interactium_client.hpp>
@@ -54,7 +55,8 @@ struct process_slot {
 };
 static process_slot processes[linux_process_limit];
 static process_slot* active = processes;
-static bool processes_available, images_available;
+static bool processes_available, images_available, process_views_available;
+static linux_spawn_wait spawn_wait;
 static bool has_children() {
     for (u32 i = 1; i < linux_process_limit; ++i)
         if (processes[i].pid) return true;
@@ -678,8 +680,10 @@ static i64 reserve_child(process_slot& child) {
     child.target = reply.target;
     return ed::invoke(ed::make_request(ed::operation::confirm, child.binding)) ? -4096 : 0;
 }
-static i64 clone_child(process_slot& child, const linux_fork_options& options, u32 pid) {
-    auto clone = ed::make_request(ed::operation::process_clone, active->binding, event.token);
+static i64 clone_child(process_slot& child, const linux_fork_options& options, u32 pid, u64 view_stack) {
+    auto clone = ed::make_request(view_stack ? ed::operation::process_view : ed::operation::process_clone,
+                                  active->binding, event.token);
+    clone.address = view_stack;
     clone.value = child.binding;
     // The only runnable caller is trapped and all pages are private. Stage
     // glibc's child TID in its TLS word before the snapshot and restore the
@@ -703,16 +707,20 @@ static i64 clone_child(process_slot& child, const linux_fork_options& options, u
         word.value = static_cast<u64>(previous);
         if (ed::invoke(word) != pid) return -4096;
     }
+    if (view_stack && result == static_cast<i64>(ed::result::address)) return -14;
     if (result == static_cast<i64>(ed::result::resources)) return -11;
     if (result == static_cast<i64>(ed::result::state)) return -95;
     return result == static_cast<i64>(child.target) ? 0 : -4096;
 }
-static i64 fork_process() {
+static i64 fork_process(bool view) {
     if (!processes_available) return -38;
     linux_fork_options options{};
-    const auto error = decode_linux_fork(event.number, event.arguments, options);
-    if (error) return error;
-    const auto pid = prepare_linux_process(event);
+    if (view) {
+        if (!process_views_available) return -38;
+        if (!spawn_stack_valid(event.arguments[1])) return -22;
+        if (spawn_wait.child_pid || has_children()) return -95;
+    } else if (const auto error = decode_linux_fork(event.number, event.arguments, options)) return error;
+    const auto pid = prepare_linux_process(event, view);
     if (pid < 0) return pid;
     for (u32 i = 0; i < active->page_count; ++i)
         if (active->pages[i].memory_slot) return -95;
@@ -729,7 +737,7 @@ static i64 fork_process() {
         if (!child.ensure_pages(active->page_count)) result = -12;
     }
     if (!result) result = reserve_child(child);
-    if (!result) result = clone_child(child, options, static_cast<u32>(pid));
+    if (!result) result = clone_child(child, options, static_cast<u32>(pid), view ? event.arguments[1] : 0);
     if (result) {
         if (child.binding) {
             const auto revoke = ed::invoke(ed::make_request(ed::operation::revoke, child.binding));
@@ -750,6 +758,37 @@ static i64 fork_process() {
     inherit_linux_process(index, child.binding, options.clear_tid ? options.child_tid : 0);
     diagnostic("MWH_FORK_PID ", pid);
     return pid;
+}
+static thread_result create_process() {
+    const bool view = spawn_clone(event.number, event.arguments);
+    const i64 pid = fork_process(view);
+    if (!view || pid <= 0) return {thread_action::reply, pid};
+    // The child may already be at its first trap. No child event is
+    // dispatched before the sole parent thread enters this indefinite wait.
+    auto park = ed::make_request(ed::operation::context_delay, active->binding, event.token);
+    park.timeout_ns = ed::deadline_infinite;
+    if (ed::invoke(park)) return {thread_action::fatal, 0};
+    spawn_wait = {event.target_tid, static_cast<u32>(pid), false};
+    diagnostic("MWH_VIEW_BEGIN ", pid);
+    return {thread_action::consumed, 0};
+}
+static bool release_spawn(u32 pid, bool replaced) {
+    if (!spawn_wait.holds(pid)) return true;
+    auto wake = ed::make_request(ed::operation::context_interrupt, processes[0].binding);
+    wake.value = spawn_wait.parent_tid;
+    if (ed::invoke(wake)) return false;
+    spawn_wait.released = true;
+    diagnostic(replaced ? "MWH_VIEW_EXEC " : "MWH_VIEW_EXIT ", pid);
+    return true;
+}
+static bool resume_spawn(ed::event_kind kind) {
+    if (kind != ed::event_kind::deadline_wait || !spawn_wait.can_resume(event.target_tid)) return false;
+    auto complete = ed::make_request(ed::operation::complete, active->binding, event.token);
+    complete.value = spawn_wait.child_pid;
+    if (ed::invoke(complete)) return false;
+    diagnostic("MWH_VIEW_RESUME ", spawn_wait.child_pid);
+    spawn_wait = {};
+    return true;
 }
 // Both first launch and replacement use this exact page layout. Capacity
 // must be committed before the irreversible kernel operation. Validation
@@ -841,6 +880,7 @@ static thread_result replace_image() {
     linux_image_replaced();
     diagnostic("MWH_EXEC_PID ", active->pid);
     diagnostic("MWH_EXEC_GENERATION ", static_cast<i64>(active->expected_generation));
+    if (!release_spawn(active->pid, true)) return failed;
     return {thread_action::consumed, 0};
 }
 static bool release_process(u32 index) {
@@ -947,10 +987,10 @@ static bool service_syscall() {
     if (event.number == 9)
         diagnostic("MWH_MMAP_FLAGS ", event.arguments[3]);
     auto complete = ed::make_request(ed::operation::complete, active->binding, event.token);
-    auto handled = linux_thread_call(active->binding, event, copy);
+    auto handled = linux_thread_call(active->binding, event, copy, spawn_wait.holds(active->pid));
     if (handled.action == thread_action::unhandled) {
         if (event.number == 56 || event.number == 57)
-            handled = {thread_action::reply, fork_process()};
+            handled = create_process();
         else if (event.number == 59) handled = replace_image();
         else if (event.number == 61) handled = wait_process();
     }
@@ -1031,6 +1071,7 @@ static step service_process(bool async_signals, u64& deadline) {
         active->expected_tid = active->expected_generation = 0;
     }
     if (kind == ed::event_kind::syscall) return service_syscall() ? step::progress : step::failed;
+    if (active == processes && spawn_wait.child_pid) return resume_spawn(kind) ? step::progress : step::failed;
     if (active == processes && waiting.tid) return retry_wait(kind) ? step::progress : step::failed;
     const auto signal = linux_signal_on_interrupt(active->binding, event, kind, copy);
     return signal.action == thread_action::consumed && !descriptors.backing_failed() ? step::progress : step::failed;
@@ -1101,6 +1142,8 @@ int broker_main() {
     processes_available = deadlines && ed::available_processes(process_info);
     ed::information_images image_info{};
     images_available = processes_available && ed::available_images(image_info);
+    ed::information_process_views view_info{};
+    process_views_available = images_available && ed::available_process_views(view_info);
     ed::information_updates update_info{};
     configure_linux_word_updates(blocking_activity && ed::available_updates(update_info));
     ed::information_shared_pages page_info{};
@@ -1122,7 +1165,7 @@ int broker_main() {
             }
             if (result == step::retired) {
                 if (!i) { done = true; break; }
-                if (!release_process(i)) { status = 125; break; }
+                if (!release_process(i) || !release_spawn(processes[i].pid, false)) { status = 125; break; }
             }
             progress = true;
             if (!service_peers(i)) { status = 125; break; }

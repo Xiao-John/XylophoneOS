@@ -32,6 +32,7 @@ domain::result domain_process_wait(process_record& parent, const domain::request
 i64 domain_process_clone(execution_binding& source, process_record& parent, thread_record& thread,
                          const interrupt_frame& saved, const domain::request& request) {
     using result = domain::result;
+    const bool view = request.action == domain::operation::process_view;
     auto* destination = domains.find(request.value);
     if (!destination) return static_cast<i64>(result::stale);
     if (destination->controller != source.controller || destination->controller_generation != source.controller_generation ||
@@ -41,14 +42,15 @@ i64 domain_process_clone(execution_binding& source, process_record& parent, thre
     if (!child || child->image_generation != destination->target_generation) return static_cast<i64>(result::stale);
     if (!destination->process_child || destination->image_stage || !destination->confirmed || child->state != task_state::building ||
         child->closing || child->parent != source.controller || child->budget_mask != parent.budget_mask ||
-        !child->completion_slot || source.published_token == request.token)
+        !child->completion_slot || source.published_token == request.token || source.view_peer)
         return static_cast<i64>(result::state);
     auto& completion = completions[child->completion_slot - 1];
     if (!completion.used || completion.published || completion.ready || completion.parent != source.controller ||
         completion.status.pid != child->pid) return static_cast<i64>(result::state);
     auto* staging = domains.copying_from(source.id);
     if (staging || destination->clone_source) {
-        if (staging != destination || destination->clone_token != request.token)
+        if (staging != destination || destination->clone_token != request.token ||
+            destination->view_stack != request.address)
             return static_cast<i64>(result::state);
     } else {
         if (!thread.main || &thread != &main_thread(&parent) || parent.continuation.active() ||
@@ -65,11 +67,17 @@ i64 domain_process_clone(execution_binding& source, process_record& parent, thre
         if (!domain_return_valid(&parent, saved) ||
             (thread.thread_pointer && !domain_pointer_valid(&parent, thread.thread_pointer)))
             return static_cast<i64>(result::address);
+        if (view && ((request.address & (domain::view_stack_alignment - 1)) ||
+                     request.address < process_user_begin + domain::view_stack_alignment ||
+                     !space_range_ok(parent.cr3, request.address - domain::view_stack_alignment,
+                                     domain::view_stack_alignment, true)))
+            return static_cast<i64>(result::address);
         if (parent.fork_depth >= process_fork_depth_max || !files_service_live() ||
             !budget_admit(parent, {0, parent.user_pages, 0, 0, 0, 0}))
             return static_cast<i64>(result::resources);
         destination->clone_source = source.id;
         destination->clone_token = request.token;
+        destination->view_stack = request.address;
         destination->copy_cursor = 0x40000000ull;
         child->budget_reserved_pages = parent.user_pages;
     }
@@ -81,9 +89,10 @@ i64 domain_process_clone(execution_binding& source, process_record& parent, thre
     };
     if (begin_local_vm_update(child->cr3, child->vm_update) != memory_result::none)
         return rollback(result::resources);
-    const auto copied = copy_user_pages_batch(parent.cr3, child->cr3, parent.user_pages,
-                                               &child->user_pages, &destination->copy_cursor,
-                                               domain::clone_batch_pages);
+    const auto transfer = view ? view_user_pages_batch : copy_user_pages_batch;
+    const auto copied = transfer(parent.cr3, child->cr3, parent.user_pages,
+                                 &child->user_pages, &destination->copy_cursor,
+                                 view ? domain::view_batch_pages : domain::clone_batch_pages);
     if (!end_local_vm_update(child->vm_update)) halt();
     child->budget_reserved_pages = parent.user_pages - child->user_pages;
     if (copied != memory_result::none)
@@ -99,7 +108,7 @@ i64 domain_process_clone(execution_binding& source, process_record& parent, thre
     process_areas(child).rekey(vma::kind::guard, thread.tid, primary.tid);
     child->heap_break = parent.heap_break;
     child->entry = parent.entry;
-    child->initial_stack = parent.initial_stack;
+    child->initial_stack = view ? request.address : parent.initial_stack;
     child->startup = parent.startup;
     primary.stack_bottom = thread.stack_bottom;
     primary.stack_top = thread.stack_top;
@@ -109,6 +118,7 @@ i64 domain_process_clone(execution_binding& source, process_record& parent, thre
     copy_bytes(primary.fpu_state, thread.fpu_state, sizeof(primary.fpu_state));
     auto* initial = reinterpret_cast<interrupt_frame*>(primary.kernel_stack_top - sizeof(interrupt_frame));
     *initial = saved;
+    if (view) initial->rsp = request.address;
     initial->rax = 0;
     initial->rflags = (saved.rflags & domain::frame_rflags_allowed) | domain::frame_rflags_fixed;
     if (!domain_return_valid(child, *initial) ||
@@ -117,7 +127,11 @@ i64 domain_process_clone(execution_binding& source, process_record& parent, thre
 
     // Publish only once, under the scheduler gate. The controller no longer
     // owns an exact or wait-any claim. The broker retains the parent's token.
-    destination->clone_source = destination->clone_token = destination->copy_cursor = 0;
+    destination->clone_source = destination->clone_token = destination->copy_cursor = destination->view_stack = 0;
+    if (view) {
+        source.view_peer = destination->id;
+        destination->view_peer = source.id;
+    }
     source.published_token = request.token;
     child->parent = child->cancel_parent = completion.parent = parent.pid;
     child->fork_depth = parent.fork_depth + 1;

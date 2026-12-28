@@ -11,11 +11,11 @@ struct thread_result {
     bool retired = false; // complete_exit already retired this binding.
 };
 thread_result linux_thread_call(u64 binding, const execution_domain::event& event,
-                                target_copy copy);
+                                target_copy copy, bool spawn_helper = false);
 // The broker serializes process selection, including all callbacks into a
 // shared description pool. A child is initialized before its first event.
 void select_linux_process(u32 index, bool has_children);
-i64 prepare_linux_process(const execution_domain::event& event);
+i64 prepare_linux_process(const execution_domain::event& event, bool spawn = false);
 void inherit_linux_process(u32 index, u64 binding, u64 clear_tid);
 bool linux_can_replace(const execution_domain::event& event);
 void linux_image_replaced();

@@ -113,8 +113,38 @@ shared_modes = ('shared_pages', 'shared_pages_write_fault', 'shared_pages_none_f
 
 
 image_modes = ('image_replace', 'image_abort', 'image_revoke', 'image_broker_exit')
+view_modes = ('view_normal', 'view_kill', 'view_broker_exit', 'view_parent_revoke',
+              *(f'view_retry{phase}' for phase in range(8)))
 process_modes = ('process_normal', 'process_fault', 'process_kill', 'process_budget', 'process_abort', 'process_revoke',
                  'process_broker_exit', 'process_parent_revoke', 'process_timeout')
+
+
+def verify_views(reply, case):
+    mode = case.split()[-1]
+    assert mode in view_modes
+    events = [line for line in reply.splitlines() if b'F13_VIEW_' in line]
+    assert len(events) == 2 and events[0] == b'F13_VIEW_PROFILE 11 240 8191 16 16', events
+    if mode in view_modes[2:4]:
+        rollback = view_modes.index(mode) - 1
+        assert events[1] == f'F13_VIEW_ROLLBACK {rollback}'.encode(), events
+        return {'case': case, 'rollback': rollback}
+    status = re.fullmatch(rb'F13_VIEW_PASS (\d+) (\d+) (\d+) (\d+) (\d+) (-?\d+)', events[1])
+    assert status, events
+    parent, child, batches, stops, outcome, code = map(int, status.groups())
+    assert parent != child and min(parent, child, batches) > 1, events
+    expected = list(range(1 + int(mode[-1]), batches, 8)) if mode.startswith('view_retry') else []
+    assert stops == len(expected), events
+    assert (outcome, code) == ((3, -9) if mode == 'view_kill' else (1, 37)), events
+    return {'case': case, 'parent': parent, 'child': child, 'batches': batches,
+            'aborted_batches': expected, 'outcome': outcome, 'code': code}
+
+
+def verify_all_views(records):
+    assert [r['case'].split()[-1] for r in records] == list(view_modes)
+    batches, = {r['batches'] for r in records if 'batches' in r}
+    cancelled = sorted(k for r in records for k in r.get('aborted_batches', ()))
+    assert cancelled == list(range(1, batches)), cancelled
+    return cancelled
 
 
 def verify_images(reply, case):
@@ -243,6 +273,9 @@ def main():
         assert domain_profile['images'] == {
             'query_operation': 38, 'information_version': 10, 'information_bytes': 224, 'operations': [39],
             'bind_image': 4, 'entry_bytes': 24}, domain_profile
+        assert domain_profile['process_views'] == {
+            'query_operation': 40, 'information_version': 11, 'information_bytes': 240, 'operations': [41],
+            'view_batch_pages': 16, 'stack_alignment': 16}, domain_profile
         compiler = 'x86_64-elf-g++'
         report['tools'] = {name: subprocess.check_output([name, '--version'], text=True, env=env).splitlines()[0]
                            for name in (compiler, 'x86_64-elf-as', 'x86_64-elf-ld', 'qemu-system-x86_64')}
@@ -260,6 +293,7 @@ def main():
         sources += [root / 'tests/fixtures/mwh/controlled_processes_broker.hpp']
         entry = root / 'tests/fixtures/mwh/image_entry.S'
         sources += [root / 'tests/fixtures/mwh/controlled_images_broker.hpp', entry]
+        sources += [root / 'tests/fixtures/mwh/controlled_views_broker.hpp']
         sources += [root / 'src/user/mwh/page_update.hpp']
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
         obj = out / 'domain_probe.o'
@@ -333,6 +367,8 @@ def main():
             cases.extend(process_cases)
             image_cases = [f'/bin/controlled_processes {mode}' for mode in image_modes]
             cases.extend(image_cases)
+            view_cases = [f'/bin/controlled_processes {mode}' for mode in view_modes]
+            cases.extend(view_cases)
             default_cases = [*cases, 'exec-file /bin/write_exit']
             if args.case:
                 selected = [case for case in cases if case in args.case or
@@ -347,7 +383,8 @@ def main():
                 report['not_run'].append('full_default_matrix')
             for arguments in cases:
                 line = 'exec-driver /bin/domain_probe ' + arguments
-                reply = command(guest, line, b'xsh> ', timeout=180 if arguments in ('stress','contexts_stress','word_stress') else
+                reply = command(guest, line, b'xsh> ', timeout=180 if 'view_retry' in arguments or
+                                arguments in ('stress','contexts_stress','word_stress') else
                                 70 if arguments == '/bin/word_wait word_long' else 45)
                 # Other CPUs may emit a complete reclaim record inside the wait line.
                 # Strip only that structured diagnostic; still require the actual exit status.
@@ -375,6 +412,8 @@ def main():
                     report.setdefault('processes', []).append(verify_processes(reply, arguments))
                 if arguments in image_cases:
                     report.setdefault('images', []).append(verify_images(reply, arguments))
+                if arguments in view_cases:
+                    report.setdefault('views', []).append(verify_views(reply, arguments))
                 if arguments in shared_cases:
                     report.setdefault('shared_pages', []).append(verify_shared_pages(reply, arguments))
                 if arguments in async_word_cases or arguments in update_cases:
@@ -412,6 +451,8 @@ def main():
                 report['cases'].append({'command': line, 'status': status, 'after': after})
                 print('PASS_AFTER_RECOVERY' if status == 'passed_after_recovery' else 'PASS',
                       arguments or 'write_exit + unknown_call', flush=True)
+            if all(case in cases for case in view_cases):
+                report['view_cancelled_batches'] = verify_all_views(report['views'])
             if not args.case:
                 reply = command(guest, 'exec-file /bin/write_exit', b'xsh> ', timeout=45)
                 assert b'kind=killed' in reply and b'MWH_WRITE_RETURN_OK' not in reply, reply

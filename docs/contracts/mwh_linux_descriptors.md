@@ -31,6 +31,10 @@ generation。每次独立打开取得新的 32 位身份，二者均拒绝回绕
 在新映像提交成功后关闭本进程带 FD_CLOEXEC 的槽位，保留其余别名及共享偏移。
 失败返回原程序时保留全部槽位。持久化目录仍待验收。
 
+[posix_spawn 启动助手](mwh_linux_processes.md#posix_spawn)在同样的继承范围内
+使用独立槽表。支持 glibc 通过 close、dup2、fcntl 与只读 openat 组合文件动作，
+包含同号 dup2 清除 FD_CLOEXEC。助手失败时关闭其自身的全部引用。
+
 ## eventfd 与阻塞 I/O
 
 eventfd 和 eventfd2 支持初值、NONBLOCK、CLOEXEC 和 SEMAPHORE。

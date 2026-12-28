@@ -14,6 +14,7 @@ fixture = r'''
 #include <cstdio>
 #include <cstring>
 #include "linux_processes.hpp"
+#include "linux_spawn.hpp"
 #include "linux_exec.hpp"
 #include "linux_descriptors.hpp"
 #include "linux_display.hpp"
@@ -64,6 +65,30 @@ static void decode() {
     args[0] = ~u64{1};
     assert(decode_linux_wait(args, wait) == -95);
     std::puts("MWH_PROCESS_HOST clone_and_wait_arguments PASS");
+}
+static void spawn_scope() {
+    u64 args[6]{0x4111, 0x50000000};
+    assert(spawn_clone(56, args) && !spawn_clone(57, args) && !spawn_clone(435, args));
+    for (unsigned bit = 0; bit < 64; ++bit) {
+        args[0] = 0x4111 ^ (u64{1} << bit);
+        assert(!spawn_clone(56, args));
+    }
+    assert(spawn_stack_valid(0x40000010) && spawn_stack_valid(0x80000000));
+    assert(!spawn_stack_valid(0x40000000) && !spawn_stack_valid(0x80000010));
+    for (u32 i = 1; i < 16; ++i) assert(!spawn_stack_valid(0x50000000 + i));
+    for (u64 i = 0; i <= 512; ++i) {
+        const bool allowed = i == 3 || i == 13 || i == 14 || i == 33 || i == 39 || i == 59 ||
+            i == 60 || i == 72 || i == 110 || i == 186 || i == 231 || i == 257 || i == 302;
+        assert(spawn_helper_call(i) == allowed);
+    }
+    assert(!spawn_helper_call(~u64{0}));
+    linux_spawn_wait pending{};
+    assert(!pending.holds(0) && !pending.can_resume(0));
+    pending = {43, 5, false};
+    assert(pending.holds(5) && !pending.holds(4) && !pending.can_resume(43));
+    pending.released = true;
+    assert(!pending.holds(5) && !pending.can_resume(44) && pending.can_resume(43));
+    std::puts("MWH_PROCESS_HOST spawn_flags_stack_helper_scope_and_parent_release PASS");
 }
 static void exec_arguments() {
     constexpr u64 base = 0x40000000, page = 4096;
@@ -263,7 +288,7 @@ static void display_scope() {
     assert(!table.inherit(1) && !table.close_all() && table.select_process(1) && !table.close_all());
     std::puts("MWH_PROCESS_HOST display_unconnected_connected_alias_and_fork_rollback PASS");
 }
-int main() { decode(); exec_arguments(); exec_descriptions(); statuses(); references(); socket_lifetime(); display_scope(); }
+int main() { decode(); spawn_scope(); exec_arguments(); exec_descriptions(); statuses(); references(); socket_lifetime(); display_scope(); }
 '''
 
 

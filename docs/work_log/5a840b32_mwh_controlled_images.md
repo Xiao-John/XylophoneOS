@@ -49,7 +49,7 @@ macOS 27.3 arm64，Python 3.12.15，Apple Clang 21.0.0，Homebrew Clang 23.1.8�
 x86_64-elf GCC 16.2.0，GNU binutils 2.47.20260726，NASM 3.02。实际运行
 QEMU 11.1.2 TCG，512 MiB，PC BIOS。构建清单的工具链声明列出 QEMU 11.1.3。
 
-从首次收录本次实现的提交复跑。`OUT` 指向此仓库中独立的新目录，使用绝对路径。
+复跑时从 `0cafa355` 读取 27 项覆盖文件。`OUT` 指向此仓库中独立的新目录，使用绝对路径。
 命令重建本轮 v10 和另行复用的 v9。主程序对照的输入准备和启动命令见
 [Linux 工作记录](0395c896_mwh_linux_execve.md)。
 
@@ -67,8 +67,8 @@ inputs = json.loads(Path('docs/reports/mwh_linux_execve_1228/inputs.json').read_
 for tree in ('xos', 'compatibility'):
     item = inputs[tree]
     for name, digest in item['overlay_sha256'].items():
-        data = Path(name).read_bytes() if tree == 'xos' else subprocess.check_output(
-            ['git', 'show', item['overlay_commit'] + ':' + name])
+        commit = '0cafa355' if tree == 'xos' else item['overlay_commit']
+        data = subprocess.check_output(['git', 'show', commit + ':' + name])
         assert hashlib.sha256(data).hexdigest() == digest, name
         f = Path(sys.argv[1]) / tree / name
         f.parent.mkdir(exist_ok=True, parents=True)

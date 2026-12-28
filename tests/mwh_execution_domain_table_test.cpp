@@ -53,6 +53,11 @@ static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_imag
 static_assert(static_cast<unsigned>(xos::execution_domain::operation::process_replace) == 39);
 static_assert(xos::execution_domain::feature_images == 2048 && xos::execution_domain::bind_image == 4);
 static_assert(sizeof(xos::execution_domain::information_images) == 224);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_process_views) == 40);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::process_view) == 41);
+static_assert(xos::execution_domain::feature_process_views == 4096);
+static_assert(xos::execution_domain::view_batch_pages == 16 && xos::execution_domain::view_stack_alignment == 16);
+static_assert(sizeof(xos::execution_domain::information_process_views) == 240);
 int main() {
     xos::execution_bindings table{};
     for (unsigned i=0; i<16; ++i) {
@@ -67,12 +72,25 @@ int main() {
     assert(old->supports_waits());
     old->image_stage = true;
     assert(!old->supports_waits());
+    auto* peer=table.find(5);
+    assert(peer);
+    old->view_peer=peer->id;
+    peer->view_peer=old->id;
+    table.detach_view(*peer);
+    assert(!old->view_peer && !peer->view_peer);
+    old->view_stack=0x50000000;
     *old={};
     assert(!table.copying_from(3) && !table.process_child(103));
     assert(!table.find(4) && !table.target(103));
     auto* replacement=table.reserve(3); assert(replacement && replacement->id==17);
     assert(!replacement->process_child && !replacement->image_stage && !replacement->clone_token && !replacement->copy_cursor &&
-           !replacement->clone_source && !replacement->published_token);
+           !replacement->clone_source && !replacement->published_token && !replacement->view_stack && !replacement->view_peer);
+    peer->view_peer=4;
+    replacement->view_peer=peer->id;
+    table.detach_view(*peer);
+    assert(!peer->view_peer && replacement->view_peer==peer->id);
+    table.detach_view(*replacement);
+    assert(!replacement->view_peer);
     table.next_id=xos::u64{1}<<63; table.slots[0]={}; assert(!table.reserve(4));
     table.next_token=(xos::u64{1}<<63)-1;
     assert(table.issue_token()==(xos::u64{1}<<63)-1 && table.issue_token()==0 && table.issue_token()==0);

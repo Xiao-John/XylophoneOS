@@ -93,6 +93,22 @@ void* map_bar_range(const bar& b,u32 offset,u32 length){
 }
 
 namespace xos::platform {
+// Read only the boot snapshot. A later grant independently revalidates PCI
+// ownership and capabilities before permitting any hardware access.
+i64 device_pci_boot_entry(u64 index, device_pci_entry& out) {
+    static_assert(pci::function_capacity <= device_pci_entry_limit);
+    if (pci::state != pci::resource_state::ready) return device_io;
+    if (index >= pci::function_count) return device_no_device;
+    const auto& record = pci::functions[index];
+    const auto owner = record.owner;
+    const u64 bdf = (u64{owner.bus} << 8) | (u64{owner.slot} << 3) | owner.number;
+    const u32 code = record.class_revision;
+    out = {1, sizeof(out), static_cast<u32>(index), pci::function_count, bdf + 1,
+           static_cast<u16>(record.identity), static_cast<u16>(record.identity >> 16),
+           static_cast<u8>(code >> 24), static_cast<u8>(code >> 16),
+           static_cast<u8>(code >> 8), static_cast<u8>(code)};
+    return 0;
+}
 namespace {
 bool exclusive_irq(pci::function owner, u8 irq) {
     if (irq != 3 && irq != 5 && irq != 7 && irq != 9 && irq != 10 && irq != 11) return false;

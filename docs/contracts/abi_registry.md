@@ -22,7 +22,7 @@
 | 90 | 90 | allocated | `sys_observe` v1：自身/直接子进程、持有 IPC 端点的有界只读观测；[契约](native_observation.md)，资格见专项记录 |
 | 91 | 95 | reserved | 系统底座线：通用等待/信号/进程控制；其余接口尚未登记 |
 | 96 | 111 | reserved | 显示/输入线的后续机制；现有65/66保留 |
-| 112 | 112 | allocated | 设备授权线 v1 `sys_device`。Apple VZ 增加 13–15 空闲页借用。operations 1–11 保持；F09 追加 12 `bootstrap_claim`，初始 Files 认领封存存储设备，virt 初始控制台认领 PL011，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
+| 112 | 112 | allocated | 设备授权线 v1 `sys_device`。Apple VZ 增加 13–15 空闲页借用。operations 1–11 保持；驱动管理 M2 追加 op16 `pci_boot_entry`（PC 只读启动清单，见[设备契约 §12](device_authorization_v1.md#12-pci-启动清单)）；F09 追加 12 `bootstrap_claim`，初始 Files 认领封存存储设备，virt 初始控制台认领 PL011，见[契约](device_authorization_v1.md)§10。已有[网络纵切限定客体证据](net_user_driver.md)，通用资格独立记录 |
 | 113 | 127 | reserved | 设备授权线：后续机制 |
 | 128 | 128 | allocated | F11 通用执行域 v1；F12 受控页/TLS operations 7–10；F13-A 显式上下文查询/生命周期 operations 11–15，见专项契约。 |
 | 129 | 65535 | unallocated | 不存在私有试用号；先通过登记PR分配，扩大范围亦须明确登记 |
@@ -306,6 +306,12 @@ SDK 导出 wrapper 与 manifest operation；旧内核返回 INVALID，调用方�
 存储设计和 guest 入口见 [block_backend](block_backend.md)，不得从支持位推导平台资格。
 virt 初始控制台另有固定 QUERY | MMIO 的单页认领，使用同一操作与结构，
 与 Files 的授权分离，见[启动设备与控制台](#virt-启动设备与控制台)。
+
+2026-12-28 合流时，M2 追加 sys112 operation 16 `pci_boot_entry`。原始 supervisor 通过
+v1 请求按索引获取本次 PC 引导的 PCI 身份。输入沿用 16 字节 `device_resource_input`，
+独立输出 `device_pci_entry` 为 32 字节。旧内核返回 INVALID，用户态跳过依赖该清单的
+启动。SDK 清单和封装同步更新，详见[契约 §12](device_authorization_v1.md#12-pci-启动清单)
+和[客体记录](../work_log/8b64dd81_driver_inventory_m2.md)。
 
 每个op只在其服务/协议版本内解释，不与syscall共用“全球号表”。上述服务具体布局仍以
 共享头和专项契约为准；若新需求改变结构，必须独立评估版本/尺寸/向后兼容，不只抢新编号。

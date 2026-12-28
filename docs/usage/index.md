@@ -78,6 +78,7 @@ PC 和 AArch64 工作环境分别使用独立的 FAT32 工作盘。两者都能�
 | `exec <image> [args]` | 装载并等待 | [exec](supervisor/exec.md) |
 | `spawn <image> [args]` | 装载后返回终端 | [spawn](supervisor/spawn.md) |
 | `wait <pid>` | 收集子任务结果 | [wait](supervisor/wait.md) |
+| `driver` | 扫描 PCI 启动清单，匹配、查询与启停网络和 PCM 驱动 | [driver](supervisor/driver.md) |
 | `stats` | 资源计数 | [stats](supervisor/stats.md) |
 | `maint-run` / `maint-recover` / `maint-status` | 单worker维护会话与恢复入口（P2-1） | [maintenance](supervisor/maintenance.md) |
 | `primtest` | 构造机制边界/回滚检查 | [primtest](supervisor/primtest.md) |

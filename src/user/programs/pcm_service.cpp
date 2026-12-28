@@ -66,28 +66,33 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             if (ready && ready != process_error_would_block) { detach(slot); continue; }
             const u64 clock = now();
             if (clock == ~u64{0}) { result = pcm::io; break; }
-            if (item.pending) {
-                if (clock >= item.deadline) { detach(slot); continue; }
-                if (!item.delivered) {
-                    const u32 length = pcm::header_bytes + item.reply.frames;
-                    const i64 sent = sdk::ipc_send(item.channel.send, &item.reply, length);
-                    if (!sent) item.delivered = true;
-                    else if (sent != sdk::ipc_error_full) { detach(slot); continue; }
-                } else if (!ready) {
-                    item.pending = item.delivered = false;
-                    if (item.close_after) { detach(slot); continue; }
-                }
-                replies |= item.pending; continue;
+            // Retire a consumed reply before receiving the next request. Each slot
+            // still handles at most one request and one nonblocking send per turn.
+            if (item.delivered && !ready) {
+                if (item.close_after) { detach(slot); continue; }
+                item.pending = item.delivered = false;
             }
-            if (core.stopping()) continue;
-            const i64 received = sdk::ipc_recv(item.channel.receive, &incoming, sizeof(incoming));
-            if (received == sdk::ipc_error_empty) continue;
-            const u64 received_at = now();
-            if (received < pcm::header_bytes || received_at == ~u64{0} ||
-                !core.dispatch(slot, incoming, u32(received), received_at, item.reply)) { detach(slot); continue; }
-            item.pending = true; item.delivered = false;
-            item.close_after = incoming.action == pcm::operation::close && !item.reply.result;
-            item.deadline = received_at + pcm::reply_timeout_ns; replies = true;
+            if (item.pending && clock >= item.deadline) { detach(slot); continue; }
+            if (item.delivered) { replies = true; continue; }
+            if (!item.pending) {
+                if (core.stopping()) continue;
+                const i64 received = sdk::ipc_recv(item.channel.receive, &incoming, sizeof(incoming));
+                if (received == sdk::ipc_error_empty) continue;
+                const u64 received_at = now();
+                if (received < pcm::header_bytes || received_at == ~u64{0} ||
+                    !core.dispatch(slot, incoming, u32(received), received_at, item.reply)) { detach(slot); continue; }
+                item.pending = true;
+                item.close_after = incoming.action == pcm::operation::close && !item.reply.result;
+                // An already expired request gets a bounded timeout reply.
+                item.deadline = received_at + pcm::reply_timeout_ns;
+                if (incoming.deadline > received_at && incoming.deadline < item.deadline)
+                    item.deadline = incoming.deadline;
+            }
+            const u32 length = pcm::header_bytes + item.reply.frames;
+            const i64 sent = sdk::ipc_send(item.channel.send, &item.reply, length);
+            if (!sent) item.delivered = true;
+            else if (sent != sdk::ipc_error_full) { detach(slot); continue; }
+            replies = true;
         }
         if (result) break;
         cursor = (cursor + 1) % pcm::session_slots;

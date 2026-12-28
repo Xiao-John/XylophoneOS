@@ -4,6 +4,8 @@
 
 # work_log 编号索引
 
+驱动管理器：[b312f6fd 设计](b312f6fd_driver_manager.md) · [249a3b3f Xsh 网络与 PCM 生命周期](249a3b3f_driver_manager_m1_xsh_pcm.md) · [8b64dd81 PCI 启动清单与自动匹配](8b64dd81_driver_inventory_m2.md)。
+
 F25 接口契约：[4f25a9e1 — 统一就绪、取消和背压设计](4f25a9e1_f25_readiness_contract.md)。
 
 F09 存储后端记录：[f03281e5 — Files block backend and user-space modern Virtio storage](f03281e5_foundation_block_storage.md)。

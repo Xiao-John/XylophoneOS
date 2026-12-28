@@ -71,14 +71,18 @@ Each ordinary client owns a 2,048-frame ring (8 KiB); application rings total
 gets would_block and cannot consume another client's reserved capacity.
 
 The service processes clients in round-robin order, with at most one reply
-pending per connection. A client that does not consume its reply is detached
-after at most 500 ms or its earlier original request deadline. The initial
-handshake and idle leases independently reclaim clients that never request or
-stop requesting work. Mixing uses signed accumulation and saturation to the
-16-bit range. An active stream with insufficient frames contributes zeroes; its
-underrun counter increments once per affected period. The hardware queue has
-two 480-frame periods, in 32 KiB of pinned DMA. No resampling, capture or
-unbounded buffering is implemented.
+pending per connection. In one turn it can retire a consumed reply, receive
+one request and try one nonblocking send. An unread reply prevents another
+request on the same connection. A full send slot preserves the prepared
+reply for the next turn. A client that does not consume its reply is detached
+after at most 500 ms or its earlier original request deadline. A request
+that was already expired on receipt gets a timeout reply with the 500 ms
+retention limit. The handshake and idle leases independently reclaim clients
+that never request or stop requesting work. Mixing uses signed accumulation
+and saturation to the 16-bit range. An active stream with insufficient frames
+contributes zeroes. Its underrun counter increments once per affected period.
+The hardware queue has two 480-frame periods in 32 KiB of pinned DMA.
+No resampling, capture or unbounded buffering is implemented.
 
 Accepted, submitted, consumed and cancelled counters have different meanings.
 Only actual device consumption advances consumed. Cancel/close removes queued
@@ -116,3 +120,6 @@ runner preserves the original file and separately writes a finalized container
 around the unchanged payload. The report records both hashes. This is finite
 emulator evidence, not physical hardware, recording or long-duration
 qualification.
+
+The [driver manager work log](../work_log/8b64dd81_driver_inventory_m2.md#pcm-并发写入诊断与修正)
+records the concurrent writer and short reply deadline measurements.

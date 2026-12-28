@@ -3,7 +3,7 @@
 namespace {
 constexpr u32 function_capacity=1024,resource_capacity=4096;
 struct function_record {
- function owner{};u32 identity=0,header=0,bars[6]{};u8 bar_count=0;
+ function owner{};u32 identity=0,header=0,class_revision=0,bars[6]{};u8 bar_count=0;
 };
 struct resource_record {
  function owner{};u8 index=0;u64 base=0,size=0;bool conflict=false;
@@ -41,6 +41,7 @@ bool snapshot(function owner, u64 mmio_limit = dma32_physical_limit){
  const u8 count=kind==0?6:kind==1?2:kind==2?1:0;
  if(!count || function_count==function_capacity)return false;
  function_record record{};record.owner=owner;record.identity=identity;record.header=header;record.bar_count=count;
+ record.class_revision=read32(owner,8);
  for(u8 index=0;index<count;++index)record.bars[index]=read32(owner,static_cast<u16>(16+index*4));
  const u16 command=read16(owner,4);if(command==0xffff)return false;
  write16(owner,4,static_cast<u16>(command&~7u));
@@ -69,7 +70,7 @@ bool snapshot(function owner, u64 mmio_limit = dma32_physical_limit){
   if(type==2)++index;
  }
  write16(owner,4,command);
- if(read16(owner,4)!=command || read32(owner,0)!=identity || read32(owner,12)!=header)valid=false;
+ if(read16(owner,4)!=command || read32(owner,0)!=identity || read32(owner,8)!=record.class_revision || read32(owner,12)!=header)valid=false;
  for(u8 index=0;index<count;++index)if(read32(owner,static_cast<u16>(16+index*4))!=record.bars[index])valid=false;
  if(!valid)return false;
  functions[function_count++]=record;
@@ -82,7 +83,7 @@ bool snapshot_unchanged(){
  for(u32 i=0;i<function_count;++i){
   const auto& record=functions[i];
   if(read32(record.owner,0)!=record.identity || read32(record.owner,0)!=record.identity ||
-     read32(record.owner,12)!=record.header || read32(record.owner,12)!=record.header)return false;
+     read32(record.owner,8)!=record.class_revision || read32(record.owner,12)!=record.header || read32(record.owner,12)!=record.header)return false;
   for(u8 index=0;index<record.bar_count;++index){
    const u16 offset=static_cast<u16>(16+index*4);
    if(read32(record.owner,offset)!=record.bars[index] || read32(record.owner,offset)!=record.bars[index])return false;

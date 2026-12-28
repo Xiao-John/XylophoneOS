@@ -1,11 +1,14 @@
-# 设备授权原语 v1（已实现，客体资格未运行）
+# 设备授权原语 v1
 
-2026-11-12。状态：**IMPLEMENTED_UNVERIFIED / GUEST_NOT_RUN**。本契约完成
+2026-11-12 原始基线状态为 **IMPLEMENTED_UNVERIFIED / GUEST_NOT_RUN**。本契约完成
 [network_device_v1_proposal.md](network_device_v1_proposal.md) 的 C20 论证与 ABI 登记，
 冻结接口、编号、权利与错误数值；本轮实现授权表、MMIO、DMA、IRQ 与终止后端，
 以及受限的用户态 VirtIO-net 纵切。用户明确授权将完成实现与客体验收分开交付；
 不修改旧段 1a 记录，不把宿主验证称为 guest 通过。对照 [abi_registry](abi_registry.md)，遵循宪法 C20/C21/C22/C25/C28/C29 与
 [时间域契约](time_domains.md)。
+
+后续验证按操作和平台记录。PC 的启动清单见[§12](#12-pci-启动清单)，
+网络和 PCM 生命周期见[驱动管理器记录](../work_log/249a3b3f_driver_manager_m1_xsh_pcm.md)。
 
 ## 1. C20 论证：为什么必须新增此内核机制
 
@@ -78,6 +81,7 @@ i64 sys_device(u64 request_address);   // request_address: 调用者64字节请�
 | 13 | MEMORY_CLAIM | Apple VZ 初始 XEW agent | 无输入、零 token，输出封存的内存设备授权 |
 | 14 | LEND_EXTENT | 同一身份及有效内存设备授权 | 无输入，输出 offset 物理地址与 length 字节数 |
 | 15 | RETURN_EXTENT | 同上 | 无输入输出，释放栈顶一段 |
+| 16 | PCI_BOOT_ENTRY | 初始 supervisor 映像 | 索引、object_token=0 → 本次 PC 引导的 PCI 身份，见 §12 |
 
 ### 2.4 权利位（冻结）
 
@@ -336,3 +340,26 @@ RAM 区的 256 页，保留至少 128 MiB 空闲页，最多持有 49152 段。�
 操作 15 要求同一存活授权，按后进先出释放，空栈拒绝。只有设备已确认的 deflate
 才能由可信驱动发起释放。异常终止时未归还段继续隔离到 VM 销毁。普通分配路径
 重新分配前清零。协议和使用边界见 [Apple VZ](apple_virtualization.md#18-virtio-balloon)。
+
+## 12. PCI 启动清单
+
+M2 已实现 sys112 v1 operation 16 `pci_boot_entry`，归属设备授权线。PC 引导时已冻结
+PCI 资源。现有 QUERY 只能读取已授权实例，逐个试授会创建 owner 并影响设备状态。
+依 C20/C22/C28，内核仅导出冻结清单的单条只读身份，供原始 bootstrap supervisor
+选择用户态驱动。普通进程、Files 和驱动服务无此权利。枚举不探测端口、不读取实时配置、
+不改变设备或授予资源。驱动匹配和启动策略留给用户态。
+
+请求仍为 64 字节，token、deadline、flags、reserved 均为零。输入 16 字节
+`device_resource_input{index, 0}`。输出为 8 字节对齐、32 字节小端
+`device_pci_entry`，依序为 u32 version=1、size=32、index、count，u64 instance，
+u16 vendor、device，u8 class_code、subclass、interface、revision。index 从 0 起，
+count 最大 1024，按 BDF 递增，instance 为 1 + BDF。清单在一次启动内不可变，
+重启后重新获取。无可用快照或平台未支持返回 device_io，越界或空表返回
+device_no_device，身份不符返回 device_denied，结构与地址错误沿用 invalid/fault。
+只在成功时写回。旧内核拒绝未知操作，管理器禁用依赖清单的启动，保留原有显式命令。
+旧操作与布局保持原定义。任何实际授权仍由 GRANT 按当前平台状态独立复核。
+
+SDK `device::pci_boot_entry` 校验响应的版本、大小、索引、总数、实例范围和厂商号。
+管理器仅使用一次完整、严格递增且总数一致的枚举。若中途出错，已打印的行只供诊断。
+旧用户程序继续使用 1–12。回退时可先在构建中关闭自动匹配，按显式实例管理，
+再回退 supervisor、SDK 和内核。详见[实现与验证](../work_log/8b64dd81_driver_inventory_m2.md)。

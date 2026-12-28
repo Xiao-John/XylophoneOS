@@ -31,7 +31,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 application_volume_start=0, application_volume_blocks=0,
                 descriptor_capacity=None, vma_anonymous_capacity=None, vma_other_capacity=None,
                 *, pumpkin_mu1_session=False, files_handle_capacity=None, files_object_capacity=None, files_description_capacity=None,
-                nvme_block_instance=0):
+                nvme_block_instance=0, driver_dma_enabled=False, driver_autostart="off"):
     resource_options = {'descriptor_capacity': descriptor_capacity,
                         'files_handle_capacity': files_handle_capacity,
                         'files_object_capacity': files_object_capacity,
@@ -279,6 +279,10 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
             # Keep the embedded supervisor compact after the bundle installer
             # additions.
             extra_flags += ("-Os", *private_client_flags, *durable_flags)
+            extra_flags += (f"-DXOS_DRIVER_HAS_STACK={int(net_configuration['enabled'])}",
+                            f"-DXOS_DRIVER_DMA_ENABLED={int(driver_dma_enabled)}",
+                            f'-DXOS_DRIVER_AUTOSTART="{driver_autostart}"',
+                            f"-DXOS_DRIVER_BOOT_INSTANCE={virtio_block_instance or nvme_block_instance}u")
             if xypm_ghcr_catalog:
                 extra_flags += ("-DXOS_XYPM_GHCR_CATALOG=1", "-I", str(build))
             if quiet_demos_on_launch:

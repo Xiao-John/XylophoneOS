@@ -164,8 +164,13 @@ def main():
             for _ in range(4):
                 holders.append(spawn('hold_session', b'NET_SESSION_READY')[0])
             info(9, 8)
+            # Eight independent clients leave four slots in the current v2 profile.
+            for _ in range(4):
+                holders.append(spawn('hold_session', b'NET_SESSION_READY')[0])
+            info(13, 8)
+            command(guest, 'driver show net', b'net mode=stack instance=41 phase=ready')
             run('info', b'NET_LIFECYCLE_FAIL', code=91)
-            info(9, 8); report['checks'].append('eight_applications_eight_connections_controller_reserved_budget')
+            info(13, 8); report['checks'].append('twelve_applications_eight_connections_controller_reserved_budget')
             for pid in holders:
                 command(guest, f'kill {pid}', b'kill: accepted'); wait(pid, kind=b'killed')
             restored(baseline); info(1, 0)
@@ -185,8 +190,11 @@ def main():
                     full_pages['details'][2] - before_pages['details'][2] != 8 or
                     full_pages['details'][3] - before_pages['details'][3] != 16):
                 raise AssertionError(f'eight readiness pages were not reflected in IPC pools: {before_pages!r} -> {full_pages!r}')
+            # Keep the eight-page IPC accounting check separate from session exhaustion.
+            additional = [spawn('hold_session', b'NET_SESSION_READY')[0] for _ in range(4)]
+            info(13, 0)
             run('info', b'NET_LIFECYCLE_FAIL', code=91)
-            for pid in pages:
+            for pid in pages + additional:
                 command(guest, f'kill {pid}', b'kill: accepted'); wait(pid, kind=b'killed')
             restored(baseline); info(1, 0)
             for _ in range(30):
@@ -289,16 +297,26 @@ def main():
             pid, _, _, begin = spawn('service_lost', b'NET_SERVICE_READY')
             command(guest, f'kill {service}', b'kill: accepted', timeout=30)
             guest.expect(b'NET_SERVICE_LOST_PASS', start=begin, timeout=15); wait(pid)
-            # Device contract: abrupt death without confirmed device_status=0
-            # retains both 64-entry queues (2 * (4096 + 64 * 2048) = 66 pages).
-            # A new owner must not obtain an instance whose DMA is unproven.
-            quarantined = (before_service[0] - 66, before_service[1], before_service[2])
+            # F24/F27 keeps the dead owner's process record, root and charges
+            # while device_store.retains_process(pid). The two 64-entry queues
+            # alone account for 2 * (4096 + 64 * 2048) bytes, or 66 pages.
+            lost = command(guest, 'driver show net', b'net mode=stack instance=41 phase=failed')
+            if f'last_pid={service}'.encode() not in lost or b'outcome=killed' not in lost:
+                raise AssertionError('manager did not collect the killed service')
+            quarantined = resources(guest)
+            retained = before_service[0] - quarantined[0]
+            if (quarantined[1:] != (before_service[1] + 1, before_service[2]) or
+                    retained <= 66 or quarantined[0] < baseline[0]):
+                raise AssertionError(f'expected retained owner and DMA: {before_service} -> {baseline} -> {quarantined}')
+            # Compare all counters to the pre-regrant sample. Even the first
+            # rejected launch must retire its own building child completely.
             for _ in range(3):
                 output = command(guest, 'net-start 41', b'net: start error=-11', timeout=30)
                 if b'[net-start] pid=' in output:
                     raise AssertionError('quarantined NIC acquired by a new owner')
                 restored(quarantined)
-            report['quarantined_dma_pages'] = 66
+            report['expected_queue_pages'] = 66
+            report['retained_pages_including_owner'] = retained
             report['resources_after_quarantine'] = quarantined
             report['checks'].append('service_kill_closes_peers_retains_dma_and_rejects_three_regrants')
             (out / 'guest_before_reboot.serial.log').write_bytes(guest.output)

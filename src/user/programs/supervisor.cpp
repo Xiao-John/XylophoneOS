@@ -28,6 +28,8 @@
 #include <xos/net_service_client.hpp>
 #include <xos/resource_capacity.h>
 #include "fault_bundle.hpp"
+#include "driver_manager.hpp"
+#include "driver_inventory.hpp"
 #include "application_file_shell.hpp"
 #if XOS_XYPM_GHCR_CATALOG
 #include "xypm_ghcr_catalog.hpp"
@@ -59,11 +61,6 @@ xos::audio::client audio_session;
 xos::interactium::desktop_controller desktop_control;
 u64 audio_service_pid, audio_retry_after_ns;
 bool audio_autostart = true;
-u64 network_service_pid;
-u64 pcm_service_pid;
-#ifdef XOS_NET_STATIC_INSTANCE
-bool network_service_configured;
-#endif
 
 void show_files_resources() {
     file::client files;
@@ -312,16 +309,7 @@ void report_started(u64 child, const char* label = "", const char* name = "", bo
     print(line);
 }
 
-void result_line(u64 child, bool explicit_wait = false, const fault_bundle::receipt* diagnostic = nullptr,
-                 bool terminal_session = false) {
-    process_status status{};
-    const i64 result = wait(child, status);
-    if (terminal_session && user::shell_terminal::finish_application() != 0) {
-        if (user::shell_terminal::recover(nullptr) <= 0) return;
-        print("xsh: terminal session failed; service restarted\n");
-    }
-    if (result < 0) { print("wait: error="); signed_decimal(result); print("\n"); return; }
-    if (child == network_service_pid) network_service_pid = 0;
+void report_result(const process_status& status, bool explicit_wait, const fault_bundle::receipt* diagnostic) {
     if (!verbose_trace) {
         if (status.outcome == process_outcome::exited) {
             if (status.code != 0 || explicit_wait) {
@@ -347,6 +335,17 @@ void result_line(u64 child, bool explicit_wait = false, const fault_bundle::rece
     }
     print("\n");
     if (diagnostic != nullptr && !fault_bundle::save(status, *diagnostic)) { print("[fault-bundle] not saved; result unknown\n"); }
+}
+void result_line(u64 child, bool explicit_wait = false, const fault_bundle::receipt* diagnostic = nullptr,
+                 bool terminal_session = false) {
+    process_status status{};
+    const i64 result = driver::wait_child(child, status, false);
+    if (terminal_session && user::shell_terminal::finish_application() != 0) {
+        if (user::shell_terminal::recover(nullptr) <= 0) return;
+        print("xsh: terminal session failed; service restarted\n");
+    }
+    if (result < 0) { print("wait: error="); signed_decimal(result); print("\n"); return; }
+    report_result(status, explicit_wait, diagnostic);
 }
 u32 image_named(const char* name) {
     for (u32 id = 1; id < 32; ++id) {
@@ -483,90 +482,266 @@ i64 publish_tone_worker(u32 tone, char digest_text[audio::worker_digest_hex_leng
     return files.replace(audio::worker_image_path, worker_image, static_cast<u32>(info.size));
 }
 
-struct pcm_launch { u64 instance, grant; u32 channel; };
-i64 prepare_pcm_driver(u64 child, void* context) {
-    auto& launch = *static_cast<pcm_launch*>(context);
-    device_output grant{};
-    const i64 granted = device::grant(child, launch.instance,
-        device_right_query | device_right_mmio | device_right_dma, grant);
-    if (granted) return granted;
-    launch.grant = grant.token;
-    const channel_create channel{channel_version, sizeof(channel_create), sdk::pid(), child, sizeof(pcm::bootstrap), 0};
-    const i64 opened = sdk::channel_open(channel);
-    if (opened < 0) return opened;
-    launch.channel = static_cast<u32>(opened);
-    return 0;
+void start_driver(const driver::profile& spec, u64 instance, bool managed) {
+    auto& drivers = driver::owned;
+    const bool audio = &spec == &driver::output;
+    const bool temporary = !audio && &spec != &driver::stack && &spec != &driver::raw;
+    auto& item = audio ? drivers.pcm : temporary ? drivers.probe : drivers.net;
+    const auto error = [&](const char* message) {
+        print(spec.name); print(": "); print(message); print("\n");
+    };
+    if (!instance || instance > 65536) {
+        if (managed) print("[driver] blocked=invalid_instance\n");
+        else error("instance must be 1 + PCI BDF");
+        return;
+    }
+#ifdef XOS_NET_STATIC_INSTANCE
+    if (&spec == &driver::stack && instance != XOS_NET_STATIC_INSTANCE) {
+        if (managed) print("[driver] blocked=static_instance\n");
+        else error("device differs from installed static profile");
+        return;
+    }
+#endif
+    driver::refresh_exit(item);
+    // Reconcile only a conflicting owner, leaving unrelated completions to wait.
+    if (&item != &drivers.net && drivers.net.instance == instance) driver::refresh_exit(drivers.net);
+    if (&item != &drivers.pcm && drivers.pcm.instance == instance) driver::refresh_exit(drivers.pcm);
+    if (&item != &drivers.probe && drivers.probe.instance == instance) driver::refresh_exit(drivers.probe);
+    if (!drivers.begin(item, instance, spec.mode)) {
+        if (managed) print(item.active() ? "[driver] blocked=previous_child_unresolved\n" :
+                                         "[driver] blocked=reservation\n");
+        else error(item.active() ? "owned service already running" : "device reservation unavailable");
+        return;
+    }
+    if (managed && &spec == &driver::stack && !driver::has_stack)
+        item.failed("stack_unavailable", device_denied);
+    else if (managed && !driver::dma_enabled)
+        item.failed("policy", device_denied);
+    else if (driver::boot_instance && instance == driver::boot_instance)
+        item.failed("bootstrap_reserved", device_denied);
+    else
+        driver::spawn(item, spec, image_named(spec.image));
+    if (managed) {
+        if (item.state == driver::phase::starting) driver::check(item);
+        driver::describe(item);
+    } else if (equal(item.stage, "image")) {
+        error(audio ? "service image missing" : "driver image missing");
+    } else if (item.state != driver::phase::starting) {
+        print(spec.name); print(equal(item.stage, "bootstrap") ? ": bootstrap error=" : ": start error=");
+        signed_decimal(item.result); print("\n");
+    } else if (temporary) {
+        result_line(item.pid);
+    } else {
+        driver::line receipt{};
+        receipt.append("["); receipt.append(spec.name); receipt.append("-start] pid=");
+        receipt.number(item.pid); receipt.emit();
+    }
 }
-void start_pcm(u64 instance) {
-    if (!instance || instance > 65536) { print("pcm: instance must be 1 + PCI BDF\n"); return; }
-    if (pcm_service_pid) {
-        process_status status{};
-        const i64 waited = syscall(sys_process_wait, pcm_service_pid, reinterpret_cast<u64>(&status), 1);
-        if (waited == process_error_would_block) { print("pcm: owned service already running\n"); return; }
-        if (waited) { print("pcm: owner status error="); signed_decimal(waited); print("\n"); return; }
-        pcm_service_pid = 0;
+
+void stop_driver(driver::slot& item, bool managed) {
+    const bool audio = &item == &driver::owned.pcm;
+    if (!driver::refresh_exit(item) || !item.can_check()) {
+        if (managed) print(item.active() ? "[driver] blocked=unresolved\n" : "[driver] blocked=not_running\n");
+        else if (!item.active()) print(audio ? "pcm: no owned service\n" : "net: no owned service\n");
+        else print(audio ? "pcm: no controllable service\n" : "net: no controllable service\n");
+        return;
     }
-    const u32 image = image_named("pcm_service");
-    if (!image) { print("pcm: service image missing\n"); return; }
-    pcm_launch launch{instance, 0, 0};
-    spawn_options options{}; options.stdio[0] = -2;
-    options.prepare_child = prepare_pcm_driver; options.prepare_context = &launch;
-    const char* arguments[]{"pcm_service"};
-    const i64 child = sdk::spawn_image_options(image, 1, arguments, options);
-    if (child < 0) {
-        if (launch.channel) (void)sdk::channel_close(launch.channel);
-        if (launch.grant) (void)device::revoke(launch.grant);
-        print("pcm: start error="); signed_decimal(child); print("\n"); return;
+    driver::stop(item);
+    if (managed) { driver::describe(item); return; }
+    if (item.stop_accepted && item.status.pid) {
+        if (!audio) report_result(item.status, false, nullptr);
+        else if (item.state == driver::phase::exited) print("[pcm-stop] exited\n");
+        else { print("pcm: abnormal exit="); signed_decimal(item.status.code); print("\n"); }
+        return;
     }
-    const pcm::bootstrap message{pcm::version, sizeof(pcm::bootstrap), launch.grant};
-    const i64 sent = sdk::ipc_send(launch.channel, &message, sizeof(message));
-    if (sent) {
-        (void)syscall(10, static_cast<u64>(child));
-        (void)sdk::channel_close(launch.channel);
-        (void)device::revoke(launch.grant);
-        print("pcm: bootstrap error="); signed_decimal(sent); print("\n"); return;
-    }
-    pcm_service_pid = static_cast<u64>(child);
-    char line[48] = "[pcm-start] pid=";
-    const usize prefix = sizeof("[pcm-start] pid=") - 1;
-    u64 value = pcm_service_pid; usize digits = 1;
-    for (u64 rest = value; rest >= 10; rest /= 10) ++digits;
-    line[prefix + digits] = '\n';
-    for (usize i = prefix + digits; i > prefix; value /= 10)
-        line[--i] = static_cast<char>('0' + value % 10);
-    print(line);
+    print(audio ? "pcm: control error=" : "net: stop error=");
+    signed_decimal(item.result); print("\n");
 }
-void control_pcm(bool stop) {
-    if (!pcm_service_pid) { print("pcm: no owned service\n"); return; }
+
+namespace inventory_ui {
+using driver::line;
+#ifdef XOS_NET_STATIC_INSTANCE
+constexpr u64 network_pin = XOS_NET_STATIC_INSTANCE;
+#else
+constexpr u64 network_pin = 0;
+#endif
+#ifdef XOS_DRIVER_AUTOSTART
+constexpr const char* policy = XOS_DRIVER_AUTOSTART;
+#else
+constexpr const char* policy = "off";
+#endif
+
+// Cache the summary of a complete boot snapshot for display. Activation always checks a
+// complete enumeration and current ownership before starting a service.
+driver::inventory last_scan{};
+bool scanned = false;
+
+bool raw_policy() { return equal(policy, "raw") || equal(policy, "raw,pcm"); }
+
+void hex(line& row, u32 value, u32 digits) {
+    const char* alphabet = "0123456789abcdef";
+    while (digits) {
+        const char digit[]{alphabet[(value >> (--digits * 4)) & 15], 0};
+        row.append(digit);
+    }
+}
+
+void describe(const device_pci_entry& entry, driver::match kind) {
+    line row{};
+    row.append("[pci] instance="); row.number(entry.instance);
+    row.append(" id="); hex(row, entry.vendor, 4); row.append(":"); hex(row, entry.device, 4);
+    row.append(" class="); hex(row, entry.class_code, 2); hex(row, entry.subclass, 2); hex(row, entry.interface, 2);
+    row.append(" match=");
+    switch (kind) {
+    case driver::match::net: row.append("net"); break;
+    case driver::match::pcm: row.append("pcm"); break;
+    case driver::match::bootstrap: row.append("bootstrap"); break;
+    case driver::match::none: row.append("none"); break;
+    }
+    const auto bdf = static_cast<u32>(entry.instance - 1);
+    row.append(" bdf="); hex(row, bdf >> 8, 2); row.append(":"); hex(row, (bdf >> 3) & 31, 2);
+    row.append("."); hex(row, bdf & 7, 1);
+    row.append(" revision="); hex(row, entry.revision, 2);
+    row.emit();
+}
+
+void activate(const driver::profile& spec, const driver::candidates& entries, u64 pin) {
+    auto& item = &spec == &driver::output ? driver::owned.pcm : driver::owned.net;
+    driver::refresh_exit(item);
+    const u64 selected = entries.choose(pin);
+    const char* action;
+    if (item.active()) {
+        if (item.state == driver::phase::uncertain) action = "unresolved";
+        else action = equal(item.mode, spec.mode) ? "active" : "mode_conflict";
+    }
+    else if (!entries.count) action = "absent";
+    else if (!selected) action = pin ? "pin_missing" : "ambiguous";
+    else if (!driver::dma_enabled) action = "dma_denied";
+    else if (&spec == &driver::stack && !driver::has_stack) action = "stack_unavailable";
+    else {
+        const u64 prior = item.attempt;
+        start_driver(spec, selected, true);
+        action = item.attempt != prior && item.state == driver::phase::ready ? "started" : "failed";
+    }
+    line row{};
+    row.append("[driver-auto] "); row.append(spec.name);
+    row.append(" action="); row.append(action);
+    row.append(" instance="); row.number(item.active() ? item.instance : selected);
+    row.append(" mode="); row.append(item.active() ? item.mode : spec.mode);
+    row.emit();
+}
+
+void discover(bool scan, bool net, bool pcm, bool raw_mode) {
+    driver::inventory snapshot{};
+    const u64 pin = raw_mode ? 0 : network_pin;
+    const i64 error = driver::enumerate(snapshot, driver::boot_instance, pin, device::pci_boot_entry,
+        [scan](const device_pci_entry& entry, driver::match kind) { if (scan) describe(entry, kind); });
+    if (error) {
+        print("[driver-scan] unavailable result="); signed_decimal(error); print("\n");
+        return;
+    }
+    last_scan = snapshot;
+    scanned = true;
+    if (scan) {
+        line row{};
+        row.append("[driver-scan] count="); row.number(snapshot.count);
+        row.append(" net="); row.number(snapshot.net.count);
+        row.append(" pcm="); row.number(snapshot.pcm.count);
+        row.emit();
+        return;
+    }
+    if (net) activate(raw_mode ? driver::raw : driver::stack, snapshot.net, pin);
+    if (pcm) activate(driver::output, snapshot.pcm, 0);
+}
+
+void autostart() {
+    const bool raw_mode = raw_policy();
+    const bool net = raw_mode || equal(policy, "net") || equal(policy, "net,pcm");
+    const bool pcm = equal(policy, "pcm") || equal(policy, "net,pcm") || equal(policy, "raw,pcm");
+#ifdef XOS_NET_STATIC_INSTANCE
+    // Existing sealed installations already request this particular NIC.
+    if (!net) start_driver(driver::stack, network_pin, false);
+#endif
+    if (net || pcm) discover(false, net, pcm, raw_mode);
+}
+} // namespace inventory_ui
+
+void driver_command(u32 argc, char** argv) {
+    auto& drivers = driver::owned;
+    if (argc == 2 && equal(argv[1], "scan")) {
+        inventory_ui::discover(true, false, false, false);
+        return;
+    }
+    if (argc >= 2 && equal(argv[1], "auto")) {
+        const bool all = argc == 2;
+        const bool net = argc >= 3 && equal(argv[2], "net");
+        const bool pcm = argc == 3 && equal(argv[2], "pcm");
+        const bool raw_mode = net && argc == 4 && equal(argv[3], "raw");
+        if (all || pcm || (net && argc == 3) || raw_mode) {
+            inventory_ui::discover(false, all || net, all || pcm, all ? inventory_ui::raw_policy() : raw_mode);
+            return;
+        }
+    }
+    if (argc == 2 && equal(argv[1], "list")) {
+        driver::describe(drivers.net);
+        driver::describe(drivers.pcm);
+        driver::line row{};
+        row.append(driver::has_stack ? "[driver-config] net=stack,raw" : "[driver-config] net=raw");
+        row.append(driver::dma_enabled ? " dma=trusted" : " dma=denied");
+        if (driver::boot_instance) { row.append(" bootstrap_pci="); row.number(driver::boot_instance); }
+#ifdef XOS_NET_STATIC_INSTANCE
+        row.append(" stack_instance="); row.number(XOS_NET_STATIC_INSTANCE);
+#endif
+        row.append(" autostart="); row.append(inventory_ui::policy);
+        if (inventory_ui::scanned) {
+            const auto& scan = inventory_ui::last_scan;
+            row.append(" presence=boot_snapshot pci_count="); row.number(scan.count);
+            row.append(" net_candidates="); row.number(scan.net.count);
+            row.append(" pcm_candidates="); row.number(scan.pcm.count);
+        } else row.append(" presence=unknown");
+        row.emit();
+        return;
+    }
+    if (argc >= 3 && (equal(argv[2], "net") || equal(argv[2], "pcm"))) {
+        const bool audio = equal(argv[2], "pcm");
+        auto& item = audio ? drivers.pcm : drivers.net;
+        if (argc == 3 && equal(argv[1], "show")) {
+            driver::check(item);
+            driver::describe(item, true);
+            return;
+        }
+        if (argc == 3 && equal(argv[1], "stop")) { stop_driver(item, true); return; }
+        if (equal(argv[1], "start") && (argc == 4 || (!audio && argc == 5 && equal(argv[4], "raw")))) {
+            start_driver(audio ? driver::output : argc == 5 ? driver::raw : driver::stack,
+                         number(argv[3]), true);
+            return;
+        }
+    }
+    print("driver list | scan | auto [net [raw]|pcm] | show net|pcm | start net <instance> [raw] | start pcm <instance> | stop net|pcm\n");
+}
+
+u64 usable_pid(driver::slot& item) {
+    driver::refresh_exit(item);
+    return item.can_check() && item.state != driver::phase::uncertain ? item.pid : 0;
+}
+
+void pcm_info() {
+    const u64 pid = usable_pid(driver::owned.pcm);
+    if (!pid) { print("pcm: no owned service\n"); return; }
     const i64 clock = syscall(sys_clock_monotonic);
     if (clock < 0) { print("pcm: clock unavailable\n"); return; }
-    const u64 deadline = static_cast<u64>(clock) + 3000000000ull;
     pcm::session_client client;
     pcm::snapshot state{};
-    i64 result = client.connect(pcm_service_pid);
-    if (!result) result = stop ? client.stop(deadline) : client.status(state, deadline);
+    i64 result = client.connect(pid);
+    if (!result) result = client.status(state, static_cast<u64>(clock) + 3000000000ull);
     client.disconnect();
     if (result) { print("pcm: control error="); signed_decimal(result); print("\n"); return; }
-    if (stop) {
-        // Wait only to the original controller deadline. A lost response or
-        // hung device never becomes a successful stop or an automatic replay.
-        process_status status{};
-        do {
-            result = syscall(sys_process_wait, pcm_service_pid, reinterpret_cast<u64>(&status), 1);
-            if (result != process_error_would_block) break;
-            const i64 current = syscall(sys_clock_monotonic);
-            if (current < 0 || static_cast<u64>(current) >= deadline) { result = pcm::timeout; break; }
-            (void)syscall(sys_sleep_until, static_cast<u64>(current) + 1000000ull);
-        } while (true);
-        if (!result) { pcm_service_pid = 0; print("[pcm-stop] exited\n"); }
-        else { print("pcm: stop wait error="); signed_decimal(result); print("\n"); }
-    } else {
-        print("[pcm-info] sessions="); decimal(state.sessions);
-        print(" capacity="); decimal(state.session_capacity);
-        print(" rate="); decimal(state.rate); print("\n");
-    }
+    print("[pcm-info] sessions="); decimal(state.sessions);
+    print(" capacity="); decimal(state.session_capacity);
+    print(" rate="); decimal(state.rate); print("\n");
 }
 void play_pcm(const char* milliseconds) {
+    const u64 pcm_service_pid = usable_pid(driver::owned.pcm);
     if (!pcm_service_pid) { print("pcm: no owned service\n"); return; }
     char peer[21]{}; u64 value = pcm_service_pid; usize digits = 1;
     for (u64 rest = value; rest >= 10; rest /= 10) ++digits;
@@ -577,74 +752,8 @@ void play_pcm(const char* milliseconds) {
     else result_line(static_cast<u64>(child));
 }
 
-struct network_launch { u64 instance, grant; u32 channel; };
-i64 prepare_network_driver(u64 child, void* context) {
-    auto& launch = *static_cast<network_launch*>(context);
-    device_output grant{};
-    i64 result = device::grant(child, launch.instance, device_right_all, grant);
-    if (result) return result;
-    launch.grant = grant.token;
-    const channel_create channel{channel_version, sizeof(channel_create), sdk::pid(), child, sizeof(net::bootstrap), 0};
-    result = sdk::channel_open(channel);
-    if (result < 0) return result;
-    launch.channel = static_cast<u32>(result);
-    return 0;
-}
-void start_network(u64 instance, const char* mode) {
-    if (instance == 0 || instance > 65536) { print("net: instance must be 1 + PCI BDF\n"); return; }
-#ifdef XOS_NET_STATIC_INSTANCE
-    if (equal(mode, "serve") && instance != XOS_NET_STATIC_INSTANCE) {
-        print("net: device differs from installed static profile\n"); return;
-    }
-#endif
-    const bool probe = equal(mode, "probe") || equal(mode, "probe_dns");
-    if (!probe && network_service_pid) {
-        process_status status{};
-        const i64 waited = syscall(sys_process_wait, network_service_pid, reinterpret_cast<u64>(&status), 1);
-        if (waited == process_error_would_block) { print("net: owned service already running\n"); return; }
-        if (waited) { print("net: owner status error="); signed_decimal(waited); print("\n"); return; }
-        network_service_pid = 0;
-    }
-    const u32 image = image_named("net_service");
-    if (!image) { print("net: driver image missing\n"); return; }
-    network_launch launch{instance, 0, 0};
-    spawn_options options{}; options.stdio[0] = -2;
-    options.prepare_child = prepare_network_driver; options.prepare_context = &launch;
-    const char* arguments[]{"net_service", mode};
-    const i64 child = sdk::spawn_image_options(image, 2, arguments, options);
-    if (child < 0) {
-        if (launch.channel) (void)sdk::channel_close(launch.channel);
-        if (launch.grant) (void)device::revoke(launch.grant);
-        print("net: start error="); signed_decimal(child); print("\n"); return;
-    }
-    const net::bootstrap message{net::version, sizeof(net::bootstrap), launch.grant};
-    const i64 sent = sdk::ipc_send(launch.channel, &message, sizeof(message));
-    if (sent != 0) {
-        (void)syscall(10, static_cast<u64>(child));
-        (void)sdk::channel_close(launch.channel);
-        (void)device::revoke(launch.grant);
-        print("net: bootstrap error="); signed_decimal(sent); print("\n"); return;
-    }
-    if (probe) result_line(static_cast<u64>(child));
-    else {
-        network_service_pid = static_cast<u64>(child);
-#ifdef XOS_NET_STATIC_INSTANCE
-        network_service_configured = equal(mode, "serve");
-#endif
-        // Publish the whole line in one write so the service's ready message
-        // cannot land between the label and its PID.
-        char line[sizeof("[net-start] pid=") + 21] = "[net-start] pid=";
-        auto value = network_service_pid;
-        const usize prefix = sizeof("[net-start] pid=") - 1;
-        usize digits = 1;
-        for (u64 remaining = value; remaining >= 10; remaining /= 10) ++digits;
-        line[prefix + digits] = '\n';
-        for (usize i = prefix + digits; i > prefix; value /= 10)
-            line[--i] = static_cast<char>('0' + value % 10);
-        print(line);
-    }
-}
 void network_control(net2::operation action, u64 peer = 0) {
+    const u64 network_service_pid = usable_pid(driver::owned.net);
     if (!network_service_pid) { print("net: no owned service\n"); return; }
     if (action == net2::operation::revoke_peer && !peer) { print("net: invalid peer\n"); return; }
     const i64 now = syscall(sys_clock_monotonic);
@@ -691,6 +800,7 @@ void network_control(net2::operation action, u64 peer = 0) {
 }
 #if defined(XOS_NET_DNS_PROBE) || defined(XOS_NET_STATIC_INSTANCE)
 void configure_network_dns(const char* mode) {
+    const u64 network_service_pid = usable_pid(driver::owned.net);
     if (!network_service_pid || (!equal(mode, "on") && !equal(mode, "off"))) {
         print("net-dns: use on/off with an owned service\n"); return;
     }
@@ -708,19 +818,7 @@ void configure_network_dns(const char* mode) {
     print("[net-dns-config] epoch="); decimal(configuration.epoch); print("\n");
 }
 #endif
-void stop_network() {
-    if (!network_service_pid) { print("net: no owned service\n"); return; }
-    net::client client;
-    i64 result = client.connect(network_service_pid);
-    if (!result) {
-        net::message response{};
-        result = client.request(net::operation::stop, nullptr, 0, response,
-            static_cast<u64>(syscall(sys_clock_monotonic)) + 2000000000ull);
-    }
-    client.close();
-    if (result) { print("net: stop error="); signed_decimal(result); print("\n"); return; }
-    result_line(network_service_pid); network_service_pid = 0;
-}
+
 
 i64 start_audio_service() {
     const u32 image = image_named("audio_service");
@@ -950,7 +1048,7 @@ bool builtin_named(const char* name) {
         "maint-run", "maint-recover", "maint-recover-boot", "maint-status", "diag", "tty-run",
         "tone", "melody", "audio", "display-start", "interactium-start", "interactium-run", "interactium-session",
         "interactium-resources",
-        "pcm-start", "pcm-stop", "pcm-info", "pcm-play",
+        "driver", "pcm-start", "pcm-stop", "pcm-info", "pcm-play",
         "net-start", "net-stop", "net-probe", "net-info", "net-revoke"};
     for (const auto* item : names) { if (equal(name, item)) { return true; } }
     return false;
@@ -1008,7 +1106,8 @@ void launch_file(const char* name, u32 argc, char** argv, u32 spawn_depth, bool 
     options.environment_count = terminal_session ? 6 : 1;
 #ifdef XOS_NET_STATIC_INSTANCE
     char network_binding[sizeof(net2::service_pid_variable) + 21]{};
-    if (network_service_pid && network_service_configured) {
+    const u64 network_service_pid = usable_pid(driver::owned.net);
+    if (network_service_pid && equal(driver::owned.net.mode, "stack")) {
         constexpr usize prefix = sizeof(net2::service_pid_variable);
         memcpy(network_binding, net2::service_pid_variable, prefix - 1);
         network_binding[prefix - 1] = '=';
@@ -1150,7 +1249,10 @@ void install_public_package(const char* name) {
     if (!package) { print("xypm: package name is absent from the configured catalog\n"); return; }
     if (!package->xpk[0]) { print("xypm: catalog entry is not immutable\n"); return; }
     quiet_boot_demos();
-    start_network(XOS_NET_STATIC_INSTANCE, "serve");
+    start_driver(driver::stack, XOS_NET_STATIC_INSTANCE, false);
+    driver::check(driver::owned.net);
+    const u64 network_service_pid = driver::owned.net.state == driver::phase::ready &&
+        equal(driver::owned.net.mode, "stack") ? driver::owned.net.pid : 0;
     if (!network_service_pid) { print("xypm: network unavailable\n"); return; }
     const i64 stamp = syscall(sys_clock_monotonic);
     if (stamp < 0) { print("xypm: monotonic clock unavailable\n"); return; }
@@ -1179,11 +1281,11 @@ void install_public_package(const char* name) {
         print("xypm: verified download failed\n");
         return;
     }
-    stop_network();
+    stop_driver(driver::owned.net, false);
     const bool audio_was_running = audio_service_pid != 0;
     const auto audio_stopped = stop_audio_service();
     bool installed = false;
-    if (!network_service_pid && audio_stopped == 0) {
+    if (driver::owned.net.state == driver::phase::exited && driver::owned.net.stop_accepted && audio_stopped == 0) {
         char action[] = "ensure", sha_option[] = "--sha256";
         char* install[] = {const_cast<char*>(installer), action, payload, sha_option,
                            const_cast<char*>(package->xpk)};
@@ -1330,6 +1432,7 @@ void execute(u32 argc, char** argv) {
               "Shell     dash -i starts dash; exit inside dash returns here\n"
               "Audio     tone <Hz> <ms> | melody <file> | audio status|cancel <job> | audio close\n"
               "          audio start|restart manages the user-mode audio service\n"
+              "Drivers   driver list | scan | auto [net [raw]|pcm] | show net|pcm | start net <instance> [raw] | start pcm <instance> | stop net|pcm\n"
               "PCM       pcm-start <instance> | pcm-stop | pcm-info | pcm-play [ms]\n"
               "Network   net-start <instance> [raw] | net-stop | net-probe <instance>\n"
               "          net-info | net-revoke <pid>\n"
@@ -1368,27 +1471,30 @@ void execute(u32 argc, char** argv) {
         print(syscall(10, number(argv[1])) == 0 ? "kill: accepted\n" : "kill: invalid pid\n");
     } else if (equal(argv[0], "images") && argc == 1) {
         image_list();
+    } else if (equal(argv[0], "driver")) {
+        driver_command(argc, argv);
     } else if (equal(argv[0], "pcm-start") && argc == 2) {
-        start_pcm(number(argv[1]));
+        start_driver(driver::output, number(argv[1]), false);
     } else if (equal(argv[0], "pcm-stop") && argc == 1) {
-        control_pcm(true);
+        stop_driver(driver::owned.pcm, false);
     } else if (equal(argv[0], "pcm-info") && argc == 1) {
-        control_pcm(false);
+        pcm_info();
     } else if (equal(argv[0], "pcm-play") && (argc == 1 || argc == 2)) {
         play_pcm(argc == 2 ? argv[1] : "400");
     } else if ((equal(argv[0], "net-start") || equal(argv[0], "net-probe")) &&
                (argc == 2 || (argc == 3 && equal(argv[0], "net-start") && equal(argv[2], "raw")))) {
-        start_network(number(argv[1]), equal(argv[0], "net-probe") ? "probe" : argc == 3 ? "serve_raw" : "serve");
+        start_driver(equal(argv[0], "net-probe") ? driver::probe : argc == 3 ? driver::raw : driver::stack,
+                     number(argv[1]), false);
 #ifdef XOS_NET_DNS_PROBE
     } else if (equal(argv[0], "net-dns-probe") && argc == 2) {
-        start_network(number(argv[1]), "probe_dns");
+        start_driver(driver::dns_probe, number(argv[1]), false);
 #endif
 #if defined(XOS_NET_DNS_PROBE) || defined(XOS_NET_STATIC_INSTANCE)
     } else if (equal(argv[0], "net-dns-configure") && argc == 2) {
         configure_network_dns(argv[1]);
 #endif
     } else if (equal(argv[0], "net-stop") && argc == 1) {
-        stop_network();
+        stop_driver(driver::owned.net, false);
     } else if (equal(argv[0], "net-info") && argc == 1) {
         network_control(net2::operation::information);
     } else if (equal(argv[0], "net-revoke") && argc == 2) {
@@ -1691,9 +1797,7 @@ extern "C" int xos_user_main(const xos::startup_info*) {
             print("[files] bundle package install incomplete; will retry next boot\n");
         }
     }
-#ifdef XOS_NET_STATIC_INSTANCE
-    if (!persistent_recovery_gate) start_network(XOS_NET_STATIC_INSTANCE, "serve");
-#endif
+    if (!persistent_recovery_gate) inventory_ui::autostart();
     (void)ensure_audio_service();
     bool last_cr = false;
     for (;;) {

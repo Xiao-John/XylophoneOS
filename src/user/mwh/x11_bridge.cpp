@@ -112,7 +112,7 @@ void bind(interactium::client& client, u64 pid) {
 
 i64 open() {
     if (!session || !service || session->session()) return -111;
-    if (session->open(service, deadline(), interactium::capability_input_state)) {
+    if (session->open(service, deadline(), interactium::capability_input_state | interactium::capability_close_event)) {
         session->close();
         return -111;
     }

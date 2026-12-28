@@ -509,6 +509,86 @@ void north_west_gravity() {
     std::puts("MWH_X11_HOST default colormap, NorthWest intersection and split exposure PASS");
 }
 
+void client_messages() {
+    scenario s; s.start();
+    constexpr u32 second = window_id + 2;
+    s.create(window_id, 0); s.create(second, 1);
+    u8 request[44] = {25, 0, 11};
+    put32(request + 4, window_id);
+    request[12] = 33;
+    put16(request + 14, 0xffff);
+    put32(request + 16, second); // Payload deliberately differs from destination.
+    put32(request + 20, 39);
+    for (u8 i = 24; i < 44; ++i) request[i] = u8(0xff - i);
+    u32 sequence = 2;
+    for (u8 format : {8, 16, 32}) {
+        request[13] = format;
+        s.send(request, 44); s.read(32);
+        assert(s.buffer[0] == 161 && s.buffer[1] == format && get16(s.buffer + 2) == ++sequence);
+        for (u32 i = 4; i < 32; ++i) assert(s.buffer[i] == request[i + 12]);
+    }
+    request[1] = 1; put32(request + 8, 1); s.send(request, 44); s.empty();
+    put32(request + 4, second); s.send(request, 44); s.read(32);
+    assert(s.buffer[0] == 161 && get16(s.buffer + 2) == 7);
+    put32(request + 4, 0x100); s.send(request, 44); s.empty();
+    put32(request + 4, gc_id); s.send(request, 44); s.error(25, 3);
+    put32(request + 4, second); request[1] = 2; s.send(request, 44); s.error(25, 2);
+    request[1] = 0; put32(request + 8, 1u << 25); s.send(request, 44); s.error(25, 2);
+    put32(request + 8, 0); request[13] = 12; s.send(request, 44); s.error(25, 2);
+    request[13] = 8; request[12] = 2; s.send(request, 44); s.error(25, 2);
+    s.op(4, second); request[12] = 33; s.send(request, 44); s.error(25, 3);
+    s.empty();
+    std::puts("MWH_X11_HOST private ClientMessage formats, masks and destination PASS");
+}
+
+void close_protocol() {
+    using interactium::input_kind;
+    scenario s; s.start();
+    constexpr u32 second = window_id + 2;
+    s.create(window_id, 12); s.create(second, 0);
+    s.op(8, window_id); s.op(8, second); s.empty();
+    const auto close = [&](u32 index) {
+        auto& target = s.screens[index];
+        target.next = {};
+        target.next.kind = input_kind::close;
+        target.pending = true;
+    };
+    close(0); s.empty();
+    const auto intern = [&](const char* name, u32 size) {
+        u8 req[24] = {16};
+        const auto length = 8 + padded(size);
+        put16(req + 2, length / 4); put16(req + 4, size);
+        for (u32 i = 0; i < size; ++i) req[8 + i] = u8(name[i]);
+        s.send(req, length); s.read(32);
+        return get32(s.buffer + 8);
+    };
+    const auto protocols = intern("WM_PROTOCOLS", 12);
+    const auto remove = intern("WM_DELETE_WINDOW", 16);
+    assert(protocols == 69 && remove == 70);
+    u8 prop[36] = {18, 0, 9};
+    put32(prop + 4, window_id); put32(prop + 8, protocols);
+    put32(prop + 12, 6); prop[16] = 32; put32(prop + 20, 3);
+    put32(prop + 24, 39); put32(prop + 28, remove); put32(prop + 32, remove);
+    s.send(prop, 36); close(0); s.empty();
+    put32(prop + 12, 4); prop[16] = 8; put32(prop + 20, 12);
+    s.send(prop, 36); close(0); s.empty();
+    prop[16] = 32; put32(prop + 20, 3); s.send(prop, 36);
+    close(1); s.empty();
+    s.output.pending = true; s.output.next.kind = input_kind::pointer; s.output.next.buttons = 1;
+    s.read(32); assert(s.buffer[0] == 4);
+    close(0); s.read(32);
+    assert(s.buffer[0] == 161 && s.buffer[1] == 32 && get16(s.buffer + 2) == 9);
+    assert(get32(s.buffer + 4) == window_id && get32(s.buffer + 8) == protocols);
+    assert(get32(s.buffer + 12) == remove && get32(s.buffer + 16) == 0xabcde);
+    for (u32 i = 20; i < 32; ++i) assert(!s.buffer[i]);
+    s.empty();
+    assert(s.output.mapped && s.screens[1].mapped);
+    s.output.pending = true; s.output.next.kind = input_kind::pointer;
+    s.read(32); assert(s.buffer[0] == 5);
+    prop[0] = 19; prop[2] = 3; s.send(prop, 12); close(0); s.empty();
+    std::puts("MWH_X11_HOST per-window WM_DELETE_WINDOW and held button preservation PASS");
+}
+
 void paired_windows() {
     using interactium::input_kind;
     constexpr u32 a = window_id, b = a + 2, root = 0x100, mask = 0x22804f;
@@ -638,7 +718,7 @@ void lengths_and_backpressure() {
         s.send(request, 4); assert(!s.wire.receive(s.screens, s.buffer, 1)); s.wire.reset();
     }
     s.start();
-    for (u8 opcode : {1, 2, 4, 8, 10, 12, 14, 15, 16, 17, 18, 19, 20, 21, 55, 56, 60, 61, 70, 72, 98, 101}) {
+    for (u8 opcode : {1, 2, 4, 8, 10, 12, 14, 15, 16, 17, 18, 19, 20, 21, 25, 55, 56, 60, 61, 70, 72, 98, 101}) {
         u8 short_request[4] = {opcode, 0, 1};
         s.send(short_request, 4); s.error(opcode, 16);
     }
@@ -652,7 +732,7 @@ void lengths_and_backpressure() {
     assert(s.wire.receive(s.screens, s.buffer, sizeof(s.buffer)) == i64(bytes * 8));
     assert(s.wire.send(s.screens, burst + bytes, sizeof(burst) - bytes) == i64(sizeof(burst) - bytes));
     s.read(u32(sizeof(burst) - bytes) * 8);
-    assert(get16(s.buffer + (sizeof(burst) - bytes) * 8 - 30) == 119);
+    assert(get16(s.buffer + (sizeof(burst) - bytes) * 8 - 30) == 120);
     s.empty();
     std::puts("MWH_X11_HOST handshake, fragments, malformed frames and bounded replies PASS");
 }
@@ -667,6 +747,8 @@ int main() {
     atom_and_property_requests();
     keyboard_mapping();
     north_west_gravity();
+    client_messages();
+    close_protocol();
     paired_windows();
     lengths_and_backpressure();
 }

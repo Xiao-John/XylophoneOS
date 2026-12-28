@@ -496,6 +496,47 @@ class connection {
         if (p[1] && match && count == available) slot->owner = 0;
         return true;
     }
+    bool send_client_message() {
+        // SendEvent is private to this connection. Only ClientMessage is
+        // supported, never synthetic hardware input or server replies.
+        const auto* p = request_;
+        if (used_ != 44) return reject(bad_length);
+        if (p[1] > 1) return reject(bad_value, p[1]);
+        const u32 destination = get32(p + 4), mask = get32(p + 8);
+        if (destination != root && !ours(destination)) return reject(bad_window, destination);
+        if (mask & ~0x1ffffffu) return reject(bad_value, mask);
+        const auto* event = p + 12;
+        if ((event[0] & 0x7f) != 33) return reject(bad_value, event[0]);
+        if (event[1] != 8 && event[1] != 16 && event[1] != 32) return reject(bad_value, event[1]);
+        // The server owns the root and has no subscriber there. The only
+        // possible ancestor of either top-level window is this same root.
+        if (destination == root || (mask && !(mask & windows_[slot(destination)].events))) return true;
+        auto* out = record(0x80 | 33);
+        out[1] = event[1];
+        // The embedded window and message type are client data. Route by
+        // destination only, and keep the sequence assigned by record().
+        for (u32 i = 4; i < 32; ++i) out[i] = event[i];
+        return true;
+    }
+    void close_request(u32 id, u32 time) {
+        // Lookup only. An unregistered client retains its own close policy.
+        constexpr char protocols[] = "WM_PROTOCOLS", remove[] = "WM_DELETE_WINDOW";
+        const u32 type = atoms_.intern(reinterpret_cast<const u8*>(protocols), sizeof(protocols) - 1, true);
+        const u32 action = atoms_.intern(reinterpret_cast<const u8*>(remove), sizeof(remove) - 1, true);
+        if (!type || !action) return;
+        const auto* list = properties_.find(id, type);
+        if (!list || list->type != 4 || list->format != 32) return; // ATOM/32
+        for (u32 i = 0; i < list->size; i += 4) {
+            if (get32(list->data + i) != action) continue;
+            auto* event = record(0x80 | 33);
+            event[1] = 32;
+            put32(event + 4, id);
+            put32(event + 8, type);
+            put32(event + 12, action);
+            put32(event + 16, time);
+            return;
+        }
+    }
     bool dispatch(surfaces& screens) {
         const auto* p = request_;
         const u32 id = used_ >= 8 ? get32(p + 4) : 0;
@@ -573,6 +614,7 @@ class connection {
         }
         case 16: case 17: return atom_request();
         case 18: case 19: case 20: case 21: return properties_request();
+        case 25: return send_client_message();
         case 43: { // GetInputFocus is also XCB's checked-request fence.
             if (used_ != 4) return reject(bad_length);
             if (!sample(screens)) return false;
@@ -642,6 +684,10 @@ class connection {
 
     void input(window& win, const interactium::input_payload& e, u32 time) {
         using interactium::input_kind;
+        if (e.kind == input_kind::close) {
+            close_request(win.id, time);
+            return;
+        }
         const auto previous = modifiers_;
         modifiers_ = (e.modifiers & 1) | ((e.modifiers & 8) >> 2) | ((e.modifiers & 6) << 1);
         u32 state = modifiers_;

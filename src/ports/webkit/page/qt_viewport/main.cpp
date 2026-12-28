@@ -64,11 +64,34 @@ private:
 class reader final : public QWidget {
     view content_ { this };
     QLineEdit location_ { this };
+    tool navigate_ { this, { 490, 15, 84, 36 }, tr("Help") };
     tool width_ { this, { 582, 15, 104, 36 }, tr("Compact") };
     tool close_ { this, { 694, 15, 74, 36 }, tr("Close") };
     tool up_ { this, { 544, 552, 90, 34 }, tr("Page up"), false };
     tool down_ { this, { 642, 552, 106, 34 }, tr("Page down"), false };
     int progress_ = 0;
+    destination current_ = destination::atlas;
+    QString status_ = tr("Local page");
+
+    void navigation_changed(navigation state, destination target)
+    {
+        const bool busy = state == navigation::loading;
+        if (state == navigation::committed) {
+            current_ = target;
+            location_.setText(target == destination::atlas
+                ? QStringLiteral("file:///VIEW.HTM") : QStringLiteral("about:reader"));
+        }
+        status_ = busy ? tr("Loading…") : state == navigation::failed ? tr("Load failed")
+            : state == navigation::cancelled ? tr("Cancelled") : tr("Local page");
+        navigate_.setText(busy ? tr("Cancel") : current_ == destination::atlas ? tr("Help") : tr("Atlas"));
+        navigate_.setAccessibleName(navigate_.text());
+        width_.setEnabled(!busy);
+        up_.setEnabled(!busy);
+        down_.setEnabled(!busy);
+        if (!busy)
+            content_.setFocus();
+        update();
+    }
 
     void paintEvent(QPaintEvent*) override
     {
@@ -92,14 +115,14 @@ class reader final : public QWidget {
 
         painter.setPen(location_.hasFocus() ? QPen(mint, 2) : QPen(Qt::NoPen));
         painter.setBrush(QColor(7, 33, 37));
-        painter.drawRoundedRect(QRect(175, 15, 391, 36), 9, 9);
+        painter.drawRoundedRect(QRect(175, 15, 307, 36), 9, 9);
         painter.setPen(Qt::NoPen);
         painter.setBrush(mint);
         painter.drawEllipse(QPoint(193, 33), 4, 4);
 
         painter.setPen(ink);
         painter.setFont(face(12, true));
-        painter.drawText(QRect(52, 550, 120, 38), Qt::AlignVCenter, tr("Local page"));
+        painter.drawText(QRect(52, 550, 120, 38), Qt::AlignVCenter, status_);
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(190, 209, 201));
         painter.drawRoundedRect(QRect(160, 566, 274, 6), 3, 3);
@@ -121,10 +144,15 @@ class reader final : public QWidget {
     void keyPressEvent(QKeyEvent* event) override
     {
         if (event->key() == Qt::Key_Escape) {
+            if (content_.cancel())
+                return;
             if (location_.hasFocus())
                 content_.setFocus();
             else
                 close();
+        } else if (event->key() == Qt::Key_F5) {
+            if (!event->isAutoRepeat())
+                content_.navigate(current_);
         } else if (event->key() == Qt::Key_L && event->modifiers() == Qt::ControlModifier) {
             location_.setFocus();
             location_.selectAll();
@@ -138,7 +166,7 @@ public:
         setWindowTitle(tr("ClarkE"));
         setGeometry(0, 0, 800, 600);
         content_.setGeometry(52, 66, 696, 472);
-        location_.setGeometry(206, 18, 346, 30);
+        location_.setGeometry(206, 18, 262, 30);
         location_.setFont(face(13));
         location_.setFrame(false);
         location_.setReadOnly(true);
@@ -148,6 +176,11 @@ public:
         colors.setColor(QPalette::Base, QColor(7, 33, 37));
         colors.setColor(QPalette::Text, paper);
         location_.setPalette(colors);
+        navigate_.setEnabled(false);
+        connect(&navigate_, &tool::clicked, this, [this] {
+            if (!content_.cancel())
+                content_.navigate(current_ == destination::atlas ? destination::help : destination::atlas);
+        });
         width_.setCheckable(true);
         connect(&width_, &tool::toggled, this, [this](bool narrow) {
             width_.setText(narrow ? tr("Expand") : tr("Compact"));
@@ -161,8 +194,11 @@ public:
         connect(qApp, &QApplication::focusChanged, this, [this] { update(175, 14, 392, 38); });
         content_.setFocus();
         content_.start([this](int offset, int limit) {
+            navigate_.setEnabled(true);
             progress_ = limit > 0 ? qBound(0, offset * 100 / limit, 100) : 100;
             update(0, 538, width(), 62);
+        }, [this](navigation state, destination target) {
+            navigation_changed(state, target);
         });
     }
 };

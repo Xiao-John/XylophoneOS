@@ -59,10 +59,11 @@ public:
     {
         if (!initialized_)
             return;
-        // This owner runs one document and then terminates. WebCore's font
-        // destructors need its live thread globals during cache teardown.
+        // A reader may have a committed page and a provisional page on
+        // its sole WebCore thread. Tear down font caches only at final exit.
         page_ = nullptr;
-        WebCore::threadGlobalDataSingleton().destroy();
+        if (!--owners_)
+            WebCore::threadGlobalDataSingleton().destroy();
     }
 
     static bool valid_size(int width, int height)
@@ -80,11 +81,31 @@ public:
         char bytes[max_html_bytes + 1];
         size_t count = std::fread(bytes, 1, sizeof(bytes), input);
         bool ok = std::feof(input) && !std::ferror(input);
-        if (std::fclose(input) || !ok || !count || count > max_html_bytes || !install_offline_fonts())
+        if (std::fclose(input) || !ok || !count || count > max_html_bytes)
             return false;
+        return load_bytes(bytes, count, width, height, scripts);
+    }
 
-        JSC::initialize();
-        WTF::initializeMainThread();
+    bool load_static(std::span<const char> bytes, int width, int height)
+    {
+        if (initialized_ || bytes.empty() || bytes.size() > max_html_bytes || !valid_size(width, height))
+            return false;
+        return load_bytes(bytes.data(), bytes.size(), width, height, false);
+    }
+
+private:
+    // All pages share the same single WebCore owner thread.
+    inline static unsigned owners_ = 0;
+
+    bool load_bytes(const char* bytes, size_t count, int width, int height, bool scripts)
+    {
+        if (!owners_) {
+            if (!install_offline_fonts())
+                return false;
+            JSC::initialize();
+            WTF::initializeMainThread();
+        }
+        ++owners_;
         initialized_ = true;
         if (!install_offline_page_strategy())
             return false;
@@ -107,6 +128,7 @@ public:
         return refresh();
     }
 
+public:
     WebCore::Document* document() const { return frame() ? frame()->document() : nullptr; }
 
     bool refresh()

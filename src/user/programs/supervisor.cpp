@@ -1436,6 +1436,9 @@ void execute(u32 argc, char** argv) {
               "PCM       pcm-start <instance> | pcm-stop | pcm-info | pcm-play [ms]\n"
               "Network   net-start <instance> [raw] | net-stop | net-probe <instance>\n"
               "          net-info | net-revoke <pid>\n"
+#if XOS_DESKTOP_BOOT
+              "Desktop   desktop starts the installed graphical session\n"
+#endif
               "Display   display-start | interactium-start [existing-display]\n"
               "GUI       interactium-run [--background] APP | interactium-session APP | interactium-resources\n"
               "          exec gfxdemo [check|fault|hold|stop]\n"
@@ -1506,6 +1509,21 @@ void execute(u32 argc, char** argv) {
         const i64 granted=child>0?display_control(display_action::grant_service,static_cast<u64>(child)):child;
         display_started(child,granted);
         if(child>0 && granted!=0){(void)syscall(10,static_cast<u64>(child));result_line(static_cast<u64>(child));}
+#if XOS_DESKTOP_BOOT
+    } else if (equal(argv[0], "desktop") && argc == 1) {
+        if (!desktop_control.live()) {
+            char service[] = "interactium-start";
+            char* start[] = {service};
+            execute(1, start);
+        }
+        if (desktop_control.live()) {
+            char program[] = "/usr/bin/mobius-session.elf";
+            char mode[] = "--mu1";
+            char* session[] = {program, mode};
+            launch_file(program, 2, session, 1, false, false, false, false, 2);
+        }
+        print("Xsh: type desktop to open a new session.\n");
+#endif
     } else if (equal(argv[0], "interactium-start") && (argc == 1 ||
                (argc == 2 && equal(argv[1], "existing-display")))) {
         if (desktop_control.live()) { print("interactium: session already active\n"); return; }
@@ -1799,6 +1817,14 @@ extern "C" int xos_user_main(const xos::startup_info*) {
     }
     if (!persistent_recovery_gate) inventory_ui::autostart();
     (void)ensure_audio_service();
+#if XOS_DESKTOP_BOOT
+    if (!persistent_recovery_gate) {
+        if (!demo_quiet) quiet_boot_demos();
+        char desktop[] = "desktop";
+        char* session[] = {desktop};
+        execute(1, session);
+    }
+#endif
     bool last_cr = false;
     for (;;) {
         print("xsh> ");

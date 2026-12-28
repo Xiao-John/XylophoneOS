@@ -23,7 +23,7 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                 files_private_storage_probe=False, files_private_client_probe=False, pumpkin_durable_probe=False,
                 pumpkin_anchored_probe=False, pumpkin_native_login=False, pumpkin_user_login=False,
                 pumpkin_user_resource=False, pumpkin_named_resource_store=False, pumpkin_provisioning_store=False,
-                quiet_demos_on_launch=False, net_dns_probe=False, pumpkin_mobius=False,
+                quiet_demos_on_launch=False, net_dns_probe=False, pumpkin_mobius=False, desktop_boot=False,
                 net_static_profile=None, pumpkin_deployment_realm=None, net_dhcp_profile=None,
                 files_uncertain_probe=False, pumpkin_catalog_fixture=False,
                 pumpkin_launch_probe=False, pumpkin_launch_storage_lease=False,
@@ -285,6 +285,8 @@ def build_users(root, build, nasm, run, build_id, terminal_supervisor_probe=Fals
                             f"-DXOS_DRIVER_BOOT_INSTANCE={virtio_block_instance or nvme_block_instance}u")
             if xypm_ghcr_catalog:
                 extra_flags += ("-DXOS_XYPM_GHCR_CATALOG=1", "-I", str(build))
+            if desktop_boot:
+                extra_flags += ("-DXOS_DESKTOP_BOOT=1",)
             if quiet_demos_on_launch:
                 extra_flags += ("-DXOS_QUIET_DEMOS_ON_LAUNCH=1",)
             if net_dns_probe:

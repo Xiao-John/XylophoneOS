@@ -5,6 +5,18 @@
 在 Apple Silicon Mac 的终端里运行 AArch64 XOS。后端为 Apple Virtualization.framework，
 使用 UEFI、Virtio 控制台和独立工作盘。
 
+## macOS 安装包
+
+从 [XOS 1.0.0](https://github.com/Xiao-John/XylophoneOS/releases/tag/v1.0.0)
+取得 `XEW-1.0.0-arm64.pkg`，用 macOS 安装器安装。需要 macOS 13 或以上。
+已有常驻实例时先运行 `xew stop`。使用 `xew --version` 确认内置的客体和构建号，
+用 `xew` 进入 Xsh。安装版的入口在 `/usr/local/bin/xew`，下文的 `./xew` 可写作 `xew`。
+系统文件在 `/usr/local/libexec/xew`，工作盘和变量存储按用户独立保存。
+
+本地执行 `make package_xew_pkg` 得到安装器。构建后可使用
+`python3 tests/xew_installer_smoke.py build/XEW-1.0.0-arm64.pkg` 解包到临时位置，
+启动内置客体，检查命令执行、停机与冷读回。
+
 ## CPU 和内存
 
 默认按宿主活动逻辑处理器数和物理内存的四分之一启动，内存向下取整到 64 MiB。

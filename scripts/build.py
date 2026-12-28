@@ -14,6 +14,7 @@ import sys
 import tempfile
 from toolchain import LOCK, TARGET, COMMON_FLAGS, X86_FLAGS, audit, tool, output
 from user_build import build_users
+from release_version import read_release_version
 from lwip_service_build import configuration as network_configuration, load_static_profile
 from dhcp_profile import load_dhcp_profile
 from resource_capacity_manifest import resource_capacity_manifest_entry, write_resource_profile
@@ -111,6 +112,8 @@ def main():
     parser.add_argument("--xypm-ghcr-catalog", type=Path, help="seal approved GHCR package pins into Xsh")
     parser.add_argument("--net-static-profile", type=Path,
                         help="seal a static resolver and NIC selection into the installed system")
+    parser.add_argument("--desktop-boot", action="store_true",
+                        help="start Xsh and its installed desktop on boot, without the serial debug prompt")
     parser.add_argument("--quiet-demos-on-launch", action="store_true",
                         help="stop boot demos before Xsh launches an external ELF unless demo keep was selected")
     parser.add_argument("--application-volume-start", type=int, default=0,
@@ -243,6 +246,8 @@ def main():
     if args.output_dir.is_symlink():
         parser.error("output directory must not be a symlink")
     BUILD = args.output_dir.resolve()
+    if args.desktop_boot:
+        args.quiet_demos_on_launch = True
     if args.dynamic_terminal_supervisor and (BUILD == ROOT / "build" or
             any(value for name, value in vars(args).items() if name.endswith('_probe')) or
             args.pumpkin_anchored_probe or args.pumpkin_durable_probe or
@@ -436,6 +441,7 @@ def main():
                                          if args.pumpkin_user_login else {}),
                                       **deployment, **desktop_metadata, **catalog_metadata, **launch_metadata, **terminal_metadata,
                                       **({"pumpkin_user_resource": True} if args.pumpkin_user_resource else {}),
+                                      **({"desktop_boot": True} if args.desktop_boot else {}),
                                       **({"quiet_demos_on_launch": True} if args.quiet_demos_on_launch else {}),
                                       **({"pumpkin_named_resource_store": True} if args.pumpkin_named_resource_store else {}),
                                       **({"pumpkin_provisioning_store": 1} if args.pumpkin_provisioning_store else {}),
@@ -447,6 +453,8 @@ def main():
     (BUILD / "build_info.inc").write_text(
         f'%define xos_build_id "{build_id}"\n%define xos_easter_eggs {eggs}\n')
     (BUILD / "build_info.hpp").write_text(
+        f'#define XOS_RELEASE_VERSION "{read_release_version(ROOT / "VERSION")}"\n'
+        f'#define XOS_START_RUNTIME {int(args.desktop_boot)}\n'
         f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_EASTER_EGGS {eggs}\n#define XOS_CAPACITY_PROBE {int(args.capacity_probe)}\n#define XOS_CLOCK_IRQ_PROBE {int(args.clock_irq_probe)}\n#define XOS_VM1_PROBE {int(args.vm1_probe)}\n#define XOS_COW1_PROBE {int(args.cow1_probe)}\n#define XOS_COW_FORK {int(not args.eager_fork)}\n#define XOS_FILES_UNCERTAIN_PROBE {int(args.files_uncertain_probe)}\n'
         f'#define XOS_BLOCK_VIRTIO_INSTANCE {args.virtio_block_instance}u\n'
         f'#define XOS_BLOCK_NVME_INSTANCE {args.nvme_block_instance}u\n'
@@ -480,6 +488,7 @@ def main():
                                  pumpkin_launch_probe=launch_probe,
                                  pumpkin_launch_storage_lease=args.pumpkin_launch_storage_lease,
                                  quiet_demos_on_launch=args.quiet_demos_on_launch,
+                                 desktop_boot=args.desktop_boot,
                                  driver_dma_enabled=args.trusted_dma_without_remapping,
                                  driver_autostart=args.driver_autostart,
                                  net_dns_probe=args.net_dns_probe, net_static_profile=net_static_profile, net_dhcp_profile=net_dhcp_profile,
@@ -671,6 +680,7 @@ def main():
         **({"pumpkin_user_login": True, "pumpkin_operator_protocol": 2} if args.pumpkin_user_login else {}),
         **deployment, **desktop_metadata, **catalog_metadata, **launch_metadata, **terminal_metadata,
         **({"pumpkin_user_resource": True} if args.pumpkin_user_resource else {}),
+        **({"desktop_boot": True} if args.desktop_boot else {}),
         **({"quiet_demos_on_launch": True} if args.quiet_demos_on_launch else {}),
         **({"pumpkin_named_resource_store": True} if args.pumpkin_named_resource_store else {}),
         **({"pumpkin_provisioning_store": 1} if args.pumpkin_provisioning_store else {}),

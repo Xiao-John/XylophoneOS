@@ -1,5 +1,11 @@
 # XOS 当前状态（全局快照）
 
+## 2026-12-28 · 1.0.0 安装介质
+
+[1.0.0](releases/1.0.0.md) 采用 PC BIOS 光盘安装与 Apple Silicon 原生 XEW 安装包两条路径。
+PC 在空白 Virtio 或 IDE 盘上安装系统和 Mobius 桌面。XEW 内置同版本 AArch64 客体和 SDK。
+见[介质构建与实测](work_log/9d12884a_xos_1_0_0_desktop_iso_and_xew_macos_installer.md)。
+
 ## 2026-12-28 · PC 发行准备
 
 普通 PC Make 目标和发行候选默认使用受信 QEMU 的 Virtio 工作盘，实例 49。

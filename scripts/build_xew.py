@@ -5,7 +5,6 @@
 import json
 from pathlib import Path
 import platform
-import shutil
 import subprocess
 import tempfile
 
@@ -55,7 +54,11 @@ def main():
             transfer(image, "import", "/xew/" + name, system / f"user_{name}.elf")
         transfer(image, "import", "/xew/cat", cat)
         executable = stage / "xew"
-        shutil.copy2(binary, executable)
+        # Leave SwiftPM's symbol-bearing build intact. Remove host-specific
+        # object paths from the distribution copy before signing that copy.
+        subprocess.run(["xcrun", "strip", "-S", "-o", executable, binary], check=True)
+        subprocess.run(["codesign", "--force", "--sign", "-", "--entitlements",
+                        package / "xew.entitlements", executable], check=True)
         subprocess.run(["codesign", "--verify", "--strict", executable], check=True)
         if sources != host_sources() or tools != host_tools():
             raise RuntimeError("XEW sources or tools changed during build")

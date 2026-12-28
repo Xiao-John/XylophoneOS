@@ -21,6 +21,9 @@ extern "C" [[noreturn]] void kernel_main(const xos::boot_info* info,
     xos::format::text("[boot] event=kernel_enter arch=");
     xos::format::text(xos::arch::name());
     xos::format::text(" build=" XOS_BUILD_ID "\r\n");
+#ifdef XOS_RELEASE_VERSION
+    xos::format::text("[boot] XylophoneOS " XOS_RELEASE_VERSION "\r\n");
+#endif
     if (info == nullptr ||
         xos::validate_boot_info(*info, regions) != xos::boot_error::none) {
         xos::format::text("[boot] result=failed reason=invalid_boot_info\r\n");

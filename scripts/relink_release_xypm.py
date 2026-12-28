@@ -29,7 +29,9 @@ def relink(args):
     require(sha_file(manifest_path) == args.sha256, 'materials manifest differs')
     manifest = load_json(manifest_path)
     format_name, driver = DRIVERS[getattr(args, 'program', 'xypm')]
-    require(manifest['format'] == format_name and set(manifest['tools']) == {driver, 'as', 'ld'},
+    public = manifest['format'] == format_name + '_desktop' and format_name in (FORMAT, DASH_FORMAT)
+    required_tools = {driver, 'as', 'ld'} | ({'objcopy'} if public else set())
+    require((manifest['format'] == format_name or public) and set(manifest['tools']) == required_tools,
             'unexpected materials receipt')
     files = {name: confined(args.materials, name) for name in manifest['files']}
     require(all(sha_file(path) == manifest['files'][name] for name, path in files.items()),
@@ -67,6 +69,10 @@ def relink(args):
         subprocess.run([tools[driver], '--sysroot=' + str(args.materials.resolve() / 'sysroot'),
                         '-B' + directory + '/', '-o', elf, *flags], check=True, env=env)
         inspect_elf(elf)
+        if public:
+            subprocess.run([tools['objcopy'], '--strip-debug', elf, work / 'public.elf'], check=True, env=env)
+            elf = work / 'public.elf'
+            inspect_elf(elf)
         digest = sha_file(elf)
         require((digest != manifest['reference']) if args.libc else (digest == manifest['reference']),
                 'relink does not match the selected runtime')

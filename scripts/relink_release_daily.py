@@ -180,7 +180,8 @@ def relink(args):
     manifest_path = confined(args.materials, 'manifest.json')
     require(sha_file(manifest_path) == args.sha256, 'materials manifest differs')
     manifest = load_json(manifest_path)
-    require(manifest['format'] == FORMAT and set(manifest['tools']) == set(BUILD_TOOLS),
+    public = manifest['format'] == FORMAT + '_desktop'
+    require((manifest['format'] == FORMAT or public) and set(manifest['tools']) == set(BUILD_TOOLS),
             'unexpected daily materials')
     files = {name: confined(args.materials, name) for name in manifest['files']}
     require(all(sha_file(path) == manifest['files'][name] for name, path in files.items()), 'daily materials changed')
@@ -229,7 +230,7 @@ def relink(args):
             require_stdio_marker(executable.read_bytes(), name)
             digest = sha_file(executable)
             if args.libc is None:
-                require(sha_file(debug) == item['debug_sha256'] and digest == item['elf_sha256']
+                require((public or sha_file(debug) == item['debug_sha256']) and digest == item['elf_sha256']
                         and executable.stat().st_size == item['size'], 'daily relink differs from release: ' + name)
             else:
                 require(digest != item['elf_sha256'], 'replacement runtime did not change daily binary: ' + name)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Capture Mobius link inputs and reproduce its two static executables offline."""
+"""Capture Mobius link inputs and reproduce the selected static executables offline."""
 
 import argparse
 from pathlib import Path, PurePosixPath
@@ -17,11 +17,12 @@ from xypm_format import canonical
 from xypm_sdk_profile import metadata_snapshot, verify_profile
 
 programs = ("mobius.elf", "mobius_session.elf")
+desktop_programs = programs + ("notes.elf", "qt_demo.elf")
 product_link_flags = link_flags | {"-Wl,--require-defined=xos_file_session_exchange",
                                    "-Wl,--gc-sections,--strip-all"}
 
 
-def link_plan(build, name, sdk, kit, output):
+def link_plan(build, name, sdk, kit, output, *, public=False):
     commands = subprocess.check_output(["ninja", "-C", build, "-t", "commands", name], text=True)
     tokens = shlex.split(commands.splitlines()[-1])
     require(tokens[:2] == [":", "&&"] and tokens[-2:] == ["&&", ":"]
@@ -45,8 +46,17 @@ def link_plan(build, name, sdk, kit, output):
             root, relative, prefix = sdk, path.relative_to(sdk), "link/sdk"
         else:
             root, relative, prefix = kit / "target", path.relative_to(kit / "target"), "link/qt"
-        destination = f"{prefix}/{relative.as_posix()}"
-        copy_file(manifest_file(root, relative.as_posix()), output, destination)
+        source = manifest_file(root, relative.as_posix())
+        # CMake encodes the absolute checkout directory in some object names.
+        destination = (f"{prefix}/{sha(source)}/{relative.name}" if root == build
+                       else f"{prefix}/{relative.as_posix()}")
+        if public and root == sdk and source.suffix in (".a", ".o"):
+            target = output / destination
+            if not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                subprocess.run(["x86_64-elf-objcopy", "--strip-debug", source, target], check=True)
+        else:
+            copy_file(source, output, destination)
         plan.append({"file": destination})
     return plan
 
@@ -71,7 +81,7 @@ def stage(args):
     with TemporaryDirectory(prefix=f".{output.name}-", dir=output.parent) as temporary:
         staged = Path(temporary) / output.name
         links = {}
-        for name in programs:
+        for name in (desktop_programs if args.with_apps else programs):
             elf = manifest_file(build, name)
             receipt_file = elf.with_suffix(".receipt.json")
             receipt_digest = sha(receipt_file)
@@ -86,7 +96,7 @@ def stage(args):
                 if path.is_relative_to(ROOT / "src"):
                     copy_file(path, staged, f"sources/xos/{path.relative_to(ROOT).as_posix()}")
             links[name] = {"elf_sha256": receipt["elf_sha256"], "build_receipt_sha256": receipt_digest,
-                           "plan": link_plan(build, name, sdk / "sysroot", kit, staged)}
+                           "plan": link_plan(build, name, sdk / "sysroot", kit, staged, public=args.with_apps)}
             require(sha(elf) == receipt["elf_sha256"] and sha(receipt_file) == receipt_digest,
                     f"Mobius executable or receipt changed after staging: {name}")
         copy_file(args.qtbase, staged, "sources/qtbase.tar.xz")
@@ -111,7 +121,8 @@ def stage(args):
                 "Qt source archive or Widgets kit changed during staging")
         files = {item.relative_to(staged).as_posix(): sha(item)
                  for item in sorted(staged.rglob("*")) if item.is_file()}
-        manifest = {"format_version": 1, "kind": "mobius_static_relink", "files": files, "programs": links,
+        manifest = {"format_version": 2 if args.with_apps else 1,
+                    "kind": "mobius_static_relink", "files": files, "programs": links,
                     "widgets_kit_manifest_sha256": kit_digest, "sdk_manifest_sha256": sdk_digest,
                     "sdk_profile_file_sha256": profile_digest, "target_tools": tools}
         (staged / "manifest.json").write_bytes(canonical(manifest))
@@ -142,8 +153,10 @@ def load_replacement(directory, expected, materials, materials_digest):
 def relink(args):
     materials = args.materials.resolve(strict=True)
     manifest, digest = metadata_snapshot(manifest_file(materials, "manifest.json"), args.sha256)
-    require(manifest["format_version"] == 1 and manifest["kind"] == "mobius_static_relink"
-            and set(manifest["programs"]) == set(programs), "Expected the two Mobius product link plans")
+    version = manifest["format_version"]
+    require(version in (1, 2) and manifest["kind"] == "mobius_static_relink"
+            and set(manifest["programs"]) == set(desktop_programs if version == 2 else programs),
+            "Expected the complete Mobius product link plans")
     files = manifest["files"]
     paths = list(materials.rglob("*"))
     require(all(not path.is_symlink() and (path.is_file() or path.is_dir()) for path in paths),
@@ -224,6 +237,7 @@ def main():
     for option in ("build", "widgets-kit", "sdk-build", "sdk-profile", "qtbase", "output"):
         producer.add_argument(f"--{option}", type=Path, required=True)
     producer.add_argument("--widgets-kit-sha256", required=True)
+    producer.add_argument("--with-apps", action="store_true", help="include Notes and Qt Demo link plans")
     receiver = actions.add_parser("relink")
     for option in ("materials", "output"):
         receiver.add_argument(f"--{option}", type=Path, required=True)

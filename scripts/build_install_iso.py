@@ -77,6 +77,7 @@ def main():
         "format": 1,
         "version": system.get("version", (ROOT/"VERSION").read_text().strip()),
         "build_id": system["build_id"],
+        "storage_backend": system["storage_backend"],
         "kernel_sha256": sha256(kernel),
         "kernel_artifact": kernel_name,
         "kernel_iso_name": kernel_iso_name,

@@ -92,7 +92,9 @@ def main():
                         help="select 32..4096 anonymous fragments per process (default 256)")
     parser.add_argument("--vma-other-capacity", type=int,
                         help="select 32..4096 nonanonymous records per process (default 512)")
-    parser.add_argument("--virtio-block-instance", type=int, default=0,
+    parser.add_argument("--qemu-work-disk", choices=("virtio", "ata"),
+                        help="QEMU PC profile: modern Virtio at 06.0 with trusted DMA, or legacy ATA without DMA")
+    parser.add_argument("--virtio-block-instance", type=int,
                         help="seal Files storage to this modern Virtio PCI instance (1+BDF); 0 keeps ATA")
     parser.add_argument("--nvme-block-instance", type=int, default=0,
                         help="seal Files storage to NVMe namespace 1 at this PCI instance (1+BDF)")
@@ -170,6 +172,15 @@ def main():
     parser.add_argument("--pumpkin-named-resource-store", action="store_true",
                         help="enable named resources in the anchored replay or operator broker profile")
     args = parser.parse_args()
+    if args.qemu_work_disk:
+        if (args.virtio_block_instance is not None or args.nvme_block_instance or
+                args.trusted_dma_without_remapping or args.dma_remapping_required):
+            parser.error("--qemu-work-disk conflicts with explicit PCI or DMA settings")
+        if args.qemu_work_disk == "virtio":
+            args.virtio_block_instance = 49
+            args.trusted_dma_without_remapping = True
+    if args.virtio_block_instance is None:
+        args.virtio_block_instance = 0
     if args.driver_autostart != "off" and (args.dynamic_terminal_supervisor or args.terminal_supervisor_probe or
             args.ncurses_supervisor_probe or args.pumpkin_anchored_probe):
         parser.error("--driver-autostart requires the normal Xsh supervisor")

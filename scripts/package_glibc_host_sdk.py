@@ -182,7 +182,8 @@ def package(args):
         validation = xos / 'validation'
         for folder in ('scripts', 'tests', 'fixtures', 'bin'):
             (validation / folder).mkdir(parents=True)
-        for relative in ('scripts/make_work_disk.py', 'scripts/run_qemu.py', 'tests/boot_smoke.py'):
+        for relative in ('scripts/make_work_disk.py', 'scripts/run_qemu.py', 'scripts/release_launcher.py',
+                         'tests/boot_smoke.py'):
             shutil.copy2(ROOT / relative, validation / relative)
         for suffix in ('c', 'cpp'):
             shutil.copy2(ROOT / 'docs/reports/glibc_stock_apps_20261126' / ('external.' + suffix),

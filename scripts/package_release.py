@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 from release_inputs import copy_license_materials, copy_regular, load_components
+from release_launcher import install_storage_matches
 from sdk_receipt import verify_sdk, verify_runtime, tree_receipt, verify_copied_inputs
 from work_disk import host_tool
 
@@ -188,7 +189,8 @@ def main():
     dash_elf=ROOT/dash['elf']
     if sha(dash_elf)!=dash['sha256']:raise ValueError('dash manifest mismatch')
     install=json.loads((out/'install_manifest.json').read_text())
-    if install['dash_sha256']!=dash['sha256'] or install['build_id']!=system['build_id']:
+    if (install['dash_sha256'] != dash['sha256'] or install['build_id'] != system['build_id']
+            or not install_storage_matches(system, install)):
         raise ValueError('install ISO is not bound to the frozen system/dash')
     if a.wheel_package:
         from xypm_image import transact

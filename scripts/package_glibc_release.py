@@ -10,6 +10,7 @@ from build_candidate import inspect_app_kit
 from make_work_disk import create_fat32
 from package_application_preview import artifact, inspect_system
 from package_cpython_glibc import LANDMARK, LIBRARY, PROGRAM
+from release_launcher import install_storage_matches
 from xypm_format import MAX_MANIFEST, canonical, load_json, require, sha_file, strict_json, verify_package
 from xypm_image import Disk, query_image, transact
 from xypm_sdk_profile import metadata_snapshot, relative_file
@@ -46,6 +47,7 @@ def inspect_candidate(root, kit):
     members = {(item['type'], item['name']): item['sha256'] for item in bundle['members']}
     kernel = system['artifacts'][system.get('boot_kernel', 'kernel.bin')]['sha256']
     require(candidate['build_id'] == ordinary['build_id'] == installer['build_id']
+            and install_storage_matches(system, installer)
             and installer['kernel_sha256'] == kernel and bundle['format'] == 'XOSBND1'
             and bundle['container_sha256'] == installer['dash_sha256']
             and len(bundle['members']) == 3

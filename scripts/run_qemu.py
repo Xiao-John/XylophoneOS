@@ -12,6 +12,8 @@ import stat
 import subprocess
 import time
 
+from release_launcher import image_backend
+
 ROOT = Path(__file__).resolve().parents[1]
 MACHINE = "pc-i440fx-10.0"
 
@@ -164,8 +166,10 @@ def find_ovmf_code():
 def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="unix", debug_port=None,
                  cpu="qemu64,+rdrand", work_disk=None, iso=False, uefi=False, network=False, network_capture=None,
                  network_peer_port=None, network_device_id=None, qtest_pipe=None,
-                 work_disk_backend="ata", work_disk_read_only=False, work_disk_logical_bytes=512,
+                 work_disk_backend=None, work_disk_read_only=False, work_disk_logical_bytes=512,
                  disk_boot=False, boot_disk_backend="ata", cpus=1, pcm_capture=None, dma_remapping=False):
+    if work_disk_backend is None:
+        work_disk_backend = image_backend(image) if work_disk is not None else "ata"
     if work_disk_backend not in ("ata", "virtio", "virtio-transitional", "nvme"):
         raise ValueError("unknown work-disk backend")
     if (isinstance(work_disk_logical_bytes, bool) or not isinstance(work_disk_logical_bytes, int) or
@@ -303,8 +307,8 @@ def main():
     parser.add_argument("--real-mode", action="store_true", help="run the original 16-bit exercise")
     parser.add_argument("--debug-port", type=int, help="pause at reset and listen on loopback for LLDB/GDB")
     parser.add_argument("--work-disk", type=Path, help="existing work disk image matching the sealed storage profile")
-    parser.add_argument("--work-disk-backend", choices=("ata", "virtio", "virtio-transitional", "nvme"), default="ata",
-                        help="Virtio/NVMe use PCI instance 49; requires a matching system build")
+    parser.add_argument("--work-disk-backend", choices=("ata", "virtio", "virtio-transitional", "nvme"),
+                        help="override image manifest selection (QEMU PC default: Virtio at 06.0)")
     parser.add_argument("--dma-remapping", action="store_true", help="enable Q35 Intel VT-d for the matching NVMe kernel profile")
     parser.add_argument("--cpus", type=int, choices=(1, 2, 4), default=1)
     parser.add_argument("--work-disk-read-only", action="store_true")

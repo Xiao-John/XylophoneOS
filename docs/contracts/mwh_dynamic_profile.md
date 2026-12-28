@@ -29,7 +29,10 @@ HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖
 - sys128 捕获/单次 token 恢复、受限 copy、受控页/TLS 与上下文等待机制支持显式
   多上下文目标。Linux 线程及其限定范围见[线程契约](mwh_linux_threads.md)。
 - [Linux 进程契约](mwh_linux_processes.md)覆盖单线程 fork、glibc 的进程形式
-  clone 和 wait4。子进程共享普通文件位置、管道及 eventfd，独立维护私有映射与 FD 表。
+  clone 和 wait4。子进程共享普通文件位置、管道、eventfd 和已连接的进程内 UNIX
+  套接字，独立维护私有映射与 FD 表。初始进程或直接子进程的唯一存活主线程
+  可在信号处理函数外使用 execve (59) 执行私有根内绝对路径的动态 ET_DYN。
+  未取得 F13-D3 v10 完整回执时，execve 返回 ENOSYS。
 - Linux read/pread、write/writev、close、fstat、lseek、openat 的只读绝对路径、
   newfstatat 的 AT_EMPTY_PATH 子集，access、uname、PID/TID、prlimit 查询和 getrandom。
   普通输出分别使用继承的 stdout/stderr，内部确认使用独立管道引用。
@@ -47,7 +50,7 @@ HWCAP/HWCAP2 目前为零。Linux ld-linux 自行解析和重定位 Linux 依赖
 
 本片仅用于建立真正的动态执行入口。尚需推进以下可复用能力：
 
-1. F13 的 execve 替换、多线程 fork、进程组与 rusage 等等待语义、完整 SIGCHLD
+1. F13 的多线程 execve 和 fork、进程组与 rusage 等等待语义、完整 SIGCHLD
    和可恢复的同步异常帧仍待验收。
 2. F14 的显示套接字、epoll 和 memfd 跨进程继承、跨实例 Unix IPC 与共享映射、
    计时器与信号描述符。

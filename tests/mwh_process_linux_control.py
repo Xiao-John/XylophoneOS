@@ -14,10 +14,11 @@ from mwh_linux_initramfs import newc
 
 
 root = Path(__file__).resolve().parents[1]
-modes = ('raw', 'glibc', 'pipe', 'stream', 'seqpacket', 'rights', 'status', 'memory', 'fault', 'long')
+modes = ('raw', 'glibc', 'pipe', 'stream', 'seqpacket', 'rights', 'status', 'memory', 'fault',
+         'exec_child', 'exec_chain', 'exec_errors', 'exec_shared', 'long')
 kernel_sha = 'f429529f3a54a26a737f8ff8d4087702e88218fe906da91fdc80c76a225ae31b'
 busybox_sha = '3651ed178198a66aeae5a7eb10d41aa5525efd14659343eb53c00fa77a087ca5'
-libraries = ('lib64/ld-linux-x86-64.so.2', 'lib/x86_64-linux-gnu/libc.so.6')
+runtime_files = ('bin/true', 'lib64/ld-linux-x86-64.so.2', 'lib/x86_64-linux-gnu/libc.so.6')
 
 
 def sha(path):
@@ -43,7 +44,8 @@ export PATH=/bin
 busybox mount -t proc proc /proc
 busybox uname -a
 echo LINUX_CPUS "$(busybox grep -c '^processor' /proc/cpuinfo)"
-busybox sha256sum /bin/process_probe /lib64/ld-linux-x86-64.so.2 /lib/x86_64-linux-gnu/libc.so.6
+busybox sha256sum /bin/process_probe /bin/true /lib64/ld-linux-x86-64.so.2 /lib/x86_64-linux-gnu/libc.so.6
+busybox sha256sum /bin/bad_image /bin/no_loader /bin/bad_loader /lib64/xx-linux-x86-64.so.2
 ulimit -c 0
 for mode in TEST_MODES; do
     echo LINUX_TEST "$mode"
@@ -62,7 +64,9 @@ def check_log(text, cpus, hashes):
     require('5.15.0-25-generic' in text and 'x86_64 GNU/Linux' in text and
             [line for line in lines if line.startswith('LINUX_CPUS ')] == [f'LINUX_CPUS {cpus}'],
             'unexpected reference kernel or CPU count')
-    for name in ('bin/process_probe', *libraries):
+    for name in hashes:
+        if name == 'bin/busybox':
+            continue
         require([line for line in lines if line.endswith('  /' + name)] == [f'{hashes[name]}  /{name}'],
                 'Linux loaded a different file: ' + name)
     expected = []
@@ -70,6 +74,8 @@ def check_log(text, cpus, hashes):
         expected.append('LINUX_TEST ' + mode)
         if mode in ('raw', 'glibc'):
             expected.append('MWH_PROCESS_CHILD_IDENTITY')
+        if mode == 'exec_child':
+            expected.append('MWH_PROCESS_EXEC_NEW_CHILD')
         expected.extend(('MWH_PROCESS_' + mode.upper() + '_PASS', f'LINUX_RESULT {mode} 0'))
     expected.append('LINUX_TEST_DONE')
     events = [line for line in lines if line.startswith(('LINUX_TEST', 'LINUX_RESULT', 'MWH_PROCESS_'))]
@@ -78,10 +84,15 @@ def check_log(text, cpus, hashes):
 
 def check_guest(directory, guest):
     """Replay the XOS trace before accepting the corresponding Linux result."""
-    from mwh_linux_process_guest import modes as guest_modes, verify_case
+    from mwh_linux_process_guest import exec_inputs, modes as guest_modes, verify_case
 
     cpus = guest['cpus']
     require(guest['status'] == 'passed_subset' and cpus in (1, 4), 'expected a passing XOS process guest')
+    negative = exec_inputs((directory / 'linux/process_probe.elf').read_bytes())
+    require(guest['exec_inputs'] == {name: hashlib.sha256(data).hexdigest() for name, data in negative.items()},
+            'wrong malformed inputs')
+    for name, digest in guest['exec_inputs'].items():
+        require(sha(directory / 'linux' / Path(name).name) == digest, 'malformed input changed: ' + name)
     for path, digest in (
             (directory / 'process_serial.log', guest['serial_sha256']),
             (directory / 'native/mwh.elf', guest['native_sha256']),
@@ -122,8 +133,10 @@ def main():
     check_guest(args.guest, guest)
     files = {'bin/busybox': args.busybox, 'bin/process_probe': args.guest / 'linux/process_probe.elf'}
     locked = json.loads((root / 'tests/fixtures/mwh/dynamic_inputs.json').read_bytes())['files']
-    hashes = {'bin/busybox': busybox_sha, 'bin/process_probe': guest['probe_sha256']}
-    for name in libraries:
+    hashes = {'bin/busybox': busybox_sha, 'bin/process_probe': guest['probe_sha256'], **guest['exec_inputs']}
+    for name in guest['exec_inputs']:
+        files[name] = args.guest / 'linux' / Path(name).name
+    for name in runtime_files:
         files[name] = args.inputs / 'rootfs' / name
         hashes[name] = locked[name]['sha256']
         require(guest['runtime']['/mwh/rootfs/' + name] == hashes[name], 'guest runtime mismatch: ' + name)

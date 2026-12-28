@@ -1,4 +1,4 @@
-# MWH Linux 进程与 wait4
+# MWH Linux 进程、execve 与 wait4
 
 F13-D2 给 x86-64 Linux 动态程序提供单线程主进程的 fork、glibc fork 和 wait4。
 每次启动对应一个 PID 命名空间。它依赖 [F13-D1 受控进程](mwh_controlled_processes.md)
@@ -13,6 +13,7 @@ F13-D2 给 x86-64 Linux 动态程序提供单线程主进程的 fork、glibc for
 | fork (57) | 从已交付的系统调用创建一个私有快照。父进程取得正 Linux PID，子进程取得 0 |
 | clone (56) 进程形式 | 退出信号 SIGCHLD，栈参数为零，允许 CHILD_SETTID 和 CHILD_CLEARTID。Ubuntu glibc 2.35 的 fork 使用 0x1200011 |
 | clone (56) 线程形式 | 见[线程契约](mwh_linux_threads.md)。存在未回收子进程时暂停创建工作线程 |
+| execve (59) | 初始进程或直接子进程的唯一存活主线程，使用私有根内绝对路径、argv 和 envp。要求 [F13-D3 映像替换](mwh_controlled_images.md) 的 v10 回执 |
 | getpid、gettid、getppid | 初始 PID 和主 TID 均为 1，父 PID 为 0。每个直接子进程的主 TID 等于自身 PID，父 PID 为 1 |
 | wait4 (61) | 精确正 PID 或 −1，允许 WNOHANG 和空状态指针，rusage 须为空 |
 
@@ -31,7 +32,7 @@ SA_NOCLDWAIT 或用 rt_sigprocmask 阻塞它。子进程有自己的信号动作
 
 ## 控制和资源
 
-launcher 建立两条私有管道，启动确认后等待 broker 请求或 EOF。broker 只可请求
+launcher 建立两条私有管道，启动确认后等待 broker 请求或 EOF。fork 时 broker 请求
 一个空白目标，launcher 以零 stdio 和原应用树预算创建，再以 flags=2 绑定至原
 broker。返回的原生 PID 和绑定只在这条私有通道传递。broker 确认、分批复制，
 目标由内核发布。确认前不装入用户指定的入口、页或句柄。Linux stdin 及其
@@ -54,6 +55,40 @@ op36，结束后以比较交换恢复父字。失败时撤销预留、关闭临�
 半关闭状态及排队的 SCM_RIGHTS。一个进程的 I/O 或退出释放最后引用时，
 broker 在各进程自己的描述符表中复查就绪条件，以 op25 捕获已停驻的等待。
 处理完成再释放独立的阻塞引用。
+
+## execve
+
+这条路径只在 v10 整份回执通过验证后开启。broker 保持已交付的系统调用，
+在原 token 的复制配额和期限内读取路径与两个指针向量。路径须为私有根内的
+绝对名称。路径字符串最多 255 字节，拼上私有根并规范化后也须能放入 Files
+的 256 字节名称字段。拒绝任何 `..` 分量。argv 和 envp 各至多 24 项，
+每项含终止 NUL 至多 4,096 字节，路径及两个向量中的字符串含各自的 NUL
+合计至多 16,384 字节。空参数向量补一个空 argv[0]，空环境保留为空。
+参数按原字节及原顺序传入，不解析引号或展开变量。
+
+broker 向 launcher 发送动作 2 和只含计数的 16 字节头，再按 4,096 字节
+上限分块发送字符串。launcher 复查计数、分隔、长度及完整消费，以零标准流
+创建临时构造目标，分别固定主程序和解释器的 Files 读句柄。沿用动态首启的
+x86-64 ET_DYN 解析、地址和页面权限规则，两个 ELF 的映射不能交叉。
+新栈使用调用方传入的 argv、envp 和新的随机字节，AT_EXECFN 取执行路径，
+可与 argv[0] 不同。只有初次启动默认设置 LC_ALL 及按选项设置 DISPLAY。
+launcher 以 flags=4 冻结临时目标并回传绑定、布局与受检入口。
+
+broker 确认绑定、核对全部区间和权限并预留足够的映射账本，最后通过 op39
+原子换图。成功后核对下一次陷入的原生 PID、TID 及递增的映像代次。
+Linux PID、TID、父子关系、待领取结果和未关闭的打开文件描述留在当前进程。
+丢弃旧映射、恢复初始 mmap 及 brk 游标，解除旧 memfd 视图计数。只关闭本
+进程带 FD_CLOEXEC 的槽位，按最后引用清理 epoll 订阅并复查同实例等待者。
+保留屏蔽字、待处理信号和显式 SIG_IGN，其余动作恢复默认。清除旧信号栈、
+处理现场、robust 链、clear_tid 与 TLS 状态。拒绝从活动信号处理函数或
+仍存活多个线程的进程发起替换，其他进程的存在不影响本次替换。
+
+接口缺失返回 ENOSYS，线程范围或相对路径不支持返回 EOPNOTSUPP。坏指针、
+过长路径、超限向量分别返回 EFAULT、ENAMETOOLONG、E2BIG。空路径或文件缺失
+返回 ENOENT，越界路径返回 EACCES，格式无效的主程序或解释器分别返回
+ENOEXEC 或 ELIBBAD。已知未提交时中止或撤销临时目标，原程序保留文件、
+内存与信号状态，可重试。私有通道故障、确认状态不明或换图后账本损坏终止
+该实例。沿用 30 秒单次请求期限，避免重放已提交的换图。
 
 ## 等待与回收
 
@@ -82,9 +117,10 @@ SIGILL，17 映射 SIGBUS，其余映射 SIGSEGV。当前处理终止状态，�
 套接字附件中仍持有 memfd 的情形也在预检中拒绝。跨进程传递范围和解除共享
 后的行为见[附件契约](mwh_linux_descriptors.md#消息身份与-scm_rights)。
 不支持的 wait 标志、进程 clone 的非空栈或额外标志返回 EINVAL。
-execve 替换、共享映射跨进程继承、多线程 fork、完整 SIGCHLD 投递和进程组
+多线程 execve、共享映射跨进程继承、多线程 fork、完整 SIGCHLD 投递和进程组
 仍需独立设计与客体验收。
 
 重放入口见[进程工作记录](../work_log/95a3c54b_mwh_linux_processes.md)和
-[套接字继承对照](../work_log/77391719_mwh_fork_unix_sockets.md)。回滚时先结束
+[套接字继承对照](../work_log/77391719_mwh_fork_unix_sockets.md)及
+[换图对照](../work_log/0395c896_mwh_linux_execve.md)。回滚时先结束
 活动实例，再一起更换 launcher 和 broker，内核与 SDK 版本按受控进程契约配套。

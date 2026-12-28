@@ -84,7 +84,7 @@ static void check_profile() {
     query.value = 1;
     profile.reserved = 99;
     check(ed::invoke(query, &profile) == -2 && profile.reserved == 99, "process query preserves output");
-    expect(ed::make_request(static_cast<op>(38)), result::shape, "process unknown operation");
+    expect(ed::make_request(static_cast<op>(40)), result::shape, "process unknown operation");
 }
 static i64 set_budget(u64 child, void*) {
     process_budget_snapshot snapshot{};

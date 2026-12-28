@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #pragma once
 #include "root_path.hpp"
+#include "linux_exec.hpp"
 #include <xos/execution_domain.hpp>
 #include <xos/file_client.hpp>
 namespace xos::mwh {
 
-// Private launcher protocol. The broker can request a new blank target,
-// never supply a native PID, an entry point, authorities or parentage.
+// Private launcher protocol. The broker can request a blank target or a
+// program by root-local name and counted argument/environment strings.
+// Only the launcher chooses a native PID, entry, authorities and parentage.
 inline constexpr u64 reserve_process = 1;
+inline constexpr u64 reserve_image = 2;
 struct process_reservation {
     u64 binding, target;
 };
@@ -23,6 +26,12 @@ struct launch_message {
     initial_area areas[32];
 };
 static_assert(sizeof(launch_message) <= process_pipe_bytes);
+struct image_reply {
+    i64 error;
+    launch_message image;
+    process_entry entry;
+};
+static_assert(sizeof(image_reply) <= process_pipe_bytes);
 bool read_exact(file::client &files, u32 handle, u64 offset, void *buffer, u32 length);
 
 int broker_main();

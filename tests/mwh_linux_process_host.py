@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Validate MWH Linux fork decoding, wait status and shared descriptions."""
+"""Validate MWH Linux fork/execve decoding, wait status and shared descriptions."""
 import argparse
 import os
 from pathlib import Path
@@ -14,6 +14,7 @@ fixture = r'''
 #include <cstdio>
 #include <cstring>
 #include "linux_processes.hpp"
+#include "linux_exec.hpp"
 #include "linux_descriptors.hpp"
 #include "linux_display.hpp"
 namespace xos::mwh::x11_bridge {
@@ -63,6 +64,91 @@ static void decode() {
     args[0] = ~u64{1};
     assert(decode_linux_wait(args, wait) == -95);
     std::puts("MWH_PROCESS_HOST clone_and_wait_arguments PASS");
+}
+static void exec_arguments() {
+    constexpr u64 base = 0x40000000, page = 4096;
+    static char memory[8 * page];
+    u64 copied = 0;
+    auto bounded = [&](u64 address, void* data, u64 length, bool write) -> i64 {
+        assert(!write && length && length <= 64);
+        if (address < base || address - base >= sizeof(memory) ||
+            length > sizeof(memory) - (address - base)) return -3;
+        copied += length;
+        std::memcpy(data, memory + (address - base), length);
+        return static_cast<i64>(length);
+    };
+    auto slot = [](u64 offset, u64 value) { std::memcpy(memory + offset, &value, sizeof(value)); };
+    image_arguments packet;
+    image_parameters values{};
+    const auto last = sizeof(memory) - 2;
+    std::memcpy(memory + last, "/", 2);
+    u64 args[]{base + last, 0, 0};
+    assert(!packet.capture(args, bounded) && packet.unpack(values));
+    assert(!std::strcmp(values.path, "/") && values.argc == 1 && !values.envc && !*values.argv[0]);
+    args[1] = base;
+    args[2] = base + 2048;
+    std::memcpy(memory + page - 2, "t x;", 5);
+    for (u32 i = 0; i < exec_vector_limit; ++i) {
+        slot(8*i, base + page - 2);
+        slot(2048 + 8*i, base + page - 2);
+    }
+    assert(!packet.capture(args, bounded) && packet.unpack(values) && values.argc == 24 && values.envc == 24);
+    assert(!std::strcmp(values.argv[23], "t x;") && !std::strcmp(values.envp[23], "t x;"));
+    ++packet.header.reserved;
+    assert(!packet.unpack(values));
+    --packet.header.reserved;
+    ++packet.header.bytes;
+    assert(!packet.unpack(values));
+    --packet.header.bytes;
+    packet.data[packet.header.bytes - 1] = 'x';
+    assert(!packet.unpack(values));
+    packet.header.bytes = ~u32{0};
+    assert(!packet.unpack(values));
+    slot(2048 + 8*24, base + last);
+    assert(packet.capture(args, bounded) == -7);
+    args[2] = 0;
+    slot(8*24, base + last);
+    assert(packet.capture(args, bounded) == -7);
+    args[1] = ~u64{3};
+    assert(packet.capture(args, bounded) == -14);
+    args[1] = base;
+    slot(0, base - 1);
+    assert(packet.capture(args, bounded) == -14);
+    slot(0, base + 2*page);
+    std::memset(memory + 2*page, 'a', page);
+    assert(packet.capture(args, bounded) == -7);
+    memory[3*page-1] = 0;
+    for (u32 i = 1; i < 3; ++i) slot(8*i, base + 2*page);
+    slot(24, base + 2*page + 2);
+    slot(32, 0);
+    copied = 0;
+    assert(!packet.capture(args, bounded) && packet.header.bytes == sizeof(packet.data) &&
+           packet.unpack(values) && values.argc == 4 && std::strlen(values.argv[3]) == 4093 && copied < 65536);
+    slot(24, base + 2*page + 1);
+    assert(packet.capture(args, bounded) == -7);
+    args[0] = base + 2*page;
+    assert(packet.capture(args, bounded) == -36);
+    args[0] = base + last;
+    memory[last] = 'x';
+    assert(packet.capture(args, bounded) == -95);
+    memory[last] = 0;
+    assert(packet.capture(args, bounded) == -2);
+    args[0] = 0;
+    assert(packet.capture(args, bounded) == -14);
+    std::puts("MWH_PROCESS_HOST exec_pointer_capture_counted_payload_and_bounds PASS");
+}
+static void exec_descriptions() {
+    static linux_descriptors table;
+    table.init(close_file);
+    assert(table.eventfd(17, 0x80000) == 3 && table.dup(3) == 4 && !table.inherit(1));
+    auto* counter = table.get(3);
+    assert(table.select_process(1) && !table.close_on_exec() && !table.close_on_exec());
+    assert(!table.get(3) && table.get(4) == counter && counter->references == 3);
+    assert(table.select_process(0) && table.get(3) == counter && table.fcntl(3, 1, 0) == 1);
+    assert(!table.close_all() && counter->references == 1 && table.select_process(1));
+    u64 value = 0;
+    assert(table.get(4)->counter_read(value) == 8 && value == 17 && !table.close_all());
+    std::puts("MWH_PROCESS_HOST exec_cloexec_alias_and_parent_reference PASS");
 }
 static void statuses() {
     process_status status{};
@@ -177,7 +263,7 @@ static void display_scope() {
     assert(!table.inherit(1) && !table.close_all() && table.select_process(1) && !table.close_all());
     std::puts("MWH_PROCESS_HOST display_unconnected_connected_alias_and_fork_rollback PASS");
 }
-int main() { decode(); statuses(); references(); socket_lifetime(); display_scope(); }
+int main() { decode(); exec_arguments(); exec_descriptions(); statuses(); references(); socket_lifetime(); display_scope(); }
 '''
 
 

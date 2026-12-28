@@ -17,6 +17,8 @@ thread_result linux_thread_call(u64 binding, const execution_domain::event& even
 void select_linux_process(u32 index, bool has_children);
 i64 prepare_linux_process(const execution_domain::event& event);
 void inherit_linux_process(u32 index, u64 binding, u64 clear_tid);
+bool linux_can_replace(const execution_domain::event& event);
+void linux_image_replaced();
 u32 linux_exit_signal();
 void configure_linux_signal_frames(bool available, bool interrupt_available = false,
                                    bool deadlines_available = false);

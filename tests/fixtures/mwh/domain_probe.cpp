@@ -321,6 +321,7 @@ static void live_vm_record(const char (&label)[n], const i64 (&fields)[count]) {
 }
 #include "shared_pages_broker.hpp"
 #include "controlled_processes_broker.hpp"
+#include "controlled_images_broker.hpp"
 // The parent runs only userspace instructions between its initial clone trap
 // and final exit. A separately trapped child authenticates every VM operation.
 static int live_vm_broker(u64 binding,const char* mode) {
@@ -628,6 +629,7 @@ static int broker(const char* mode) {
         return 0;
     }
     if(!strncmp(mode,"process_",8))return controlled_processes::broker(binding,mode);
+    if (!strncmp(mode, "image_", 6)) return controlled_images::broker(binding, mode);
     if(!strncmp(mode,"shared_pages",12))return shared_pages::broker(binding,mode);
     if(!strcmp(mode,"context_frames"))return frame_broker(binding);
     if(!strncmp(mode,"word_",5))return word_broker(binding,mode);
@@ -744,7 +746,7 @@ static i64 bind_target(u64 target,void* context) {
     auto request=ed::make_request(ed::operation::bind);
     request.target_pid=target; request.broker_pid=s.broker; request.timeout_ns=!strcmp(s.mode,"timeout")?100000000ull:3000000000ull;
     if(!strncmp(s.mode,"contexts",8) || !strncmp(s.mode,"word_",5) || !strncmp(s.mode,"live_vm",7) || !strcmp(s.mode,"context_frames")) {request.flags=ed::bind_contexts;request.length=3;request.timeout_ns=!strcmp(s.mode,"contexts_timeout")?1000000000ull:10000000000ull;}
-    if (!strncmp(s.mode, "process_", 8)) {
+    if (!strncmp(s.mode, "process_", 8) || !strncmp(s.mode, "image_", 6)) {
         request.flags = ed::bind_contexts;
         request.length = 2;
         request.timeout_ns = !strcmp(s.mode, "process_timeout") ? 1000000000ull : 10000000000ull;
@@ -779,6 +781,8 @@ static i64 bind_target(u64 target,void* context) {
     pipe_send(s.send,bound); check(pipe_read(s.ack)==1,"confirmed ack");
     if (!strncmp(s.mode, "process_", 8))
         s.reserved_child = controlled_processes::reserve(s.broker, s.binding, s.send, s.ack);
+    if (!strncmp(s.mode, "image_", 6))
+        s.reserved_child = controlled_images::stage(s.broker, s.binding, s.send, s.ack, s.mode);
     return 0;
 }
 static void run_one(const char* path,const char* mode) {
@@ -790,12 +794,20 @@ static void run_one(const char* path,const char* mode) {
     i64 child=sdk::spawn_file_options("/bin/domain_probe",3,args,options); check(child>0,"spawn broker");
     setup s{static_cast<u64>(child),0,input.write_token,output.read_token,mode};
     sdk::spawn_options target_options{}; target_options.prepare_child=bind_target; target_options.prepare_context=&s;
+    const bool image = !strncmp(mode, "image_", 6);
+    if (image)
+        for (auto& fd : target_options.stdio) fd = -2;
     const char* target_args[]={path};
     i64 target=sdk::spawn_file_options(path,1,target_args,target_options);
     // Broker exit may invalidate the building target before start completes.
     if(!strcmp(mode,"controller_exit") || !strcmp(mode,"contexts_controller_exit") || !strcmp(mode,"word_controller_exit")) { check(pipe_read(s.ack)==2,"controller sees trap");return; }
     bool expect_kill=!strcmp(mode,"timeout") || !strcmp(mode,"broker_exit") || !strcmp(mode,"broker_exit_building") || !strcmp(mode,"killed") || !strcmp(mode,"contexts_broker_exit") || !strcmp(mode,"contexts_timeout") || !strcmp(mode,"contexts_revoke") || !strcmp(mode,"word_broker_exit") || !strcmp(mode,"live_vm_read_fault") || !strcmp(mode,"live_vm_none_fault") || !strcmp(mode,"live_vm_unmap_fault");
     if (!strcmp(mode, "word_delay_broker_exit")) expect_kill = true;
+    if (image) {
+        check(target > 0, "image original target");
+        expect_kill = !strcmp(mode, "image_broker_exit");
+        controlled_images::controller(s.reserved_child, s.send, s.ack, mode);
+    }
     if (!strncmp(mode, "process_", 8)) {
         check(target > 0, "process start target");
         expect_kill = !strcmp(mode, "process_broker_exit") || !strcmp(mode, "process_timeout") ||

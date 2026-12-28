@@ -1076,6 +1076,32 @@ void inherit_linux_process(u32 index, u64 binding, u64 clear_tid) {
     primary.signal_mask = threads[0].signal_mask;
     primary.alternate = threads[0].alternate;
 }
+bool linux_can_replace(const ed::event& event) {
+    if (threads[0].native_tid != event.target_tid || threads[0].signal_depth) return false;
+    for (const auto& peer : threads)
+        if (&peer != &threads[0] && peer.native_tid) return false;
+    return true;
+}
+void linux_image_replaced() {
+    // Pending signals and the current mask stay with the same task. No
+    // signal restorer, stack, robust pointer or TLS address survives exec.
+    auto& primary = threads[0];
+    const auto tid = primary.native_tid;
+    const auto mask = primary.signal_mask;
+    const auto pending = primary.pending_signals;
+    primary = {};
+    primary.native_tid = tid;
+    primary.tid = group->pid;
+    primary.signal_mask = mask;
+    primary.pending_signals = pending;
+    primary.alternate = disabled_stack;
+    for (u32 i = 0; i < 64; ++i) {
+        auto& action = group->actions[i];
+        action = {action.handler == 1 ? u64{1} : u64{0}, 0, 0, 0};
+        group->targets[i] = 0;
+    }
+    subscriptions.prune();
+}
 u32 linux_exit_signal() { return group->exit_signal; }
 
 void configure_linux_word_updates(bool available) { word_updates_available = available; }

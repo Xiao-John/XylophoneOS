@@ -424,6 +424,15 @@ public:
         slots()[fd].cloexec = false;
         return release(*description);
     }
+    i64 close_on_exec() {
+        i64 first_error = 0;
+        for (u32 fd = 0; fd < limit; ++fd) {
+            if (!slots()[fd].cloexec) continue;
+            const auto result = close(fd);
+            if (!first_error) first_error = result;
+        }
+        return backing_failed_ ? -4096 : first_error;
+    }
     i64 close_all() {
         i64 first_error = 0;
         for (u32 fd = 0; fd < limit; ++fd) {

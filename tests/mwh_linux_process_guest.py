@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-MITNC-1.0
-"""Qualify native MWH and a dynamically linked Linux fork/wait4 consumer in XOS."""
+"""Qualify native MWH and a dynamically linked Linux fork/execve/wait4 consumer in XOS."""
 import argparse
 from collections import Counter
 import json
@@ -20,17 +20,29 @@ from make_work_disk import create_fat32
 from prepare_mwh_thread_inputs import build_probe, verify
 from process_smoke import command, resources
 from process_wait_any_guest import sha, system_identity, verify_system_identity
+from shell_launch_support import bind_system
 from task_smoke import pump, send_bytes
 from work_disk import transfer
 
 socket_modes = ('stream', 'seqpacket', 'rights', 'pressure', 'bound')
+exec_modes = ('exec_child', 'exec_chain', 'exec_errors', 'exec_shared', 'exec_limits', 'exec_busy')
 modes = ('true', 'raw', 'glibc', 'pipe', *socket_modes, 'status', 'reap', 'capacity', 'scope',
-         'memory', 'fault', 'orphan', 'long', 'true')
+         'memory', 'fault', 'orphan', *exec_modes, 'long', 'true')
 
 
 def require(condition, reason):
     if not condition:
         raise AssertionError(reason)
+
+
+def exec_inputs(probe):
+    """Force failure after constructing a complete main image but before committing it."""
+    interpreter = b'/lib64/ld-linux-x86-64.so.2\0'
+    require(probe.count(interpreter) == 1, 'ambiguous process ELF interpreter')
+    return {'bin/bad_image': b'\x7fELF\x02\x01\x01',
+            'bin/no_loader': probe.replace(interpreter, b'/lib64/no-linux-x86-64.so.2\0'),
+            'bin/bad_loader': probe.replace(interpreter, b'/lib64/xx-linux-x86-64.so.2\0'),
+            'lib64/xx-linux-x86-64.so.2': bytes(64)}
 
 
 def reclaimed(guest, baseline):
@@ -49,14 +61,15 @@ def verify_case(mode, reply, record):
     for marker in (b'MWH_TARGET_CODE 0\n', b'MWH_TARGET_OUTCOME 1\n', b'kind=exited code=0'):
         require(marker in reply.replace(b'\r\n', b'\n'), f'{mode}: missing {marker!r}: {reply[-1200:]!r}')
     forks, waits = numbers(b'FORK_PID'), numbers(b'WAIT_PID')
-    expected = {'true': 0, 'status': 2, 'capacity': 4}.get(mode, 1)
+    expected = {'true': 0, 'status': 2, 'capacity': 4, 'exec_chain': 2,
+                'exec_shared': 0, 'exec_limits': 0, 'exec_busy': 0}.get(mode, 1)
     calls = Counter(numbers(b'SYSCALL'))
     # A wait selector can be -1. Child PIDs and syscall numbers are unsigned.
     parks = list(re.finditer(rb'(?m)^MWH_WAIT_PARK (-?\d+)\r?$', reply))
     selectors = [int(match[1]) for match in parks]
     record.update(forks=forks, reaped=waits, parked=selectors,
                   unsupported=sorted(set(map(int, re.findall(rb'MWH_UNSUPPORTED syscall=(\d+)', reply)))),
-                  process_calls={key: calls[key] for key in (56, 57, 61)})
+                  process_calls={key: calls[key] for key in (56, 57, 59, 61)})
     require(len(set(forks)) == len(forks) == expected and all(pid > 1 for pid in forks),
             f'{mode}: child identity or count: {forks}')
     require(sorted(waits) == ([] if mode == 'orphan' else sorted(forks)), f'{mode}: wait results {waits}')
@@ -76,9 +89,38 @@ def verify_case(mode, reply, record):
         return
     marker = ('MWH_PROCESS_' + mode.upper() + '_PASS').encode()
     require(reply.count(marker) == 1, f'{mode}: missing or duplicate result')
-    require(calls[56 if mode in ('glibc', 'seqpacket', 'long') else 57] and (mode == 'orphan' or calls[61]),
+    require(not expected or (calls[56 if mode in ('glibc', 'seqpacket', 'long', 'exec_child') else 57]
+                             and (mode == 'orphan' or calls[61])),
             f'{mode}: missing process syscalls')
-    require(not {56, 57, 61}.intersection(record['unsupported']), f'{mode}: unexpected fallback')
+    require(not {56, 57, 59, 61}.intersection(record['unsupported']), f'{mode}: unexpected fallback')
+    if mode in exec_modes:
+        target = forks[0] if mode in ('exec_child', 'exec_errors') else 1
+        pids = [1, 1, forks[1]] if mode == 'exec_chain' else [target]
+        errors = {'exec_errors': [-2, -8, -2, -80, -2, -14, -14, -14, -14],
+                  'exec_limits': [-7, -7, -7, -7, -95, -13, -36, -36],
+                  'exec_busy': [-95]}.get(mode, [])
+        attempts = re.split(rb'(?m)^MWH_SYSCALL 59\r?$', reply)[1:]
+        results = []
+        for attempt in attempts:
+            end = re.search(rb'(?m)^MWH_(SYSCALL|RESULT|EXEC_PID) (-?[0-9]+)\r?$', attempt)
+            require(end and end[1] != b'SYSCALL', f'{mode}: missing execve result')
+            results.append(int(end[2]))
+        generations = numbers(b'EXEC_GENERATION')
+        resumed = numbers(b'EXEC_RESUMED')
+        record['execve'] = {'errors': errors, 'pids': pids, 'generations': generations, 'resumed': resumed}
+        require(calls[59] == len(results) and results == errors + pids and numbers(b'EXEC_PID') == pids and
+                len(generations) == len(pids) and generations == resumed and min(generations) > 1 and
+                b'MWH_EXEC_CLOSE_ERROR' not in reply, f'{mode}: wrong execve transitions {results}, {generations}')
+        if mode == 'exec_child':
+            require(reply.count(b'MWH_PROCESS_EXEC_NEW_CHILD') == 1, 'child image did not run')
+        if mode == 'exec_chain':
+            require(generations[1] == generations[0] + 1 and waits == forks,
+                    'root image sequence or wait results')
+        if mode == 'exec_busy':
+            require(calls[56] and numbers(b'CLEAR_TID_ADDRESS'), 'missing live peer and exit cleanup')
+    if mode == 'exec_old':
+        require(calls[59] == 1 and re.search(rb'(?m)^MWH_SYSCALL 59\r?\nMWH_RESULT -38\r?$', reply)
+                and not numbers(b'EXEC_PID'), 'old kernel failed to decline execve')
     if mode in ('raw', 'glibc'):
         require(reply.count(b'MWH_PROCESS_CHILD_IDENTITY') == 1, f'{mode}: child did not run')
     if mode == 'pipe':
@@ -130,7 +172,7 @@ def verify_case(mode, reply, record):
         require(forks[0] in record['parked'] and calls[61] >= 2, 'no blocked wait4 and re-entry')
 
 
-def run(guest, report):
+def run(guest, report, cases):
     guest.expect(b'xos64> ', timeout=60)
     send_bytes(guest, b'run\r')
     guest.expect_supervisor(trace=True, timeout=60)
@@ -138,19 +180,35 @@ def run(guest, report):
     command(guest, 'demo quiet', b'demo tasks')
     command(guest, 'audio stop', b'xsh> ')
     baseline = report['baseline'] = resources(guest)
-    for mode in modes:
+    for mode in cases:
         line = 'exec-driver /bin/mwh ' + ('/bin/true' if mode == 'true' else '/bin/process_probe ' + mode)
         record = {'entry': line, 'status': 'failed'}
         report['checks'].append(record)
         start = time.monotonic()
-        reply = command(guest, line, b'kind=', timeout=150 if mode == 'long' else 90)
+        timeout = 240 if mode in exec_modes else 150 if mode == 'long' else 90
+        reply = command(guest, line, b'kind=', timeout=timeout)
         record['wall_seconds'] = round(time.monotonic() - start, 3)
         verify_case(mode, reply, record)
         record['after'] = reclaimed(guest, baseline)
         record['status'] = 'passed'
         print('PASS', line, flush=True)
-    require(any(-1 in case['parked'] for case in report['checks']),
-            'no blocking wait4(-1) observed in the process matrix')
+    if cases == modes:
+        require(any(-1 in case['parked'] for case in report['checks']),
+                'no blocking wait4(-1) observed in the process matrix')
+
+
+def old_identity(system):
+    """Check the former kernel against its own independent source and SDK inventory."""
+    raw = (system / 'manifest.json').read_bytes()
+    manifest = bind_system(system, workspace=system.parent)
+    require(manifest == json.loads(raw), 'old kernel changed during binding')
+    profile = json.loads((system / 'sdk/manifest.json').read_bytes())['execution_domain']
+    require('images' not in profile and profile['processes'] == {
+        'query_operation': 35, 'information_version': 9, 'information_bytes': 208, 'operations': [36, 37],
+        'bind_process_child': 2, 'clone_batch_pages': 16, 'status_bytes': 48}, 'expected v9 before image replacement')
+    return {'build_id': manifest['build_id'], 'source_sha256': manifest['source_sha256'],
+            'system_manifest_sha256': sha(system / 'manifest.json'), 'iso_sha256': sha(system / 'xos-install.iso'),
+            'sdk_manifest_sha256': sha(system / 'sdk/manifest.json')}
 
 
 def main():
@@ -158,6 +216,7 @@ def main():
     for name in ('system', 'inputs', 'thread-inputs', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--cpus', type=int, choices=(1, 4), default=1)
+    parser.add_argument('--compat-system', type=Path, help='also run against v9 in an older source tree/build')
     args = parser.parse_args()
     system, runtime, headers = (p.resolve(strict=True) for p in (args.system, args.inputs, args.thread_inputs))
     out = args.output.resolve()
@@ -165,10 +224,14 @@ def main():
     os.environ.setdefault('XOS_QMP_TRANSPORT', 'pipe')
     report = {'status': 'failed', 'cpus': args.cpus, 'checks': [],
               'scope': 'single-threaded leader, at most three direct children, wait4 without rusage, '
-                       'inherited UNIX stream and seqpacket socketpairs',
-              'not_run': ['execve replacement', 'nested fork', 'full SIGCHLD and process groups']}
+                       'inherited UNIX stream and seqpacket socketpairs, bounded dynamic execve',
+              'not_run': ['multithreaded execve replacement', 'nested fork', 'full SIGCHLD and process groups']}
     try:
         identity = report['system'] = system_identity(system)
+        previous = args.compat_system.resolve(strict=True) if args.compat_system else None
+        if previous:
+            report['compatibility'] = {'system': old_identity(previous), 'cpus': args.cpus,
+                                       'checks': [], 'status': 'failed'}
         native = build(system, out / 'native')
         native_receipt = out / 'native/build_receipt.json'
         probe = build_probe(headers, runtime, out / 'linux', 'process_probe')
@@ -187,6 +250,12 @@ def main():
                 sources[name.removeprefix('$SOURCE/')] = digest
         sources['scripts/prepare_mwh_thread_inputs.py'] = probe['builder_sha256']
         files = {'/bin/mwh': native, '/mwh/rootfs/bin/process_probe': executable}
+        report['exec_inputs'] = {}
+        for name, data in exec_inputs(executable.read_bytes()).items():
+            path = out / 'linux' / Path(name).name
+            path.write_bytes(data)
+            fixed[path] = report['exec_inputs'][name] = sha(path)
+            files['/mwh/rootfs/' + name] = path
         lock = root / 'tests/fixtures/mwh/dynamic_inputs.json'
         fixed[lock] = sha(lock)
         locked = json.loads(lock.read_text())['files']
@@ -201,6 +270,8 @@ def main():
             require(all(sha(root / name) == value for name, value in sources.items()), 'changed source')
             verify(headers)
             verify_system_identity(system, identity)
+            if previous:
+                require(old_identity(previous) == report['compatibility']['system'], 'v9 inputs changed')
 
         check_inputs()
         with TemporaryDirectory(prefix='mwh_process_') as temp:
@@ -214,10 +285,20 @@ def main():
             report['disk_sha256'] = sha(disk)
             guest = Guest(system / 'xos-install.iso', 'process', work_disk=disk, log_dir=out, cpus=args.cpus)
             try:
-                run(guest, report)
+                run(guest, report, modes)
             finally:
                 guest.close()
                 report['serial_sha256'] = sha(out / 'process_serial.log')
+            if previous:
+                compat = report['compatibility']
+                compat['disk_sha256'] = sha(disk)
+                guest = Guest(previous / 'xos-install.iso', 'compat', work_disk=disk, log_dir=out, cpus=args.cpus)
+                try:
+                    run(guest, compat, ('true', 'glibc', 'exec_old', 'true'))
+                finally:
+                    guest.close()
+                    compat['serial_sha256'] = sha(out / 'compat_serial.log')
+                compat['status'] = 'passed_subset'
         check_inputs()
         report['status'] = 'passed_subset'
     except BaseException as error:

@@ -125,18 +125,29 @@ inline bool available_shared_pages(information_shared_pages& output) {
     output = candidate;
     return true;
 }
-inline bool available_processes(information_processes& output) {
-    information_processes candidate{};
+inline bool valid_process_profile(const information_processes& candidate, u32 revision, u32 bytes, u32 extra) {
     const auto& pages = candidate.base;
     const auto& info = pages.base.base.base.base.base.base.base;
+    return valid_update_profile(pages.base, revision, bytes,
+                                feature_shared_pages | feature_initial_none | feature_processes | extra) &&
+           info.bindings_system == bindings_system && info.bindings_per_broker == bindings_per_broker &&
+           info.copy_limit == copy_limit && info.request_copy_limit == request_copy_limit &&
+           info.timeout_limit_ns == timeout_limit_ns && pages.page_bytes == 4096 &&
+           pages.view_flags == share_writable && !pages.reserved && candidate.clone_batch_pages == clone_batch_pages &&
+           candidate.status_bytes == sizeof(process_status) && !candidate.reserved;
+}
+inline bool available_processes(information_processes& output) {
+    information_processes candidate{};
     if (invoke(make_request(operation::query_processes), &candidate) ||
-        !valid_update_profile(pages.base, 9, sizeof(candidate),
-                              feature_shared_pages | feature_initial_none | feature_processes) ||
-        info.bindings_system != bindings_system || info.bindings_per_broker != bindings_per_broker ||
-        info.copy_limit != copy_limit || info.request_copy_limit != request_copy_limit ||
-        info.timeout_limit_ns != timeout_limit_ns ||
-        pages.page_bytes != 4096 || pages.view_flags != share_writable || pages.reserved ||
-        candidate.clone_batch_pages != clone_batch_pages || candidate.status_bytes != sizeof(process_status) ||
+        !valid_process_profile(candidate, 9, sizeof(candidate), 0)) return false;
+    output = candidate;
+    return true;
+}
+inline bool available_images(information_images& output) {
+    information_images candidate{};
+    if (invoke(make_request(operation::query_images), &candidate) ||
+        !valid_process_profile(candidate.base, 10, sizeof(candidate), feature_images) ||
+        candidate.entry_bytes != sizeof(process_entry) || candidate.stage_flags != bind_image ||
         candidate.reserved) return false;
     output = candidate;
     return true;

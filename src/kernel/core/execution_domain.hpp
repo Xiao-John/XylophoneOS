@@ -24,13 +24,15 @@ struct execution_binding {
     u64 id, controller, controller_generation, broker, broker_generation;
     u64 target, target_generation, timeout_ns;
     u32 contexts = 1;
-    bool confirmed, multiple_contexts, process_child;
+    // Both kinds of reserved process child deny ordinary start and further
+    // constructor changes. Only a populated image stage may replace a target.
+    bool confirmed, multiple_contexts, process_child, image_stage;
     // Only a reserved child owns a cursor. Identities survive slot reuse.
     u64 clone_source = 0, clone_token = 0, copy_cursor = 0;
     u64 published_token = 0;
     // A published process child may block its single main context while
     // the broker services its parent. This never admits a second context.
-    bool supports_waits() const { return multiple_contexts || process_child; }
+    bool supports_waits() const { return multiple_contexts || (process_child && !image_stage); }
 };
 // Stored with its owning thread. A binding owns policy and identities; each
 // admitted context owns a preallocated request and its own copy/deadline state.

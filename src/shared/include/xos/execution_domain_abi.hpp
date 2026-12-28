@@ -23,7 +23,8 @@ enum class operation : u32 { query = 0, bind = 1, confirm = 2, receive = 3,
                              query_updates = 29, word_update_wake = 30,
                              query_shared_pages = 31, backing_create = 32,
                              page_share = 33, backing_release = 34,
-                             query_processes = 35, process_clone = 36, process_wait = 37 };
+                             query_processes = 35, process_clone = 36, process_wait = 37,
+                             query_images = 38, process_replace = 39 };
 enum class result : i64 { ok = 0, unsupported = -1, shape = -2, address = -3,
                          denied = -4, stale = -5, state = -6, resources = -7,
                          again = -8, timeout = -9 };
@@ -36,6 +37,7 @@ inline constexpr u32 feature_updates = 1u << 7;
 inline constexpr u32 feature_shared_pages = 1u << 8, share_writable = 1;
 inline constexpr u32 feature_initial_none = 1u << 9, map_initial_none = 1;
 inline constexpr u32 feature_processes = 1u << 10, bind_process_child = 2;
+inline constexpr u32 feature_images = 1u << 11, bind_image = 4;
 inline constexpr u32 clone_batch_pages = 16;
 enum class event_kind : u32 { syscall = 0, running = 1, word_wait = 2, deadline_wait = 3 };
 inline constexpr u64 frame_rflags_allowed = 0x200cd5ull, frame_rflags_fixed = 0x202ull;
@@ -112,6 +114,11 @@ struct alignas(16) information_processes {
     u32 clone_batch_pages, status_bytes;
     u64 reserved;
 };
+struct alignas(16) information_images {
+    information_processes base;
+    u32 entry_bytes, stage_flags;
+    u64 reserved;
+};
 // An explicit x86-64 user profile, independent of the kernel interrupt frame.
 // fxsave contains canonical FXSAVE64 bytes, with reserved bytes zeroed.
 struct alignas(16) frame_state {
@@ -138,6 +145,9 @@ static_assert(__builtin_offsetof(information_shared_pages, page_bytes) == 176);
 static_assert(sizeof(information_processes) == 208 && alignof(information_processes) == 16);
 static_assert(__builtin_offsetof(information_processes, clone_batch_pages) == 192);
 static_assert(__builtin_offsetof(information_processes, status_bytes) == 196);
+static_assert(sizeof(information_images) == 224 && alignof(information_images) == 16);
+static_assert(__builtin_offsetof(information_images, entry_bytes) == 208);
+static_assert(__builtin_offsetof(information_images, stage_flags) == 212);
 static_assert(sizeof(update_seed) == 48 && alignof(update_seed) == 8);
 static_assert(__builtin_offsetof(update_seed, first) == 16 && __builtin_offsetof(update_seed, second) == 24);
 static_assert(__builtin_offsetof(update_seed, expected) == 32 && __builtin_offsetof(update_seed, desired) == 36);

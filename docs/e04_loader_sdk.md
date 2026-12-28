@@ -49,6 +49,15 @@ SDK 通过 `available_processes` 校验 sys128 op35 的 v9/208 字节回执。
 父 token 保留。op37 以真实子 PID 单次领取 48 字节 `process_status`。
 预算、亲子关系、单主上下文与错误回滚见[受控进程契约](contracts/mwh_controlled_processes.md)。
 
+## F13-D3 受控进程映像替换
+
+SDK 通过 `available_images` 校验 sys128 op38 的 v10/224 字节回执。
+控制者为零标准流的未启动目标映射新程序，用 op1 flags=4 冻结该映像。
+代理确认后，使用单主上下文已交付的系统调用 token、阶段绑定与 24 字节的
+`process_entry` 调用 op39。成功时原子切换映像和用户现场，保留 PID、TID
+与亲子关系并消费原 token。拒绝时旧映像仍可恢复执行。阶段目标的预算、
+提交和撤销条件见[映像契约](contracts/mwh_controlled_images.md)。
+
 ## F09 设备认领扩展
 
 `xos/device.hpp` 追加 `bootstrap_claim(device_output&)`，映射 sys112 operation 12。

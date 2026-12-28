@@ -27,7 +27,9 @@ generation。每次独立打开取得新的 32 位身份，二者均拒绝回绕
 与 [F_SETFL](https://man7.org/linux/man-pages/man2/F_SETFL.2const.html)。
 [fork 继承](mwh_linux_processes.md)覆盖控制台、普通文件、管道、eventfd 及同一实例
 的 AF_UNIX 流式和有序分组 socketpair。
-父子进程独立关闭槽位，最后一个引用释放对象。exec 关闭及持久化目录仍待验收。
+父子进程独立关闭槽位，最后一个引用释放对象。[execve](mwh_linux_processes.md#execve)
+在新映像提交成功后关闭本进程带 FD_CLOEXEC 的槽位，保留其余别名及共享偏移。
+失败返回原程序时保留全部槽位。持久化目录仍待验收。
 
 ## eventfd 与阻塞 I/O
 

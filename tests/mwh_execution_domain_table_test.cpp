@@ -49,6 +49,10 @@ static_assert(static_cast<unsigned>(xos::execution_domain::operation::process_cl
 static_assert(static_cast<unsigned>(xos::execution_domain::operation::process_wait) == 37);
 static_assert(xos::execution_domain::feature_processes == 1024 && xos::execution_domain::bind_process_child == 2);
 static_assert(sizeof(xos::execution_domain::information_processes) == 208);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::query_images) == 38);
+static_assert(static_cast<unsigned>(xos::execution_domain::operation::process_replace) == 39);
+static_assert(xos::execution_domain::feature_images == 2048 && xos::execution_domain::bind_image == 4);
+static_assert(sizeof(xos::execution_domain::information_images) == 224);
 int main() {
     xos::execution_bindings table{};
     for (unsigned i=0; i<16; ++i) {
@@ -60,11 +64,14 @@ int main() {
     auto* old=table.find(4); assert(old);
     old->process_child=true; old->clone_source=3; old->clone_token=19; old->copy_cursor=0x40000000;
     assert(table.copying_from(3)==old && table.process_child(103));
+    assert(old->supports_waits());
+    old->image_stage = true;
+    assert(!old->supports_waits());
     *old={};
     assert(!table.copying_from(3) && !table.process_child(103));
     assert(!table.find(4) && !table.target(103));
     auto* replacement=table.reserve(3); assert(replacement && replacement->id==17);
-    assert(!replacement->process_child && !replacement->clone_token && !replacement->copy_cursor &&
+    assert(!replacement->process_child && !replacement->image_stage && !replacement->clone_token && !replacement->copy_cursor &&
            !replacement->clone_source && !replacement->published_token);
     table.next_id=xos::u64{1}<<63; table.slots[0]={}; assert(!table.reserve(4));
     table.next_token=(xos::u64{1}<<63)-1;

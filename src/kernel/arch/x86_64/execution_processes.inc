@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Included by execution_domain.inc. The broker supplies identities, never a
 // page table, register frame, authority mask, completion slot or parent PID.
-bool domain_empty_child(process_record& child) {
-    if (child.user_pages || child.budget_reserved_pages || child.stdio_mask || child.pipe_reference_count ||
+bool domain_staging_child(process_record& child, bool image) {
+    if ((child.user_pages != 0) != image || child.budget_reserved_pages || child.stdio_mask || child.pipe_reference_count ||
         main_thread(&child).thread_pointer || child.closing || !child.completion_slot ||
         device_store.retains_process(child.pid)) return false;
+    if (image && (ipc_v1_handle_count(child.pid) || has_pager_role(child))) return false;
     for (const auto& endpoint : endpoints) {
         if (endpoint.used && endpoint.generic_channel &&
             (endpoint.sender_pid == child.pid || endpoint.receiver_pid == child.pid)) return false;
@@ -38,7 +39,7 @@ i64 domain_process_clone(execution_binding& source, process_record& parent, thre
         return static_cast<i64>(result::denied);
     auto* child = task_by_pid(destination->target);
     if (!child || child->image_generation != destination->target_generation) return static_cast<i64>(result::stale);
-    if (!destination->process_child || !destination->confirmed || child->state != task_state::building ||
+    if (!destination->process_child || destination->image_stage || !destination->confirmed || child->state != task_state::building ||
         child->closing || child->parent != source.controller || child->budget_mask != parent.budget_mask ||
         !child->completion_slot || source.published_token == request.token)
         return static_cast<i64>(result::state);
@@ -51,7 +52,7 @@ i64 domain_process_clone(execution_binding& source, process_record& parent, thre
             return static_cast<i64>(result::state);
     } else {
         if (!thread.main || &thread != &main_thread(&parent) || parent.continuation.active() ||
-            parent.remote_exit_pending || !domain_empty_child(*child) || device_store.retains_process(parent.pid))
+            parent.remote_exit_pending || !domain_staging_child(*child, false) || device_store.retains_process(parent.pid))
             return static_cast<i64>(result::state);
         for (const auto& peer : threads)
             if (peer.process == &parent && &peer != &thread && peer.state != thread_state::free &&

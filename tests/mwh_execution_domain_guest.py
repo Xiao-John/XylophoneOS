@@ -112,8 +112,25 @@ shared_modes = ('shared_pages', 'shared_pages_write_fault', 'shared_pages_none_f
                 'shared_pages_exec_fault', 'shared_pages_revoke')
 
 
+image_modes = ('image_replace', 'image_abort', 'image_revoke', 'image_broker_exit')
 process_modes = ('process_normal', 'process_fault', 'process_kill', 'process_budget', 'process_abort', 'process_revoke',
                  'process_broker_exit', 'process_parent_revoke', 'process_timeout')
+
+
+def verify_images(reply, case):
+    mode = case.split()[-1]
+    events = [line for line in reply.splitlines() if b'F13_IMAGE_' in line]
+    assert len(events) == 2 and events[0] == b'F13_IMAGE_PROFILE 10 224 4095 24 4', events
+    if mode != 'image_replace':
+        rollback = image_modes.index(mode)
+        assert events[1] == f'F13_IMAGE_ROLLBACK {rollback}'.encode(), events
+        return {'case': case, 'rollback': rollback}
+    status = re.fullmatch(rb'F13_IMAGE_CHANGED (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)', events[1])
+    assert status, events
+    pid, current_pid, stage, tid, current_tid, before, after = map(int, status.groups())
+    assert pid == current_pid != stage and tid == current_tid and min(pid, stage, tid, before) > 0
+    assert after == before + 1
+    return {'case': case, 'pid': pid, 'tid': tid, 'stage': stage, 'generation': [before, after]}
 
 
 def verify_processes(reply, case):
@@ -203,7 +220,7 @@ def main():
     report = {'status': 'failed', 'cases': [], 'cpus': args.cpus, 'strict_page_updates': args.strict_page_updates,
               'scope': 'controlled_contexts_mainline_integration' if args.integration
                        else 'controlled_contexts_static_linux_abi',
-              'not_run': ['dynamic_loader', 'wechat', 'signals', 'linux_clone_futex', 'exec',
+              'not_run': ['dynamic_loader', 'wechat', 'signals', 'linux_clone_futex', 'Linux execve',
                           'shared_cow_pager', 'same_process_parallel_smp', '128_live_contexts',
                           'physical_allocation_failure_injection']}
     if args.cpus == 1:
@@ -223,6 +240,9 @@ def main():
         assert domain_profile['processes'] == {
             'query_operation': 35, 'information_version': 9, 'information_bytes': 208, 'operations': [36, 37],
             'bind_process_child': 2, 'clone_batch_pages': 16, 'status_bytes': 48}, domain_profile
+        assert domain_profile['images'] == {
+            'query_operation': 38, 'information_version': 10, 'information_bytes': 224, 'operations': [39],
+            'bind_image': 4, 'entry_bytes': 24}, domain_profile
         compiler = 'x86_64-elf-g++'
         report['tools'] = {name: subprocess.check_output([name, '--version'], text=True, env=env).splitlines()[0]
                            for name in (compiler, 'x86_64-elf-as', 'x86_64-elf-ld', 'qemu-system-x86_64')}
@@ -238,16 +258,20 @@ def main():
         sources += [root / 'tests/fixtures/mwh/word_updates_broker.hpp']
         sources += [root / 'tests/fixtures/mwh/shared_pages_broker.hpp']
         sources += [root / 'tests/fixtures/mwh/controlled_processes_broker.hpp']
+        entry = root / 'tests/fixtures/mwh/image_entry.S'
+        sources += [root / 'tests/fixtures/mwh/controlled_images_broker.hpp', entry]
         sources += [root / 'src/user/mwh/page_update.hpp']
         report['sources'] = {str(path.relative_to(root)): sha(path) for path in sources}
         obj = out / 'domain_probe.o'
+        entry_obj = out / 'image_entry.o'
+        subprocess.run(['x86_64-elf-as', '--64', str(entry), '-o', str(entry_obj)], check=True, env=env)
         binary = out / 'domain_probe.elf'
         subprocess.run([compiler, *COMMON_FLAGS, *X86_FLAGS, '-fno-builtin', '-nostdinc',
                         '-isystem', str(sdk / 'include'), '-isystem', headers, '-c', str(sources[1]),
                         '-o', str(obj)], check=True, env=env)
         subprocess.run([compiler, *X86_FLAGS, '-nostdlib', '-static', '-no-pie',
                         '-Wl,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096',
-                        '-T', str(sdk / 'user.ld'), str(sdk / 'crt0.o'), str(obj), '-Wl,--start-group',
+                        '-T', str(sdk / 'user.ld'), str(sdk / 'crt0.o'), str(obj), str(entry_obj), '-Wl,--start-group',
                         *map(str, archives), str(libgcc), '-Wl,--end-group', '-o', str(binary)], check=True, env=env)
         for name in names:
             subprocess.run(['x86_64-elf-as', '--64', str(root / f'tests/fixtures/mwh/{name}.S'),
@@ -307,6 +331,8 @@ def main():
             cases.extend(shared_cases)
             process_cases = [f'/bin/controlled_processes {mode}' for mode in process_modes]
             cases.extend(process_cases)
+            image_cases = [f'/bin/controlled_processes {mode}' for mode in image_modes]
+            cases.extend(image_cases)
             default_cases = [*cases, 'exec-file /bin/write_exit']
             if args.case:
                 selected = [case for case in cases if case in args.case or
@@ -347,6 +373,8 @@ def main():
                     assert b'F13_WORD_UPDATE_PASS' in reply, reply
                 if arguments in process_cases:
                     report.setdefault('processes', []).append(verify_processes(reply, arguments))
+                if arguments in image_cases:
+                    report.setdefault('images', []).append(verify_images(reply, arguments))
                 if arguments in shared_cases:
                     report.setdefault('shared_pages', []).append(verify_shared_pages(reply, arguments))
                 if arguments in async_word_cases or arguments in update_cases:

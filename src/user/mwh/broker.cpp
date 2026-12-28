@@ -33,6 +33,7 @@ static mapped_page root_pages[process_max_pages];
 static u8 previous_protection[process_max_pages];
 struct process_slot {
     u64 binding, target, next_map, heap_end;
+    u64 expected_tid, expected_generation;
     u32 pid, page_count, capacity, exit_signal;
     mapped_page* pages;
     bool collected;
@@ -53,7 +54,7 @@ struct process_slot {
 };
 static process_slot processes[linux_process_limit];
 static process_slot* active = processes;
-static bool processes_available;
+static bool processes_available, images_available;
 static bool has_children() {
     for (u32 i = 1; i < linux_process_limit; ++i)
         if (processes[i].pid) return true;
@@ -750,6 +751,98 @@ static i64 fork_process() {
     diagnostic("MWH_FORK_PID ", pid);
     return pid;
 }
+// Both first launch and replacement use this exact page layout. Capacity
+// must be committed before the irreversible kernel operation. Validation
+// and allocation leave the old page ledger intact on every failure.
+static i64 prepare_areas(const launch_message& message) {
+    if (!message.area_count || message.area_count > 32) return -4096;
+    u64 count = 0;
+    for (u32 i = 0; i < message.area_count; ++i) {
+        const auto& area = message.areas[i];
+        if (area.reserved || (area.protection != 1 && area.protection != 3 && area.protection != 5) ||
+            area.end <= area.begin || (area.end & 4095) || !valid_range(area.begin, area.end - area.begin))
+            return -4096;
+        for (u32 j = 0; j < i; ++j)
+            if (message.areas[j].begin < area.end && area.begin < message.areas[j].end) return -4096;
+        count += (area.end - area.begin) / 4096;
+    }
+    if (count > process_max_pages - process_stack_pages - 1 || !active->ensure_pages(static_cast<u32>(count)))
+        return -12;
+    return 0;
+}
+static void install_areas(const launch_message& message) {
+    active->next_map = 0x48000000;
+    active->heap_end = 0x44000000;
+    active->page_count = 0;
+    for (u32 i = 0; i < message.area_count; ++i) {
+        const auto& area = message.areas[i];
+        for (u64 address = area.begin; address < area.end; address += 4096)
+            active->pages[active->page_count++] = {address, 0, 0, static_cast<u8>(area.protection), false};
+    }
+}
+static bool send_bytes(const void* value, u32 count) {
+    auto* bytes = static_cast<const u8*>(value);
+    while (count) {
+        const auto size = count > process_pipe_bytes ? process_pipe_bytes : count;
+        if (sdk::syscall(sys_pipe_wait, identity.ack_token, size, event.deadline_ns) ||
+            sdk::syscall(sys_pipe_write, identity.ack_token | pipe_write_atomic_flag,
+                         reinterpret_cast<u64>(bytes), size) != size) return false;
+        bytes += size;
+        count -= size;
+    }
+    return true;
+}
+static thread_result replace_image() {
+    constexpr thread_result failed{thread_action::fatal, 0};
+    if (!images_available) return {thread_action::reply, -38};
+    if (!linux_can_replace(event)) return {thread_action::reply, -95};
+    image_arguments arguments;
+    if (const auto error = arguments.capture(event.arguments, copy)) return {thread_action::reply, error};
+    const u64 action = reserve_image;
+    image_reply reply{};
+    if (!send_bytes(&action, sizeof(action)) || !send_bytes(&arguments.header, sizeof(arguments.header)) ||
+        !send_bytes(arguments.data, arguments.header.bytes) ||
+        sdk::syscall(sys_pipe_wait, 0, 0, event.deadline_ns) ||
+        sdk::read(0, &reply, sizeof(reply)) != sizeof(reply)) return failed;
+    const auto& image = reply.image;
+    if (reply.error) {
+        if (reply.error >= 0 || reply.error <= -4096 || image.binding || image.target) return failed;
+        return {thread_action::reply, reply.error};
+    }
+    if (!image.binding || !image.target || image.binding == active->binding || image.target == active->target ||
+        image.ack_token || image.display_service) return failed;
+    auto abort = [&](i64 error) -> thread_result {
+        const auto result = ed::invoke(ed::make_request(ed::operation::revoke, image.binding));
+        if (result || error == -4096) return failed;
+        return {thread_action::reply, error};
+    };
+    if (ed::invoke(ed::make_request(ed::operation::confirm, image.binding))) return abort(-4096);
+    if (const auto error = prepare_areas(image)) return abort(error);
+    auto request = ed::make_request(ed::operation::process_replace, active->binding, event.token);
+    request.buffer = reinterpret_cast<u64>(&reply.entry);
+    request.length = sizeof(reply.entry);
+    request.value = image.binding;
+    if (const auto result = ed::invoke(request)) {
+        if (result == static_cast<i64>(ed::result::resources)) return abort(-12);
+        if (result == static_cast<i64>(ed::result::state)) return abort(-95);
+        return abort(-4096);
+    }
+    // The old token is consumed. No copy, syscall reply or signal frame
+    // may address the former image. Dispatch is serialized until the new
+    // ledger, Linux dispositions and surviving descriptors are ready.
+    active->expected_tid = event.target_tid;
+    active->expected_generation = event.image_generation + 1;
+    for (u32 i = 0; i < active->page_count; ++i)
+        if (!drop_view(active->pages[i])) return failed;
+    install_areas(image);
+    const auto closed = descriptors.close_on_exec();
+    if (closed == -4096) return failed;
+    if (closed) diagnostic("MWH_EXEC_CLOSE_ERROR ", closed);
+    linux_image_replaced();
+    diagnostic("MWH_EXEC_PID ", active->pid);
+    diagnostic("MWH_EXEC_GENERATION ", static_cast<i64>(active->expected_generation));
+    return {thread_action::consumed, 0};
+}
 static bool release_process(u32 index) {
     select_process(index);
     bool ok = release_linux_io_waits();
@@ -858,6 +951,7 @@ static bool service_syscall() {
     if (handled.action == thread_action::unhandled) {
         if (event.number == 56 || event.number == 57)
             handled = {thread_action::reply, fork_process()};
+        else if (event.number == 59) handled = replace_image();
         else if (event.number == 61) handled = wait_process();
     }
     if (handled.action == thread_action::fatal || descriptors.backing_failed()) {
@@ -930,6 +1024,12 @@ static step service_process(bool async_signals, u64& deadline) {
     if (got == static_cast<i64>(ed::result::again)) return step::idle;
     if (got == static_cast<i64>(ed::result::stale)) return step::retired;
     if (got) return step::failed;
+    if (active->expected_generation) {
+        if (event.target_tid != active->expected_tid || event.image_generation != active->expected_generation)
+            return step::failed;
+        diagnostic("MWH_EXEC_RESUMED ", static_cast<i64>(event.image_generation));
+        active->expected_tid = active->expected_generation = 0;
+    }
     if (kind == ed::event_kind::syscall) return service_syscall() ? step::progress : step::failed;
     if (active == processes && waiting.tid) return retry_wait(kind) ? step::progress : step::failed;
     const auto signal = linux_signal_on_interrupt(active->binding, event, kind, copy);
@@ -979,24 +1079,12 @@ int broker_main() {
     active->binding = identity.binding;
     active->target = identity.target;
     active->pid = 1;
-    active->next_map = 0x48000000;
-    active->heap_end = 0x44000000;
     active->pages = root_pages;
     active->capacity = process_max_pages;
-    if (identity.area_count > 32)
-        return 125;
+    if (prepare_areas(identity)) return 125;
+    install_areas(identity);
     interactium::client desktop;
     if (identity.display_service) x11_bridge::bind(desktop, identity.display_service);
-    for (u32 i = 0; i < identity.area_count; ++i) {
-        const auto &area = identity.areas[i];
-        if (area.end <= area.begin || !valid_range(area.begin, area.end - area.begin))
-            return 125;
-        for (u64 address = area.begin; address < area.end; address += 4096) {
-            if (active->page_count == process_max_pages || mapped(address))
-                return 125;
-            active->pages[active->page_count++] = {address, 0, 0, static_cast<u8>(area.protection), false};
-        }
-    }
     if (sdk::syscall(sys_pipe_write, identity.ack_token, reinterpret_cast<u64>(&identity.binding), 8) != 8)
         return 125;
     int status = 0;
@@ -1011,6 +1099,8 @@ int broker_main() {
     configure_linux_signal_frames(signal_frames, async_signals, deadlines);
     ed::information_processes process_info{};
     processes_available = deadlines && ed::available_processes(process_info);
+    ed::information_images image_info{};
+    images_available = processes_available && ed::available_images(image_info);
     ed::information_updates update_info{};
     configure_linux_word_updates(blocking_activity && ed::available_updates(update_info));
     ed::information_shared_pages page_info{};

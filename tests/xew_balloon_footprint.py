@@ -66,21 +66,18 @@ def main():
             invoke(env, "import", executable, "touch")
             with terminal(env, args.output, report["terminal"], "touch") as shell:
                 shell.expect(b"xsh> ")
-                # Kernel diagnostic records share the UART with Xsh.
-                def transcript(offset):
-                    return re.sub(rb"\[smp\] event=user_enter cpu=\d+ pid=\d+\r\r\n", b"", shell.output[offset:])
-
                 pids = []
                 for _ in range(4):
                     offset = len(shell.output)
                     shell.command("spawn-file /xew/touch")
-                    pids.append(int(re.search(rb"started pid=(\d+)", transcript(offset))[1]))
+                    pids.append(int(re.search(rb"started pid=(\d+)", shell.output[offset:])[1]))
                 for child in pids:
                     offset = len(shell.output)
                     shell.send(f"wait {child}\r")
                     shell.expect(b"xsh> ", start=offset, timeout=90)
-                    require(b"program exited with status 0\r\n" in transcript(offset), "worker failed")
-                require(transcript(0).count(b"touch done") == 4, "incomplete writes")
+                    require(b"program exited with status 0\r\n" in shell.output[offset:], "worker failed")
+                require(shell.output.count(b"touch done") == 4, "incomplete writes")
+                require(b"[smp] event=user_enter" not in shell.output, "CPU diagnostics in Xsh")
             invoke(env, "exec", "hello", stdout=b"hello from file\n")
             report["after_exit"] = sample(pid, start)
             report["mapping_before"] = guest_mapping(pid)

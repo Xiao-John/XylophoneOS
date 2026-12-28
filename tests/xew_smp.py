@@ -74,13 +74,12 @@ def main():
             name = f"run_{index}_{cpus}"
             with session(output, report, profile, name) as (guest, _):
                 guest.expect(f"[smp] event=runtime online={cpus} ".encode())
-                for cpu in range(1, cpus):
-                    guest.expect(f"[smp] event=user_enter cpu={cpu} ".encode())
                 before = prepare(guest)
                 row = batch(guest)
                 row.update(cpus=cpus, free_pages=before[0])
                 require(resources(guest) == before, "worker resources not reclaimed")
                 xsh(guest, "sync", b"[files] sync=ok")
+                require(b"[smp] event=user_enter" not in guest.output, "early CPU trace leaked into Xsh")
                 print(name, row, flush=True)
                 report["runs"].append(row)
             require(f"cpus={cpus} memory_mib=1024".encode() in (output / (name + "_host.log")).read_bytes(),

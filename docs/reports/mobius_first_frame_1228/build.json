@@ -1,0 +1,33 @@
+{
+  "source_commit": "92a680496cac2d140a6b10c2aa434ab34f04ebad",
+  "system_source_count": 3451,
+  "elfs": {
+    "mobius.elf": {
+      "bytes": 21209848,
+      "inputs": 431,
+      "receipt_sha256": "0ff5bd7edbd8bf56cfbb6b57986fd295c37e96270edea63825559778d10b6800"
+    },
+    "mobius_session.elf": {
+      "bytes": 895680,
+      "inputs": 431,
+      "receipt_sha256": "87a7b4d1d1af804a3c216a2483c531eebc2ad8938299cf3e65c8c24a307fdbfd"
+    },
+    "notes.elf": {
+      "bytes": 24574232,
+      "inputs": 431,
+      "receipt_sha256": "873eb0e1b6413f70698683a64e471f367007d6359f3e31bc8e3821b3eb40ef01"
+    },
+    "qt_demo.elf": {
+      "bytes": 24301048,
+      "inputs": 431,
+      "receipt_sha256": "91767eef1609b9ec760aa3563a6cb6a8ff641bdcc339f64a8af285e50db6bc23"
+    }
+  },
+  "catalog_packages": [
+    "ecbfa6bda5f1fa64d06057d73723240fabb3d303cb3b3872295ff7be7c6dc8b2",
+    "0f14425ecefa71ca02bca4aaac049ed69e784834040fb5a2271a6d8e47e961d2"
+  ],
+  "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+  "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+  "widgets_kit_manifest_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+}

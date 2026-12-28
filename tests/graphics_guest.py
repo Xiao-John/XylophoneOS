@@ -24,17 +24,28 @@ def ungranted_gui(guest, invocation, *, timeout=90, expected_failures=1):
     return output
 
 
+def started_pid(result, service):
+    # An SMP migration record can split a supervisor write between pid=
+    # and the number. Remove only a complete scheduler record.
+    normalized = re.sub(rb'\[sched\] event=migrate pid=\d+ from=\d+ to=\d+\r?\n', b'', result)
+    patterns = {b'display': rb'\[display-start\] pid=(\d+) result=0\b',
+                b'interactium': rb'\[interactium-start\] pid=(\d+) display=\d+\b'}
+    match = re.search(patterns[service], normalized)
+    assert match, result
+    return int(match[1])
+
+
 def start_graphics(guest, *, fault_present=False, check_display=False):
     begin = len(guest.output)
     result = command(guest, 'display-start' + (' fault-present' if fault_present else ''),
                      b'result=0')
-    display = int(re.search(rb'\[display-start\] pid=(\d+)', result)[1])
+    display = started_pid(result, b'display')
     guest.expect(b'[display-service] ready', start=begin)
     if check_display:
         command(guest, 'exec gfxdemo check', b'checks=pass')
     begin = len(guest.output)
     result = command(guest, 'interactium-start existing-display', b'[interactium-start] pid=')
-    compositor = int(re.search(rb'\[interactium-start\] pid=(\d+)', result)[1])
+    compositor = started_pid(result, b'interactium')
     guest.expect(b'[interactium-service] ready', start=begin, timeout=120)
     return display, compositor
 

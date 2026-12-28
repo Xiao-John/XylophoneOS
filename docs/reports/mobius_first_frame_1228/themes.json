@@ -1,0 +1,167 @@
+{
+  "status": "passed",
+  "system_build_id": "c652980196b25805",
+  "iso_sha256": "a76d9b4f9d06f792d85e7f02b971d235c0ecdce388c3f2481a73cce38c827d4b",
+  "manifest_sha256": "f07ea203549dc07878c2ae60ca0f5a1557d795b08de977ba79c5993c2c545b24",
+  "drivers": {
+    "mobius_appearance_guest.py": "17a18f8b0c31d3ec87d3c553a9b17208ebd76346618caf59bbdb0a6610583aa5",
+    "mobius_mu1_qt_guest.py": "e1df7844e5fee4d40c3ce04060e6811e6cbe6bcecfdd7ee304e0521c09bd321a",
+    "mobius_mu2_qt_guest.py": "43748660b4ab85b5cfb8d2b3ed3bda877b0be08f609f7fd9247ad86f8fd86abb",
+    "mobius_guest_frames.py": "790fd7cf92797dbd2e9a29f0d11395566c4d472b5e38997672d791051e0b5847",
+    "mobius_mu1_product_disk.py": "c1cbf7f20dad8fff0fe6d7a5dd6a036d8ad28b7aaba91d91f83d9e35b27466c5"
+  },
+  "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+  "source_disk_sha256": "2bcfcd47bc1bfbd1c49c9181177df5f970ae7929afa4c298de28a50ea4520ee7",
+  "boots": {
+    "switch": {
+      "frames": {
+        "desktop": "3bc74ce0e186f32601e99d3f73d2069fab1c2fb4d6926259944763b0c0a3d58b",
+        "dark_note": "a90b5f45553acf8eb01d1329a80bd95baef337c1a4ad8a392c45eb56cea13789",
+        "dark_demo": "0e5f6d55871035e1f982b9454741756fd650f990edd5eb6a9b505b5bd7e76e71",
+        "appearance": "2570bdecf78451ffc352cb038f5ac83e05068ca9f97cae37e7b85ec9327c83c1",
+        "daybreak": "daybreak.png",
+        "light_demo": "05463bdaec8775c800c53376c0daa75a0609b55836e029c0f2ce2968b915b363",
+        "light_note": "c01d4dfefe2889234fae5cd9ea075c7d8de3520a94698087ca559e738bcf1b9d",
+        "guard": "6e0f8af36e7ec54a1da68f846269740afe2eb34d704cfbacdc19a23a824be737"
+      },
+      "management": [
+        [
+          "xos.notes",
+          2,
+          2
+        ],
+        [
+          "friends.qt_demo",
+          4,
+          2
+        ],
+        [
+          "friends.qt_demo",
+          5,
+          2
+        ],
+        [
+          "friends.qt_demo",
+          4,
+          3
+        ],
+        [
+          "friends.qt_demo",
+          5,
+          3
+        ],
+        [
+          "xos.notes",
+          2,
+          3
+        ]
+      ],
+      "qemu": "QEMU emulator version 11.1.2",
+      "baseline": [
+        129358,
+        2,
+        0
+      ],
+      "with_graphics": [
+        122595,
+        4,
+        2
+      ],
+      "launches": [
+        {
+          "id": "xos.notes",
+          "pid": 14,
+          "generation": 1
+        },
+        {
+          "id": "friends.qt_demo",
+          "pid": 15,
+          "generation": 1
+        }
+      ],
+      "after_logout": [
+        122595,
+        4,
+        2
+      ],
+      "after_services": [
+        129358,
+        2,
+        0
+      ]
+    },
+    "reopen": {
+      "frames": {
+        "desktop": "70c6d1b5b6f68dbbda2cd104cb2cb2629aa794c6bd9ca95b44ba422d8a87d3b5",
+        "reopened_note": "4797fde5884cde4da10ef420ab221409f11443a27d8f3a23379423704b01abff"
+      },
+      "management": [],
+      "qemu": "QEMU emulator version 11.1.2",
+      "baseline": [
+        129358,
+        2,
+        0
+      ],
+      "with_graphics": [
+        122595,
+        4,
+        2
+      ],
+      "launches": [
+        {
+          "id": "xos.notes",
+          "pid": 14,
+          "generation": 1
+        }
+      ],
+      "after_logout": [
+        122595,
+        4,
+        2
+      ],
+      "after_services": [
+        129358,
+        2,
+        0
+      ]
+    }
+  },
+  "installed": {
+    "packages": {
+      "xos.mobius": "94856a4d28d9ceeefb6d71589d646445b29a805f9f68a650cc8b955374a72a80",
+      "xos.notes": "ff861d67aab192453768cc31dbee1993eddc8c89e1c6ceafd26e2e5c816da783",
+      "friends.qt_demo": "b8a88b28a009cef31c97a5b15ccfa5918abe9208ff15b486dac5445d3c777f05"
+    },
+    "elfs": {
+      "/usr/bin/mobius.elf": "bccdfaa7785561b3296f7ce5ba3fb2efed4f3850e39b51476b5f84a63664fe91",
+      "/usr/bin/mobius-session.elf": "d3ce107b8263980ff84b4334049de3aa22f602c4f42abe78f771ebf42bd97962",
+      "/usr/bin/notes.elf": "fe5de6c018c2fbb2feccea6fbe180e6412cc58012e7742f4adad849600c1f189",
+      "/usr/bin/qt_demo.elf": "f4848fdacfd556b5198be4ed1ef9a1ba4d85e87a787ad6fe8147325f6357a3c7"
+    },
+    "inventory": {
+      "files": 157
+    },
+    "controller_pins": {
+      "demo": "f4848fdacfd556b5198be4ed1ef9a1ba4d85e87a787ad6fe8147325f6357a3c7",
+      "desktop": "bccdfaa7785561b3296f7ce5ba3fb2efed4f3850e39b51476b5f84a63664fe91",
+      "notes": "fe5de6c018c2fbb2feccea6fbe180e6412cc58012e7742f4adad849600c1f189"
+    },
+    "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  },
+  "settings_sha256": "40126682d314183035b9f92c3b485016d7347d0bf90b7c7c968145d7875b6440",
+  "settings": {
+    "autoHide": true,
+    "date": "yyyy/M/d",
+    "extensions": true,
+    "hour24": true,
+    "icons": "Large",
+    "list": true,
+    "scheme": "Daybreak",
+    "seconds": true,
+    "showDate": true,
+    "sort": "Name",
+    "version": 2,
+    "wallpaper": "Ocean",
+    "weekday": true
+  }
+}

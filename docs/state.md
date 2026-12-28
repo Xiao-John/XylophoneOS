@@ -16,6 +16,9 @@
   新一轮同系统 ATA 独占客体对照中，桌面首屏 17.804 → 13.139 秒，
   Notes 首开 28.795 → 21.389 秒。首屏从会话命令算起。
   [Virtio 等待优化](reports/mobius_io_1228/README.md)后，固定文件首读 13.27 → 1.05 秒，完整桌面与应用启动、注销通过。
+  合入 #700、#701 后，本地 `92a68049` 的 [Files 批量读取与设置页延迟创建](reports/mobius_first_frame_1228/README.md)
+  在单核 TCG、Virtio 工作盘上五次首屏中位 4.763 秒，最慢 4.798 秒。
+  从会话命令到真实扫描输出，同盘完整交互首屏 Virtio 4.659 秒、默认 ATA 7.094 秒。
 - MWH 已支持限定的 [fork 与套接字继承](work_log/77391719_mwh_fork_unix_sockets.md)、
   [execve](work_log/0395c896_mwh_linux_execve.md)、[glibc posix_spawn](work_log/18682eff_mwh_linux_glibc_posix_spawn.md)。
   Linux [xwud](reports/mwh_x11_xwud_1228/README.md) 和

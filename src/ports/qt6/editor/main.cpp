@@ -2,6 +2,9 @@
 #include "safe_file.hpp"
 #include "../aurora/aurora.hpp"
 #include "../aurora/style.hpp"
+#ifdef XOS_SESSION_APPEARANCE
+#include "../aurora/session_appearance.hpp"
+#endif
 #ifdef XOS_RESIDENT_APP
 #include "../aurora/resident_window.hpp"
 #include "file_picker.hpp"
@@ -36,12 +39,14 @@
 #include <cstdio>
 Q_IMPORT_PLUGIN(QXosIntegrationPlugin)
 class note_highlight final : public QSyntaxHighlighter {
+    bool light_page = false;
     void highlightBlock(const QString &line) override {
         QTextCharFormat f;
-        if(currentBlock().blockNumber()==0 && !line.isEmpty()) {f.setForeground(QColor(235,239,250));f.setProperty(QTextFormat::FontPixelSize,22);f.setFontWeight(QFont::DemiBold);setFormat(0,line.size(),f);}
-        if(line.startsWith('#')) {f.setForeground(QColor(183,169,241));f.setProperty(QTextFormat::FontPixelSize,16);f.setFontWeight(QFont::Medium);setFormat(0,line.size(),f);}
+        if(currentBlock().blockNumber()==0 && !line.isEmpty()) {f.setForeground(light_page?QColor(17,40,68):QColor(235,239,250));f.setProperty(QTextFormat::FontPixelSize,22);f.setFontWeight(QFont::DemiBold);setFormat(0,line.size(),f);}
+        if(line.startsWith('#')) {f.setForeground(light_page?QColor(84,64,154):QColor(183,169,241));f.setProperty(QTextFormat::FontPixelSize,16);f.setFontWeight(QFont::Medium);setFormat(0,line.size(),f);}
     }
 public:explicit note_highlight(QTextDocument *doc):QSyntaxHighlighter(doc){}
+    void set_light_page(bool value) { light_page=value; rehighlight(); }
 };
 class editor final : public aurora::canvas {
     std::unique_ptr<aurora::qt_scene> scene;
@@ -272,7 +277,7 @@ public:
         text->document()->setDocumentMargin(0);
         text->document()->clearUndoRedoStacks();
         text->document()->setModified(false);
-        new note_highlight(text->document());body->addWidget(text,1);
+        [[maybe_unused]] auto *highlight=new note_highlight(text->document());body->addWidget(text,1);
 #ifdef XOS_RESIDENT_APP
         document_toolbar = toolbar;
         document_paper = paper;
@@ -293,6 +298,21 @@ public:
         discardButton=discard;cancelButton=cancel;confirm->addWidget(keep);confirm->addWidget(discard);confirm->addWidget(cancel);body->addWidget(confirmation);confirmation->hide();
         position=new QLabel("Ln 1, Col 1 · UTF-8");position->setStyleSheet("color: #8fa6c7; font-size: 10px;");body->addWidget(position);
         status=new QLabel("New document · Local files only");status->setTextFormat(Qt::PlainText);status->setStyleSheet("color: #a8c7c6; font-size: 10px;");status->setWordWrap(true);body->addWidget(status);
+#ifdef XOS_SESSION_APPEARANCE
+        new aurora::session_appearance(this,[this,paper,highlight,discard,cancel](bool daybreak){
+            paper->set_light_page(daybreak);
+            discard->set_light_page(daybreak);
+            cancel->set_light_page(daybreak);
+            fileTitle->setStyleSheet(QString("color:%1;font-size:10px;letter-spacing:1px;")
+                .arg(daybreak?"#365575":"#94a8c7"));
+            position->setStyleSheet(QString("color:%1;font-size:10px;").arg(daybreak?"#3b587b":"#8fa6c7"));
+            status->setStyleSheet(QString("color:%1;font-size:10px;").arg(daybreak?"#245963":"#a8c7c6"));
+            text->setStyleSheet(daybreak ? "QPlainTextEdit{color:#152d48;selection-background-color:#345aa2;}" : "");
+            const QSignalBlocker block(text);
+            highlight->set_light_page(daybreak);
+            std::printf("EDITOR_APPEARANCE scheme=%d modified=%d\n",int(daybreak),int(text->document()->isModified()));
+        });
+#endif
         connect(text,&QPlainTextEdit::cursorPositionChanged,this,[this]{const auto c=text->textCursor();position->setText(QString("Ln %1, Col %2  ·  %3 characters  ·  UTF-8%4").arg(c.blockNumber()+1).arg(c.positionInBlock()+1).arg(text->document()->characterCount()-1).arg(crlf?" CRLF":" LF"));});
         auto open_path = [this] {
 #ifdef XOS_RESIDENT_APP

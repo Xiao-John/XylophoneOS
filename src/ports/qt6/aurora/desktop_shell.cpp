@@ -77,6 +77,9 @@ int main(int argc, char **argv) {
     }
     Background desktop;
     desktop.show();
+#ifdef XOS_SESSION_APPEARANCE
+    desktop.publish_appearance();
+#endif
 #ifdef XOS_RESIDENT_SHELL
     mobius::attach_session(desktop, runtime);
 #endif

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.0
 #include "desktop.hpp"
 #include "style.hpp"
+#ifdef XOS_SESSION_APPEARANCE
+#include "session_appearance.hpp"
+#endif
 #ifdef XOS_RESIDENT_APP
 #include "resident_window.hpp"
 #endif
@@ -90,6 +93,14 @@ int main(int argc, char** argv) {
     auto colors = entry->palette();
     colors.setColor(QPalette::PlaceholderText, QColor(169, 192, 218));
     entry->setPalette(colors);
+#ifdef XOS_SESSION_APPEARANCE
+    new aurora::session_appearance(entry,[entry](bool daybreak) {
+        auto colors = entry->palette();
+        colors.setColor(QPalette::PlaceholderText, daybreak ? QColor(61,89,117) : QColor(169,192,218));
+        entry->setPalette(colors);
+        std::printf("DEMO_APPEARANCE scheme=%d\n",int(daybreak));
+    });
+#endif
     counter_layout->setContentsMargins(20, 38, 20, 20);
     counter_layout->setSpacing(6);
     notes_layout->setContentsMargins(20, 38, 20, 20);

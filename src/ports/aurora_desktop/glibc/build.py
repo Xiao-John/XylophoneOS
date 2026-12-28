@@ -37,6 +37,8 @@ def main():
                         help="approve an installed application release for the resident shell (up to 16)")
     parser.add_argument("--session-clipboard", action="store_true",
                         help="share Ctrl+C and Ctrl+V text between the resident Qt applications")
+    parser.add_argument("--session-appearance", action="store_true",
+                        help="share the saved Midnight or Daybreak scheme with application windows")
     parser.add_argument("--pinyin-inputs", type=Path, metavar="DIR",
                         help="verified PinyinIME and Mobius Han resources for Notes and Qt Demo")
     parser.add_argument("--shell-python", type=Path, help="Python with the matching PySide6 for shell artwork")
@@ -49,6 +51,8 @@ def main():
     args = parser.parse_args()
     if args.session_clipboard and not args.resident_shell:
         parser.error("--session-clipboard requires --resident-shell")
+    if args.session_appearance and not args.resident_shell:
+        parser.error("--session-appearance requires --resident-shell")
     if args.pinyin_inputs and not args.resident_shell:
         parser.error("--pinyin-inputs requires --resident-shell")
     if args.catalog_package and (not args.resident_shell or len(args.catalog_package) > 16):
@@ -195,6 +199,8 @@ def main():
         configure.append("-DXOS_INSTALLED_CATALOG=ON")
     if args.session_clipboard:
         configure.append("-DXOS_SESSION_CLIPBOARD=ON")
+    if args.session_appearance:
+        configure.append("-DXOS_SESSION_APPEARANCE=ON")
     if args.pinyin_inputs:
         configure.append(f"-DXOS_PINYIN_INPUTS={pinyin}")
     configure.extend(f"-DXOS_MU1_{name.upper()}={path}" for name, path in app_inputs.items())

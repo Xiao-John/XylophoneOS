@@ -243,6 +243,9 @@ class interactium_connection {
     xos::interactium::client transport_;
     QMutex transaction_;
     xos::u32 capacity_ = 0;
+#if defined(XOS_SESSION_APPEARANCE) && !defined(XOS_RESIDENT_SHELL)
+    xos::u64 appearance_revision_ = 0;
+#endif
     std::unique_ptr<xos::u8[]> packed_;
 
     static xos::u64 deadline() { return xos::thread::clock() + 5000000000ull; }
@@ -266,6 +269,9 @@ public:
         using namespace xos;
         using namespace xos::interactium;
         u32 requested = capability_shared_tiles;
+#ifdef XOS_SESSION_APPEARANCE
+        requested |= capability_appearance;
+#endif
 #ifdef XOS_QPA_TEXT_CLIPBOARD
         requested |= capability_text_clipboard;
 #endif
@@ -335,6 +341,13 @@ public:
         return status_call(xos::interactium::message_type::focus, id, nullptr, 0);
     }
 #ifdef XOS_RESIDENT_SHELL
+#ifdef XOS_SESSION_APPEARANCE
+    xos::i64 publish_appearance(xos::u64 id, bool daybreak) {
+        using scheme = xos::interactium::appearance_scheme;
+        QMutexLocker lock(&transaction_);
+        return transport_.publish_appearance(id, daybreak ? scheme::daybreak : scheme::midnight, deadline());
+    }
+#endif
     xos::i64 application_windows(xos::u64 pid, xos::u64 generation,
                                  xos::interactium::application_windows_reply& result) {
         QMutexLocker lock(&transaction_);
@@ -380,7 +393,27 @@ public:
 #ifdef XOS_QPA_WINDOW_CONTROL
     xos::i64 input_state(xos::u64 id, xos::interactium::input_state_reply& state) {
         QMutexLocker lock(&transaction_);
+#if defined(XOS_SESSION_APPEARANCE) && !defined(XOS_RESIDENT_SHELL)
+        xos::interactium::input_appearance_reply reply{};
+        const auto result = transport_.input_appearance(id, reply, deadline());
+        if (result) return result;
+        state = reply.input;
+        const auto revision = reply.appearance.revision;
+        if (appearance_revision_ != revision) {
+            // The application owns the palette. A popup or window that happened
+            // to poll first can disappear before this delivery runs.
+            const int scheme = static_cast<int>(reply.appearance.value.scheme);
+            auto *app = QCoreApplication::instance();
+            if (app && QMetaObject::invokeMethod(app, [app, scheme, revision] {
+                app->setProperty("xosAppearanceScheme", scheme);
+                std::printf("[qpa-appearance] revision=%llu scheme=%d\n",
+                            static_cast<unsigned long long>(revision), scheme);
+            }, Qt::QueuedConnection)) appearance_revision_ = revision;
+        }
+        return 0;
+#else
         return transport_.input_state(id, state, deadline());
+#endif
     }
 #else
     xos::i64 input(xos::u64 id, xos::interactium::input_payload& event) {
@@ -615,6 +648,9 @@ class window final : public QPlatformWindow {
 public:
 #ifdef XOS_RESIDENT_SHELL
     interactium_connection& connection() { return *client_; }
+#ifdef XOS_SESSION_APPEARANCE
+    xos::i64 publish_appearance(bool daybreak) { return client_->publish_appearance(id_, daybreak); }
+#endif
 #endif
     xos::i64 fileCall(xos::interactium::message_type type,const void* bytes=nullptr,xos::u32 length=0) {
         return client_->fileCall(type,id_,bytes,length);
@@ -805,6 +841,12 @@ public:
 }
 #ifdef XOS_RESIDENT_SHELL
 namespace mobius {
+#ifdef XOS_SESSION_APPEARANCE
+xos::i64 publish_appearance(QWindow *desktop, bool daybreak) {
+    if (!desktop || !desktop->handle()) return xos::process_error_state;
+    return static_cast<window*>(desktop->handle())->publish_appearance(daybreak);
+}
+#endif
 xos::i64 application_windows(QWindow *desktop, xos::u64 pid, xos::u64 generation,
                              xos::interactium::application_windows_reply& result) {
     if (!desktop || !desktop->handle()) return xos::process_error_state;

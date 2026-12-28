@@ -511,12 +511,24 @@ void Docker::showNameLabel(QToolButton *button)
     m_nameLabel->raise();
 }
 
+void Docker::set_daybreak(bool daybreak)
+{
+    m_scheme = daybreak ? Qt::ColorScheme::Light : Qt::ColorScheme::Dark;
+    updateNameLabelAppearance();
+    update();
+}
+
+bool Docker::dark_mode() const
+{
+    if (m_scheme != Qt::ColorScheme::Unknown) return m_scheme == Qt::ColorScheme::Dark;
+    const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
+    return scheme == Qt::ColorScheme::Dark
+        || (scheme == Qt::ColorScheme::Unknown && palette().window().color().lightness() < 128);
+}
+
 void Docker::updateNameLabelAppearance()
 {
-    // Follow the active Qt color scheme, with the palette as fallback when unspecified.
-    const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
-    const bool darkMode = scheme == Qt::ColorScheme::Dark
-        || (scheme == Qt::ColorScheme::Unknown && palette().window().color().lightness() < 128);
+    const bool darkMode = dark_mode();
     QColor background(darkMode ? QStringLiteral("#3A3A3A") : QStringLiteral("#DEDEDE"));
     background.setAlphaF(0.5);
     auto *label = static_cast<DockNameLabel *>(m_nameLabel);
@@ -553,11 +565,9 @@ void Docker::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
 
-    const Qt::ColorScheme scheme = QGuiApplication::styleHints()->colorScheme();
-    const bool darkMode = scheme == Qt::ColorScheme::Dark
-        || (scheme == Qt::ColorScheme::Unknown && palette().window().color().lightness() < 128);
+    const bool darkMode = dark_mode();
     QColor backgroundColor(darkMode ? QStringLiteral("#3A3A3A") : QStringLiteral("#DEDEDE"));
-    backgroundColor.setAlphaF(0.5);
+    backgroundColor.setAlphaF(m_scheme == Qt::ColorScheme::Unknown ? 0.5 : 0.82);
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);

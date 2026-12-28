@@ -191,6 +191,7 @@ WindowEdge *ApplicationManager::ensureWindow(const QString &id)
             if (state != WindowEdge::State::Running) m_backgroundPicker = nullptr;
         });
         auto supplyStatus = [this, settings](const QString &page) {
+            if (page == "appearance") return; // The desktop owns publication status.
             QString summary;
             const auto screen = QGuiApplication::primaryScreen();
             if (page == "display" && screen)

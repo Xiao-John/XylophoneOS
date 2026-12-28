@@ -18,6 +18,8 @@
 #include <QPainterPath>
 #include <QTimeZone>
 #include "settingwindow.h"
+#include "preferences_codec.h"
+#include <cstdio>
 #include "shellsidebar.h"
 #include <QIcon>
 #include <QDateTime>
@@ -62,7 +64,11 @@ struct Category { QString icon, title; QList<Section> sections; };
 // Stable IDs are independent of translated labels and sidebar order.
 const QList<Category> categories = {
     {"personal", "Personalization", {
-        {"appearance", "Appearance", "Theme, accent color and motion controls are unavailable."},
+#ifdef XOS_SESSION_APPEARANCE
+        {"appearance", "Appearance", "Choose a color scheme for the desktop, Notes and Qt Demo."},
+#else
+        {"appearance", "Appearance", "Desktop preview"},
+#endif
         {"wallpaper", "Wallpaper", ""}, {"desktop", "Desktop", ""}, {"dock", "Dock", ""}, {"status", "Status bar", ""}}},
     {"display", "Display & windows", {
         {"display", "Display", ""}, {"windows", "Window behavior", "Interactium manages placement, snapping, title bar actions and window rules."},
@@ -271,10 +277,7 @@ private:
     QPointer<QLabel> ghost;
 };
 
-const QHash<QString, QStringList> choices = {
-    {"wallpaper", {"Original", "Mist", "Ocean", "Dusk"}}, {"icons", {"Small", "Medium", "Large"}},
-    {"date", {"yyyy/M/d", "dd/MM/yyyy", "MM/dd/yyyy"}}, {"sort", {"Name", "Size", "Time"}}
-};
+using mobius::preferences::choices;
 }
 
 class DesktopPreview final : public QWidget {
@@ -298,6 +301,20 @@ public:
             p.drawPixmap(QRectF(rect()),image,source);
         }
         const int size = qRound((26+8*choices["icons"].indexOf(values["icons"].toString()))*s);
+#ifdef XOS_SESSION_APPEARANCE
+        const bool day = values["scheme"] == "Daybreak";
+        if (day) p.fillRect(rect(), QColor(222,238,255,62));
+        const QRectF card(width()*.29, height()*.12, width()*.49, height()*.53);
+        p.setPen(Qt::NoPen);
+        p.setBrush(day ? QColor("#f6f9ff") : QColor("#131e32"));
+        p.drawRoundedRect(card, 6*s, 6*s);
+        p.setBrush(day ? QColor("#2756b7") : QColor("#96bfff"));
+        p.drawRoundedRect(QRectF(card.x()+10*s,card.y()+11*s,card.width()*.4,6*s),3*s,3*s);
+        p.setBrush(day ? QColor("#b5c6e0") : QColor("#526684"));
+        for (int i=0; i<3; ++i)
+            p.drawRoundedRect(QRectF(card.x()+10*s,card.y()+(27+i*11)*s,
+                                     card.width()*(i==2?.48:.73),4*s),2*s,2*s);
+#endif
         folder.paint(&p, QRect(qRound(15*s),qRound(15*s),size,size));
         const int w = qRound(130*s), h = qRound(31*s);
         const QRect dock((width()-w)/2,height()-h-qRound(6*s),w,h);
@@ -329,28 +346,24 @@ SettingWindow::SettingWindow(const QString &configPath, QWidget *desktop, const 
     m_defaults = {{"wallpaper","Original"},{"icons","Medium"},{"autoHide",true},{"weekday",true},
                   {"showDate",true},{"hour24",true},{"seconds",false},{"date","yyyy/M/d"},
                   {"list",false},{"sort","Name"},{"extensions",base["filemanager"].toObject()["showExtensions"].toBool(true)}};
-    m_saved = m_defaults;
+#ifdef XOS_SESSION_APPEARANCE
+    m_defaults["scheme"]="Midnight";
+#endif
 #ifdef __XOS__
     m_path = profile + "/.config/Mobius/preferences.json";
 #else
     Q_UNUSED(profile);
     m_path = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)+"/preferences.json";
 #endif
-    QFile file(m_path);
-    if (file.open(QIODevice::ReadOnly)) {
-        const auto data = QJsonDocument::fromJson(file.readAll()).object();
-        m_readOnly = data["version"].toInt() > 1;
-        if (data["version"].toInt() == 1) {
-            for (const auto &key : m_defaults.keys()) {
-                const auto v = data.value(key);
-                const auto media=v.toObject();
-                if (key=="wallpaper" && (media["type"]=="image" || media["type"]=="video")
-                    && QFileInfo(media["path"].toString()).isAbsolute()) m_saved[key]=media;
-                if ((m_defaults[key].isBool() && v.isBool()) || choices.value(key).contains(v.toString()))
-                    m_saved[key] = v;
-            }
-        }
-    }
+    const auto loaded = mobius::preferences::load(m_path, m_defaults);
+    m_saved = loaded.values;
+    m_legacy = loaded.legacy;
+    m_warning = loaded.error;
+    m_readOnly = !m_warning.isEmpty();
+#ifdef XOS_SESSION_APPEARANCE
+    std::printf("[mobius-settings] load scheme=%s legacy=%d readonly=%d\n",
+                qPrintable(m_saved["scheme"].toString()), int(m_legacy), int(m_readOnly));
+#endif
     m_icon = new QLabel(this); m_title = new QLabel("Setting",this);
     for (auto *label : {m_icon,m_title}) label->setAttribute(Qt::WA_TransparentForMouseEvents);
     m_title->setStyleSheet("color:#585858;background:transparent");
@@ -410,7 +423,9 @@ SettingWindow::SettingWindow(const QString &configPath, QWidget *desktop, const 
     connect(m_search,&QLineEdit::textChanged,this,&SettingWindow::search);
     const auto source=m_saved["wallpaper"].toObject();
     if (!source.isEmpty()) chooseBackground(source["path"].toString(),source["type"]=="video");
-    resize(qRound(900*desktopScale()),qRound(650*desktopScale())); sidebar->setCurrentRow(0); layoutShell(); hide();
+    const int desired_width = qRound(900*desktopScale());
+    resize(desktop ? qMin(desired_width,desktop->width()-8) : desired_width,qRound(650*desktopScale()));
+    sidebar->setCurrentRow(0); layoutShell(); hide();
 }
 
 QString SettingWindow::clockFormat(const QJsonObject &v)
@@ -433,29 +448,57 @@ QPixmap SettingWindow::wallpaper(const QJsonObject &v) const
     return image;
 }
 
+bool SettingWindow::save_error(const QString &message, bool uncertain)
+{
+    if (uncertain) m_readOnly = true;
+    m_warning = message;
+    if (auto *label=m_scroll->findChild<QLabel *>("PreferencesWarning")) {
+        label->setText(message);
+        label->setVisible(!message.isEmpty());
+    }
+    if (m_readOnly) {
+        for (auto *control:m_scroll->findChildren<QWidget *>())
+            if (control->property("preferenceEditor").toBool()) control->setEnabled(false);
+    }
+    return false;
+}
+
 bool SettingWindow::save(const QString &key, const QJsonValue &value)
 {
     if (m_readOnly) return false;
-    if (m_saved.value(key)==value) return true;
+    if (!m_legacy && m_saved.value(key)==value) return true;
     auto data=m_saved;
     data[key]=value;
-    data["version"]=1;
-    const QByteArray bytes=QJsonDocument(data).toJson();
-    if (!QDir().mkpath(QFileInfo(m_path).absolutePath())) return false;
+    const auto bytes=mobius::preferences::encode(data);
+    if (bytes.isEmpty() || !mobius::preferences::decode(bytes,m_defaults).error.isEmpty())
+        return save_error("Cannot save this preference. The previous value is still active.");
+    if (!QDir().mkpath(QFileInfo(m_path).absolutePath()))
+        return save_error("Cannot create the settings folder. Check access and try again.");
 #ifdef __XOS__
     const auto result = xos_editor::save(m_path, bytes);
     if (!result.saved) {
-        if (result.unknown) m_readOnly = true;
-        return false;
+        return result.unknown
+            ? save_error("Save outcome unknown. Sign in again to check settings. Read only.",true)
+            : save_error("Could not save. The previous value is still active.");
     }
 #else
     QSaveFile out(m_path);
     if (!out.open(QIODevice::WriteOnly)
-        || out.write(bytes)!=bytes.size() || !out.commit()) return false;
+        || out.write(bytes)!=bytes.size() || !out.commit())
+        return save_error("Could not save. The previous value is still active.");
 #endif
 
     // Publish only committed values. Keep the current page, focus and scroll offset intact.
     m_saved[key]=value;
+    m_legacy=false;
+    if (!m_warning.isEmpty()) save_error({});
+#ifdef XOS_SESSION_APPEARANCE
+    if (key=="scheme") {
+        std::printf("[mobius-settings] saved scheme=%s bytes=%lld\n",qPrintable(value.toString()),
+                    static_cast<long long>(bytes.size()));
+        supplyStatus("appearance",value.toString()+" saved.");
+    }
+#endif
     if (m_preview) {
         m_preview->image=wallpaper(m_saved); m_preview->values=m_saved; m_preview->update();
     }
@@ -546,6 +589,7 @@ void SettingWindow::showPage()
             if (options.isEmpty()) options=choices.value(key);
             auto *combo=new SettingCombo(desktopScale());
             combo->setObjectName(key); combo->setAccessibleName(name);
+            combo->setProperty("preferenceEditor",true);
             combo->setEnabled(!m_readOnly); combo->addItems(options); line->addWidget(combo);
             const auto current=[this,key,binary,combo]{
                 return binary ? int(m_saved[key].toBool()) : combo->findText(m_saved[key].toString());
@@ -563,6 +607,31 @@ void SettingWindow::showPage()
             m_preview->folder=settingIcon(m_root+"/icon/filemanager/folder.svg");
             m_preview->image=wallpaper(m_saved); m_preview->values=m_saved;
             box->addWidget(m_preview);
+#ifdef XOS_SESSION_APPEARANCE
+            auto *buttons=new QHBoxLayout; buttons->setSpacing(px(8)); box->addLayout(buttons);
+            for (const auto &name:choices.value("scheme")) {
+                auto *button=new QPushButton(name,group);
+                button->setObjectName("Scheme_"+name);
+                button->setProperty("preferenceEditor",true);
+                button->setEnabled(!m_readOnly); button->setCheckable(true);
+                button->setChecked(m_saved["scheme"]==name);
+                button->setCursor(Qt::PointingHandCursor);
+                button->setMinimumHeight(px(36));
+                button->setStyleSheet(QStringLiteral(
+                    "QPushButton{background:%1;color:%2;border:2px solid %3;font-weight:600;}"
+                    "QPushButton:hover{border-color:#739be6;} QPushButton:checked{border-color:#1868d8;}"
+                    "QPushButton:focus{border-color:#7d53bf;} QPushButton:disabled{color:#8896a8;}")
+                    .arg(name=="Midnight"?"#17243b":"#f2f7ff",name=="Midnight"?"#f0f6ff":"#203555",
+                         name=="Midnight"?"#17243b":"#d7e0ee"));
+                buttons->addWidget(button,1);
+                connect(button,&QPushButton::clicked,this,[this,name,group]{
+                    save("scheme",name);
+                    for (const auto &item:choices.value("scheme"))
+                        if (auto *other=group->findChild<QPushButton *>("Scheme_"+item))
+                            other->setChecked(m_saved["scheme"]==item);
+                });
+            }
+#endif
         } else if (id=="wallpaper") {
             if (!m_backgroundPage) {
                 box->setContentsMargins(0,0,0,0);
@@ -580,6 +649,7 @@ void SettingWindow::showPage()
                 auto *current=label("",14); current->setObjectName("CurrentBackground"); box->addWidget(current);
                 auto *preset=new SettingCombo(desktopScale()); preset->setObjectName("BackgroundPreset");
                 preset->setAccessibleName("Built-in backgrounds"); preset->setEnabled(!m_readOnly);
+                preset->setProperty("preferenceEditor",true);
                 preset->addItems(choices["wallpaper"]); preset->setPlaceholderText("Choose preset");
                 preset->setCurrentIndex(preset->findText(m_saved["wallpaper"].toString()));
                 row("Built-in backgrounds")->addWidget(preset);
@@ -595,6 +665,7 @@ void SettingWindow::showPage()
 #else
                     pick->setEnabled(!m_readOnly);
 #endif
+                    pick->setProperty("preferenceEditor",true);
                     pick->setFixedSize(px(174),px(34)); pick->setCursor(Qt::PointingHandCursor);
                     row(video?"Video background":"Picture background")->addWidget(pick);
                     connect(pick,&QPushButton::clicked,this,[this,video]{
@@ -644,7 +715,13 @@ void SettingWindow::showPage()
     stack->addStretch(); m_scroll->setWidget(body); body->setAutoFillBackground(false);
     m_scroll->verticalScrollBar()->setValue(0);
     if (m_backgroundPage) updateBackgroundLabel(m_mediaError);
-    if (m_readOnly && !blank) stack->insertWidget(1,label("Preferences use a newer format. Read only.",14));
+    if (!blank) {
+        auto *warning=label(m_warning,14,true);
+        warning->setObjectName("PreferencesWarning");
+        warning->setStyleSheet("color:#903b22;");
+        stack->insertWidget(1,warning);
+        warning->setVisible(!m_warning.isEmpty());
+    }
     for (const auto &id:requests) emit pageRequested(id);
 }
 
@@ -652,7 +729,7 @@ void SettingWindow::layoutShell()
 {
     if (!m_scroll) return;
     const qreal s=desktopScale(); const auto px=[s](int n){return qRound(n*s);};
-    setMinimumSize(px(760),px(400));
+    setMinimumSize(parentWidget()?qMin(px(760),parentWidget()->width()-8):px(760),px(400));
     const int split=px(250);
     QFont f=font(); f.setPixelSize(px(16)); m_title->setFont(f); m_search->setFont(f);
     f.setPixelSize(px(14)); m_scroll->setFont(f);
@@ -741,7 +818,9 @@ void SettingWindow::applyBackground(const QJsonValue &source,const QPixmap &imag
 {
     const auto previous=m_media;
     m_media=image;
-    if (!save("wallpaper",source)) {
+    // Loading a saved image (including the first frame of a video) is not an
+    // explicit preference change. A legacy file must survive that first paint.
+    if (m_saved.value("wallpaper")!=source && !save("wallpaper",source)) {
         m_media=previous; stopVideo(m_pending);
         updateBackgroundLabel("Could not save the background."); return;
     }

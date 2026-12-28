@@ -88,6 +88,7 @@ class panel : public QWidget {
     QImage cached;
     qreal radius;
     bool reading;
+    bool light_page = false;
 protected:
     void resizeEvent(QResizeEvent *e) override {QWidget::resizeEvent(e);cached={};}
     void paintEvent(QPaintEvent *) override {
@@ -96,18 +97,21 @@ protected:
         p.save();p.setClipPath(path);
         if(!reading){if(cached.size()!=size())cached=canvas->glass(this);p.drawImage(0,0,cached);}
         QLinearGradient fill(0,0,width(),height());
-        fill.setColorAt(0,reading?QColor(19,27,47,249):QColor(127,159,203,58));
-        fill.setColorAt(1,reading?QColor(16,23,42,251):QColor(47,63,107,100));p.fillRect(rect(),fill);
+        fill.setColorAt(0,light_page?QColor(251,253,255,252):reading?QColor(19,27,47,249):QColor(127,159,203,58));
+        fill.setColorAt(1,light_page?QColor(231,241,252,252):reading?QColor(16,23,42,251):QColor(47,63,107,100));
+        p.fillRect(rect(),fill);
         QLinearGradient sheen(0,0,0,44);sheen.setColorAt(0,QColor(230,247,255,reading?8:25));sheen.setColorAt(1,Qt::transparent);p.fillRect(rect(),sheen);p.restore();
         QLinearGradient edge(0,0,width(),height());edge.setColorAt(0,QColor(217,242,255,100));edge.setColorAt(.45,QColor(176,194,237,30));edge.setColorAt(1,QColor(122,215,214,85));p.setPen(QPen(edge,1));p.drawPath(path);
     }
 public:
     panel(aurora::canvas *c,qreal r,bool content=false):QWidget(c),canvas(c),radius(r),reading(content){setAttribute(Qt::WA_StyledBackground,false);}
+    void set_light_page(bool value) { light_page = reading && value; update(); }
 };
 class button final : public QPushButton {
     QTimer transition;
     qreal glow=0,target=0;
     bool primary;
+    bool light_page=false;
     bool reduced=false;
     void aim(qreal v){target=v;if(reduced){glow=v;update();}else transition.start();}
 protected:
@@ -120,11 +124,12 @@ protected:
         if(!isEnabled())p.setOpacity(.45);
         QLinearGradient fill(0,0,0,height());
         if(primary){fill.setColorAt(0,QColor(116,177,255));fill.setColorAt(.52,QColor(86,112,229));fill.setColorAt(1,QColor(117,95,194));}
+        else if(light_page){fill.setColorAt(0,QColor(215,229,246));fill.setColorAt(1,QColor(180,205,233));}
         else{fill.setColorAt(0,QColor(179,206,245,25+int(glow*30)));fill.setColorAt(1,QColor(84,105,164,40+int(glow*35)));}
         p.fillPath(path,fill);p.setPen(QColor(205,225,255,primary?170:45+int(glow*60)));p.drawPath(path);
         if(isDown())p.fillPath(path,QColor(4,11,33,55));
         if(hasFocus()){p.setPen(QPen(QColor(151,214,255,200),1));p.drawPath(corner(r.adjusted(2,2,-2,-2),12));}
-        p.setPen(QColor(239,244,255));p.drawText(rect(),Qt::AlignCenter,text());p.end();
+        p.setPen(light_page&&!primary?QColor(20,45,70):QColor(239,244,255));p.drawText(rect(),Qt::AlignCenter,text());p.end();
         const auto ns=timer.nsecsElapsed();if(ns>35000000 && !reduced){reduced=true;transition.stop();glow=target;std::printf("AURORA_REDUCED_MOTION paint_ns=%lld\n",(long long)ns);}
     }
 public:
@@ -132,6 +137,7 @@ public:
         setMinimumHeight(34);setCursor(Qt::PointingHandCursor);transition.setInterval(33);
         connect(&transition,&QTimer::timeout,this,[this]{const auto d=target-glow;if(qAbs(d)<.05){glow=target;transition.stop();}else glow+=d*.45;update();});
     }
+    void set_light_page(bool value) { light_page=value; update(); }
 };
 class brand final : public QWidget {
 protected:

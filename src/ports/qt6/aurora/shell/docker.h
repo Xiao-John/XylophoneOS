@@ -36,6 +36,7 @@ public:
     /** Enable bottom-edge reveal and delayed slide-out behavior. */
     void setAutoHideEnabled(bool enabled);
     bool autoHideEnabled() const { return m_autoHideEnabled; }
+    void set_daybreak(bool daybreak);
 
 signals:
     void expansionRequested();
@@ -50,6 +51,8 @@ private:
     void updateGeometryFromBackground(bool animate = false, QToolButton *newButton = nullptr);
     QToolButton *createButton(const QString &name, const QString &iconPath);
     void updateNameLabelAppearance();
+    bool dark_mode() const;
+    Qt::ColorScheme m_scheme = Qt::ColorScheme::Unknown;
     void showNameLabel(QToolButton *button);
     void hideNameLabel();
     void updateDockPosition();

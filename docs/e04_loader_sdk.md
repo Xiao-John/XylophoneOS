@@ -649,6 +649,13 @@ sys65=display控制/认证channel/等待，sys66=服务角色对已接收request
 绝对期限。切焦点、下一次按下、输入丢失或到期后须重新取得事件。源应用退出
 保留已提交文本，桌面退出即清空。详见[传输与资格](contracts/mobius_clipboard.md)。
 
+## MU6 会话外观
+
+Interactium 原生客户端同时协商 bit3 和 bit5。具有 bit1 的桌面用自己的桌面
+窗口调用 `publish_appearance`。同一启动者的应用对自己的窗口调用
+`input_appearance`，一次收到焦点、至多一条输入和最新配色快照。零代次表示
+当前没有可用配色，旧版 `input_state` 保留 56 字节回复。见[设置契约](contracts/mobius_appearance.md)。
+
 ## N2 原生网络服务 SDK（2026-11-25）
 
 普通/线程SDK均导出`xos/net_service_abi.hpp`和`xos/net_service_client.hpp`。

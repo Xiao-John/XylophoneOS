@@ -35,9 +35,9 @@ int main() {
     service model(pool);
     admission_table grants;
     peer shell(model, grants, 2, 11, client_role::desktop, known_capabilities,
-               capability_shell_windows | capability_close_event | capability_input_state);
+               capability_shell_windows | capability_close_event | capability_input_state | capability_appearance);
     peer app(model, grants, 2, 12, client_role::application, known_capabilities,
-             capability_close_event | capability_input_state);
+             capability_close_event | capability_input_state | capability_appearance);
     peer other(model, grants, 2, 13, client_role::application, 0, 0);
     peer foreign(model, grants, 3, 14, client_role::application, capability_shell_windows, 0);
     const auto desktop = shell.create(window_role::desktop);

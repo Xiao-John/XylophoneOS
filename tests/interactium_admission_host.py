@@ -41,7 +41,7 @@ def main():
     tests = ('interactium_admission_test', 'interactium_control_test',
              'interactium_model_test', 'interactium_transport_test',
              'interactium_demo_host_test', 'interactium_file_drag_test', 'interactium_shell_windows_test',
-             'interactium_clipboard_test', 'mobius_multiwindow_host')
+             'interactium_clipboard_test', 'interactium_appearance_test', 'mobius_multiwindow_host')
     sources = {'tests/interactium_admission_host.py'}
     source_hashes = {name: digest(ROOT / name) for name in sources}
     report = {'status': 'failed', 'scope': 'host production state machines and ownership model',

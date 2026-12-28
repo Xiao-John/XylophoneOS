@@ -305,20 +305,32 @@ public:
             return fail(process_error_invalid);
         return 0;
     }
-    i64 input_state(u64 object, input_state_reply& state, u64 deadline) {
-        if (!(capabilities_ & capability_input_state)) return -4;
+    i64 publish_appearance(u64 object, appearance_scheme scheme, u64 deadline) {
+        if (!(capabilities_ & capability_appearance)) return -4;
+        const appearance_payload value{scheme, 0};
+        if (!object || !valid_appearance(value)) return process_error_invalid;
+        const auto rc = status(message_type::publish_appearance, object, &value, sizeof(value), deadline);
+        return rc > 0 ? fail(process_error_invalid) : rc;
+    }
+private:
+    i64 poll_state(u64 object, input_state_reply& state, appearance_snapshot* appearance, u64 deadline) {
+        if (!(capabilities_ & capability_input_state) ||
+            (appearance && !(capabilities_ & capability_appearance))) return -4;
+        const auto op = appearance ? message_type::input_appearance : message_type::input_state;
+        const u32 expected = appearance ? sizeof(input_appearance_reply) : sizeof(input_state_reply);
         wire_header reply{};
-        input_state_reply value{};
+        input_appearance_reply packet{};
+        const auto& value = packet.input;
         u32 bytes = 0;
-        const auto result = exchange(message_type::input_state, object, nullptr, 0, nullptr, 0,
-                                     reply, &value, sizeof(value), bytes, deadline);
+        const auto result = exchange(op, object, nullptr, 0, nullptr, 0,
+                                     reply, &packet, expected, bytes, deadline);
         if (result) return result;
         if (reply.type == message_type::ack && bytes == sizeof(status_payload)) {
             status_payload status{};
             copy(&status, &value, sizeof(status));
             return status.result < 0 ? status.result : fail(process_error_invalid);
         }
-        if (reply.type != message_type::input_state || bytes != sizeof(value) || value.reserved ||
+        if (reply.type != op || bytes != expected || value.reserved ||
             (value.flags & ~(input_focused | input_present))) return fail(process_error_invalid);
         if (value.flags & input_present) {
             if (!value.event.input_sequence || value.event.kind < input_kind::key_press ||
@@ -330,8 +342,22 @@ public:
             for (u32 i = 0; i < sizeof(value.event); ++i)
                 if (empty[i]) return fail(process_error_invalid);
         }
+        if (appearance) {
+            const auto& snapshot = packet.appearance;
+            if (!valid_appearance(snapshot.value) ||
+                (!snapshot.revision && snapshot.value.scheme != appearance_scheme::midnight))
+                return fail(process_error_invalid);
+            *appearance = snapshot;
+        }
         state = value;
         return 0;
+    }
+public:
+    i64 input_state(u64 object, input_state_reply& state, u64 deadline) {
+        return poll_state(object, state, nullptr, deadline);
+    }
+    i64 input_appearance(u64 object, input_appearance_reply& reply, u64 deadline) {
+        return poll_state(object, reply.input, &reply.appearance, deadline);
     }
     i64 input(u64 object, input_payload& event, u64 deadline) {
         wire_header reply{}; u8 body[sizeof(input_payload)]{}; u32 bytes = 0;

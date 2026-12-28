@@ -89,6 +89,8 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         if (!(shared_ && shared_->enabled())) granted &= ~capability_shared_tiles;
         if (!service_->has_clipboard() || !admission_ || !admission_->valid(ticket_))
             granted &= ~capability_text_clipboard;
+        if (!(granted & capability_input_state) || !admission_ || !admission_->valid(ticket_))
+            granted &= ~capability_appearance;
         if ((granted & capability_shell_windows) && (!admission_ || !admission_->desktop(ticket_, owner_)))
             granted &= ~capability_shell_windows;
         const auto session = service_->connect(owner_, launch_activation_, granted, admission_, ticket_);
@@ -119,6 +121,16 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
     i64 result = static_cast<i64>(dispatch_result::malformed);
     window_id object{header.object};
     switch (header.type) {
+    case message_type::publish_appearance: {
+        if (!(capabilities_ & capability_appearance)) { result = i64(dispatch_result::unsupported); break; }
+        if (!object.valid() || !payload_is<appearance_payload>(header, request_size)) break;
+        if (response_capacity < sizeof(wire_header) + sizeof(status_payload))
+            return static_cast<i32>(dispatch_result::resources);
+        appearance_payload value{};
+        copy_bytes(&value, payload, sizeof(value));
+        result = service_->publish_appearance(session_, object, value);
+        break;
+    }
     case message_type::clipboard_write:
     case message_type::clipboard_read: {
         if (!(capabilities_ & capability_text_clipboard)) {
@@ -236,23 +248,28 @@ i32 protocol_dispatcher::dispatch(const u8* request, u32 request_size, u8* respo
         if (!object.valid() || !empty_payload(header, request_size)) break;
         result = service_->focus_window(session_, object) ? 0 : static_cast<i64>(dispatch_result::denied);
         break;
+    case message_type::input_appearance:
     case message_type::input_state:
     case message_type::input: {
         if (!object.valid() || !empty_payload(header, request_size)) break;
         const auto* window = service_->get_window(object);
         if (!window || window->owner != owner_) { result = static_cast<i64>(dispatch_result::denied); break; }
-        if (header.type == message_type::input_state) {
-            if (!(capabilities_ & capability_input_state)) {
+        if (header.type != message_type::input) {
+            const bool appearance = header.type == message_type::input_appearance;
+            if (!(capabilities_ & capability_input_state) || (appearance && !(capabilities_ & capability_appearance))) {
                 result = static_cast<i64>(dispatch_result::unsupported);
                 break;
             }
-            if (response_capacity < sizeof(wire_header) + sizeof(input_state_reply))
+            const u32 bytes = appearance ? sizeof(input_appearance_reply) : sizeof(input_state_reply);
+            if (response_capacity < sizeof(wire_header) + bytes)
                 return static_cast<i32>(dispatch_result::resources);
-            input_state_reply state{};
+            input_appearance_reply packet{};
+            auto& state = packet.input;
+            if (appearance) packet.appearance = service_->appearance_for(session_);
             if (window->focused) state.flags |= input_focused;
             if (service_->take_input(session_, object, state.event)) state.flags |= input_present;
             last_sequence_ = header.sequence;
-            return write_reply(header, message_type::input_state, object, 0, &state, sizeof(state),
+            return write_reply(header, header.type, object, 0, &packet, bytes,
                                response, response_capacity, response_size);
         }
         if (response_capacity < sizeof(wire_header) + sizeof(input_payload))

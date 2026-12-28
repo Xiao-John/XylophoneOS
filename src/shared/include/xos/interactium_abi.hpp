@@ -15,8 +15,10 @@ inline constexpr u32 capability_shell_windows = 1u << 1;
 inline constexpr u32 capability_close_event = 1u << 2;
 inline constexpr u32 capability_input_state = 1u << 3;
 inline constexpr u32 capability_text_clipboard = 1u << 4;
+inline constexpr u32 capability_appearance = 1u << 5;
 inline constexpr u32 known_capabilities = capability_shared_tiles | capability_shell_windows |
-                                          capability_close_event | capability_input_state | capability_text_clipboard;
+                                          capability_close_event | capability_input_state |
+                                          capability_text_clipboard | capability_appearance;
 inline constexpr u32 shared_buffer_bytes = 65536;
 
 enum class message_type : u32 {
@@ -48,6 +50,8 @@ enum class message_type : u32 {
     input_state = 27,
     clipboard_write = 28,
     clipboard_read = 29,
+    publish_appearance = 30,
+    input_appearance = 31,
 };
 
 enum class cursor_shape : u32 {
@@ -186,6 +190,17 @@ struct input_state_reply {
     input_payload event;
 };
 static_assert(sizeof(input_state_reply) == 56);
+
+enum class appearance_scheme : u32 { midnight = 0, daybreak = 1 };
+struct appearance_payload { appearance_scheme scheme; u32 reserved; };
+struct appearance_snapshot { u64 revision; appearance_payload value; };
+struct input_appearance_reply { input_state_reply input; appearance_snapshot appearance; };
+inline constexpr bool valid_appearance(const appearance_payload& value) {
+    return !value.reserved && (value.scheme == appearance_scheme::midnight ||
+                               value.scheme == appearance_scheme::daybreak);
+}
+static_assert(sizeof(appearance_payload) == 8 && sizeof(appearance_snapshot) == 16);
+static_assert(sizeof(input_appearance_reply) == 72);
 
 inline constexpr u32 clipboard_limit = 1u << 20;
 struct clipboard_part {

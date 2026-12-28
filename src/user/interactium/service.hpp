@@ -75,6 +75,12 @@ class service {
     };
     session sessions_[max_sessions]{};
     u64 next_session_ = 1;
+    struct appearance_publication {
+        session_token publisher;
+        window_id window;
+        appearance_snapshot snapshot;
+    } appearance_{};
+    u64 next_appearance_revision_ = 1;
     clipboard_storage* clipboard_ = nullptr;
     u32 published_slot_ = 0, published_length_ = 0;
     session_token clipboard_desktop_{};
@@ -162,6 +168,8 @@ public:
 
     void attach_clipboard(clipboard_storage& storage) { clipboard_ = &storage; clear_clipboard(); }
     bool has_clipboard() const { return clipboard_ != nullptr; }
+    i64 publish_appearance(session_token token, window_id id, const appearance_payload& value);
+    appearance_snapshot appearance_for(session_token token) const;
     void advance_clock(u64 now);
     i64 write_clipboard(session_token token, window_id id, const clipboard_part& part, const u8* bytes, u32 length);
     i64 read_clipboard(session_token token, window_id id, const clipboard_part& request,

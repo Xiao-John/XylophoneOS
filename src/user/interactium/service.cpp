@@ -114,6 +114,7 @@ bool service::disconnect(session_token token) {
     auto* item = find(token);
     if (!item) return false;
     if (clipboard_desktop_.value == token.value) clear_clipboard();
+    if (appearance_.publisher.value == token.value) appearance_ = {};
     if (transfer_.client.value == token.value || transfer_.desktop.value == token.value) transfer_ = {};
     for (u32 i = 0; i < window_table_capacity; ++i) {
         const auto* window = manager_.at(i);
@@ -465,6 +466,28 @@ i64 service::complete_file_drop(session_token token,window_id target,u64 serial,
     const auto* owner_session=find(token);const auto* w=manager_.get(target);
     if(!owner_session||!w||w->owner!=owner_session->owner||drag_.target!=target||!drag_.delivered||drag_.drop.serial!=serial||drag_.result!=1)return -2;
     drag_.result=result==0?2:-1;return 0;
+}
+
+i64 service::publish_appearance(session_token token, window_id id, const appearance_payload& value) {
+    const auto* shell = find(token);
+    const auto* window = manager_.get(id);
+    if (!shell || !window || window->owner != shell->owner || window->role != window_role::desktop ||
+        !(shell->capabilities & capability_appearance) || !(shell->capabilities & capability_shell_windows) ||
+        !shell->admission || !shell->admission->desktop(shell->ticket, shell->owner)) return -2;
+    if (!valid_appearance(value)) return -1;
+    if (appearance_.publisher.value == token.value && appearance_.window == id &&
+        appearance_.snapshot.value.scheme == value.scheme) return 0;
+    if (!next_appearance_revision_) return -5;
+    appearance_ = {token, id, {next_appearance_revision_++, value}};
+    return 0;
+}
+
+appearance_snapshot service::appearance_for(session_token token) const {
+    if (!appearance_.publisher.value) return {};
+    const auto* app = find(token);
+    if (!app || !(app->capabilities & capability_appearance) ||
+        managed_application(appearance_.publisher, app->owner, app->ticket.generation) != app) return {};
+    return appearance_.snapshot;
 }
 
 void service::clear_clipboard() {
@@ -819,6 +842,7 @@ void service::reset_window_state(window_id id) {
 // entries are kept so a later release is dropped instead of falling through
 // to the window that inherited focus.
 void service::release_window(window_id id, u32 slot) {
+    if (appearance_.window == id) appearance_ = {};
     if (drag_.source == id || drag_.target == id) drag_ = {};
     if (pointer_target_ == id) pointer_target_ = {};
     if (pointer_capture_ == id) {

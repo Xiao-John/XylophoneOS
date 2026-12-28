@@ -334,7 +334,13 @@ public:
             request(Pending::Quit);
         });
         connect(path,&QLineEdit::returnPressed,this,open_path);
-        connect(text,&QPlainTextEdit::textChanged,this,[this]{if(!loading){message("Modified — not saved");std::printf("EDITOR_CHANGE characters=%d\n",text->document()->characterCount()-1);}});
+        connect(text,&QPlainTextEdit::textChanged,this,[this]{
+            // IME preedit and layout changes can repaint a clean document.
+            // Report changes only once Qt has recorded an actual edit.
+            if (loading || !text->document()->isModified()) return;
+            if (!uncertain && pending==Pending::None) message("Modified — not saved");
+            std::printf("EDITOR_CHANGE characters=%d\n",text->document()->characterCount()-1);
+        });
         connect(text,&QPlainTextEdit::selectionChanged,this,[this]{std::printf("EDITOR_SELECTION start=%d end=%d\n",text->textCursor().selectionStart(),text->textCursor().selectionEnd());});
         if(ssg_probe){scene=std::make_unique<aurora::qt_scene>(this);scene->host_allow_observation(true);
             shortcut(QKeySequence(Qt::CTRL|Qt::Key_I),[this]{dump_scene();});}

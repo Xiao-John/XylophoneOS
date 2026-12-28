@@ -1,0 +1,384 @@
+=== 中间版窄预算原始失败 ===
+xsh> exec-driver /launcher.elf /good.elf
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004a2000
+[loader] started pid=10 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=10
+[process] event=started pid=11 parent=10
+[process] pid=11 address_space=0x00000000004e8000
+[process] event=wait_blocked parent=10 child=11
+hello from file
+[task] event=reclaimed pid=11 pages=44
+VERIFIED_IO digest_reads=35 digest_bytes=131075 followup_reads=0
+VERIFIED_SINGLE_PASS accepted
+[task] event=reclaimed pid=10 pages=65
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129436 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=3480000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535433216/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf /altered.elf
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x00000000004a2000
+[loader] started pid=12 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=12
+VERIFIED_IO digest_reads=35 digest_bytes=131075 followup_reads=0
+VERIFIED_SINGLE_PASS denied
+[task] event=reclaimed pid=12 pages=65
+[wait] pid=12 kind=exited code=0
+xsh> stats
+[resources] free=129436 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=3980000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535433216/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf budget
+[process] event=started pid=13 parent=7
+[process] pid=13 address_space=0x00000000004a2000
+[loader] started pid=13 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=13
+[process] event=started pid=14 parent=13
+[process] pid=14 address_space=0x00000000004ef000
+[process] event=wait_blocked parent=13 child=14
+[task] event=reclaimed pid=15 pages=21
+VERIFIED_LAUNCH_ERROR -5
+[task] event=reclaimed pid=14 pages=65
+[task] event=reclaimed pid=13 pages=65
+[wait] pid=13 kind=exited code=13
+xsh>
+
+=== 1 核小 ===
+xsh> exec-driver /launcher.elf /good.elf
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004a2000
+[loader] started pid=10 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=10
+[process] event=started pid=11 parent=10
+[process] pid=11 address_space=0x00000000004e8000
+[process] event=wait_blocked parent=10 child=11
+hello from file
+[task] event=reclaimed pid=11 pages=44
+VERIFIED_IO digest_reads=35 digest_bytes=131075 followup_reads=0
+VERIFIED_SINGLE_PASS accepted
+[task] event=reclaimed pid=10 pages=65
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129436 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=3350000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535433216/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf /altered.elf
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x00000000004a2000
+[loader] started pid=12 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=12
+VERIFIED_IO digest_reads=35 digest_bytes=131075 followup_reads=0
+VERIFIED_SINGLE_PASS denied
+[task] event=reclaimed pid=12 pages=65
+[wait] pid=12 kind=exited code=0
+xsh> stats
+[resources] free=129436 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=3830000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535433216/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf budget
+[process] event=started pid=13 parent=7
+[process] pid=13 address_space=0x00000000004a2000
+[loader] started pid=13 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=13
+[process] event=started pid=14 parent=13
+[process] pid=14 address_space=0x00000000004ef000
+[process] event=wait_blocked parent=13 child=14
+[process] event=started pid=15 parent=14
+[process] pid=15 address_space=0x00000000006e9000
+hello from file
+[task] event=reclaimed pid=15 pages=44
+VERIFIED_IO digest_reads=35 digest_bytes=131075 followup_reads=4
+VERIFIED_STREAM budget
+[task] event=reclaimed pid=14 pages=65
+[task] event=reclaimed pid=13 pages=65
+[wait] pid=13 kind=exited code=0
+xsh> stats
+[resources] free=129436 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=4410000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535433216/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh>
+
+=== 4 核小 ===
+xsh> exec-driver /launcher.elf /good.elf
+[sched] event=migrate pid=7 from=0 to=1
+[sched] event=migrate pid=7 from=1 to=2
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004a2000
+[sched] event=migrate pid=10 from=1 to=0
+[loader] started pid=10 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=10
+[process] event=started pid=11 parent=10
+[process] pid=11 address_space=0x00000000004e8000
+[process] event=wait_blocked parent=10 child=11
+hello from file
+[task] event=reclaimed pid=11 pages=44
+VERIFIED_IO digest_reads=35 digest_bytes=131075 followup_reads=0
+VERIFIED_SINGLE_PASS accepted
+[sched] event=migrate pid=7 from=2 to=0
+[task] event=reclaimed pid=10 pages=65
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129435 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=2100000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535433216/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf /altered.elf
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x00000000004a2000
+[loader] started pid=12 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=12
+VERIFIED_IO digest_reads=35 digest_bytes=131075 followup_reads=0
+VERIFIED_SINGLE_PASS denied
+[task] event=reclaimed pid=12 pages=65
+[wait] pid=12 kind=exited code=0
+xsh> stats
+[resources] free=129435 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=2850000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535433216/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf budget
+[sched] event=migrate pid=7 from=0 to=1
+[process] event=started pid=13 parent=7
+[process] pid=13 address_space=0x00000000004a2000
+[loader] started pid=13 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=13
+[sched] event=migrate pid=13 from=0 to=1
+[sched] event=migrate pid=13 from=1 to=0
+[process] event=started pid=14 parent=13
+[process] pid=14 address_space=0x00000000004ef000
+[process] event=wait_blocked parent=13 child=14
+[sched] event=migrate pid=14 from=0 to=1
+[sched] event=migrate pid=14 from=1 to=2
+[process] event=started pid=15 parent=14
+[process] pid=15 address_space=0x00000000006ea000
+[process] event=wait_blocked parent=14 child=15
+hello from file
+[task] event=reclaimed pid=15 pages=44
+VERIFIED_IO digest_reads=35 digest_bytes=131075 followup_reads=4
+VERIFIED_STREAM budget
+[sched] event=migrate pid=13 from=0 to=2
+[task] event=reclaimed pid=14 pages=65
+[sched] event=migrate pid=7 from=1 to=2
+[task] event=reclaimed pid=13 pages=65
+[wait] pid=13 kind=exited code=0
+xsh> stats
+[resources] free=129435 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=3870000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=535433216/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh>
+
+=== 1 核大 ===
+xsh> exec-driver /launcher.elf /good.elf
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004a2000
+[loader] started pid=10 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=10
+[process] event=started pid=11 parent=10
+[process] pid=11 address_space=0x00000000004e9000
+[process] event=wait_blocked parent=10 child=11
+hello from file
+[task] event=reclaimed pid=11 pages=44
+VERIFIED_IO digest_reads=4418 digest_bytes=16777219 followup_reads=0
+VERIFIED_SINGLE_PASS accepted
+[task] event=reclaimed pid=10 pages=66
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129436 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=19360000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=502136832/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf /altered.elf
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x00000000004a2000
+[loader] started pid=12 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=12
+VERIFIED_IO digest_reads=4418 digest_bytes=16777219 followup_reads=0
+VERIFIED_SINGLE_PASS denied
+[task] event=reclaimed pid=12 pages=66
+[wait] pid=12 kind=exited code=0
+xsh> stats
+[resources] free=129436 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=37100000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=502136832/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf budget
+[process] event=started pid=13 parent=7
+[process] pid=13 address_space=0x00000000004a2000
+[loader] started pid=13 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=13
+[process] event=started pid=14 parent=13
+[process] pid=14 address_space=0x00000000004f0000
+[process] event=wait_blocked parent=13 child=14
+[process] event=started pid=15 parent=14
+[process] pid=15 address_space=0x00000000006eb000
+[process] event=wait_blocked parent=14 child=15
+hello from file
+[task] event=reclaimed pid=15 pages=44
+VERIFIED_IO digest_reads=4418 digest_bytes=16777219 followup_reads=4
+VERIFIED_STREAM budget
+[task] event=reclaimed pid=14 pages=66
+[task] event=reclaimed pid=13 pages=66
+[wait] pid=13 kind=exited code=0
+xsh> stats
+[resources] free=129436 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=49250000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=502136832/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh>
+
+=== 4 核大，完整重跑 ===
+xsh> exec-driver /launcher.elf /good.elf
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004a2000
+[sched] event=migrate pid=7 from=2 to=1
+[loader] started pid=10 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=10
+[sched] event=migrate pid=10 from=2 to=0
+[sched] event=migrate pid=10 from=0 to=1
+[sched] event=migrate pid=10 from=1 to=2
+[sched] event=migrate pid=10 from=2 to=0
+[sched] event=migrate pid=10 from=0 to=1
+[sched] event=migrate pid=10 from=1 to=2
+[sched] event=migrate pid=10 from=2 to=1
+[sched] event=migrate pid=10 from=1 to=2
+[sched] event=migrate pid=10 from=2 to=1
+[sched] event=migrate pid=10 from=1 to=0
+[sched] event=migrate pid=10 from=0 to=1
+[sched] event=migrate pid=10 from=1 to=2
+[sched] event=migrate pid=10 from=2 to=1
+[sched] event=migrate pid=10 from=1 to=0
+[sched] event=migrate pid=10 from=0 to=1
+[process] event=started pid=11 parent=10
+[process] pid=11 address_space=0x00000000004e9000
+[process] event=wait_blocked parent=10 child=11
+hello from file
+[task] event=reclaimed pid=11 pages=44
+VERIFIED_IO digest_reads=4418 digest_bytes=16777219 followup_reads=0
+VERIFIED_SINGLE_PASS accepted
+[task] event=reclaimed pid=10 pages=66
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129435 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=27770000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=502136832/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf /altered.elf
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x00000000004a2000
+[loader] started pid=12 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=12
+VERIFIED_IO digest_reads=4418 digest_bytes=16777219 followup_reads=0
+VERIFIED_SINGLE_PASS denied
+[task] event=reclaimed pid=12 pages=66
+[wait] pid=12 kind=exited code=0
+xsh> stats
+[resources] free=129435 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=52650000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=502136832/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf budget
+[process] event=started pid=13 parent=7
+[process] pid=13 address_space=0x00000000004a2000
+[loader] started pid=13 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=13
+[process] event=started pid=14 parent=13
+[process] pid=14 address_space=0x00000000004f0000
+[process] event=wait_blocked parent=13 child=14
+[process] event=started pid=15 parent=14
+[process] pid=15 address_space=0x00000000006ec000
+[process] event=wait_blocked parent=14 child=15
+hello from file
+[task] event=reclaimed pid=15 pages=44
+VERIFIED_IO digest_reads=4418 digest_bytes=16777219 followup_reads=4
+VERIFIED_STREAM budget
+[task] event=reclaimed pid=14 pages=66
+[task] event=reclaimed pid=13 pages=66
+[wait] pid=13 kind=exited code=0
+xsh> stats
+[resources] free=129435 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=72720000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=502136832/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh>
+
+=== 4 核大，暂停时中断 ===
+xsh> exec-driver /launcher.elf /good.elf
+[sched] event=migrate pid=7 from=2 to=0
+[process] event=started pid=10 parent=7
+[process] pid=10 address_space=0x00000000004a2000
+[loader] started pid=10 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=10
+[sched] event=migrate pid=10 from=0 to=2
+[sched] event=migrate pid=10 from=2 to=0
+[sched] event=migrate pid=10 from=0 to=3
+[sched] event=migrate pid=10 from=3 to=0
+[sched] event=migrate pid=10 from=0 to=3
+[sched] event=migrate pid=10 from=3 to=0
+[sched] event=migrate pid=10 from=0 to=2
+[sched] event=migrate pid=10 from=2 to=3
+[sched] event=migrate pid=10 from=3 to=0
+[sched] event=migrate pid=10 from=0 to=3
+[sched] event=migrate pid=10 from=3 to=0
+[sched] event=migrate pid=10 from=0 to=3
+[sched] event=migrate pid=10 from=3 to=0
+[sched] event=migrate pid=10 from=0 to=3
+[process] event=started pid=11 parent=10
+[process] pid=11 address_space=0x00000000004e9000
+[process] event=wait_blocked parent=10 child=11
+hello from file
+[task] event=reclaimed pid=11 pages=44
+VERIFIED_IO digest_reads=4418 digest_bytes=16777219 followup_reads=0
+VERIFIED_SINGLE_PASS accepted
+[task] event=reclaimed pid=10 pages=66
+[wait] pid=10 kind=exited code=0
+xsh> stats
+[resources] free=129435 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=52780000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=502136832/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf /altered.elf
+[process] event=started pid=12 parent=7
+[process] pid=12 address_space=0x00000000004a2000
+[loader] started pid=12 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=12
+VERIFIED_IO digest_reads=4418 digest_bytes=16777219 followup_reads=0
+VERIFIED_SINGLE_PASS denied
+[task] event=reclaimed pid=12 pages=66
+[wait] pid=12 kind=exited code=0
+xsh> stats
+[resources] free=129435 tasks=2 completions=0
+xsh> files-resources
+[files-resources] at_ns=96730000000 sessions=1/64 handles=0/16384 descriptions=0/1024 objects=0/256
+[files-resources-detail] closing=0 pinned=0 mounted=1 recovery_failed=0 bytes=502136832/535805952
+[storage] backend=ata counters=unobserved geometry=unobserved
+xsh> exec-driver /launcher.elf budget
+[process] event=started pid=13 parent=7
+[process] pid=13 address_space=0x00000000004a2000
+[loader] started pid=13 file=/launcher.elf
+[process] event=wait_blocked parent=7 child=13
+[process] event=started pid=14 parent=13
+[process] pid=14 address_space=0x00000000004f0000
+[process] event=wait_blocked parent=13 child=14

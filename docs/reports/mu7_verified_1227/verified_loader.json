@@ -1,0 +1,590 @@
+[
+  {
+    "status": "failed",
+    "cpus": 1,
+    "system_build_id": "e080ce3f6cec5f3a",
+    "inputs": {
+      "tests/loader_verified_guest.py": "8b65efa5d2fe71f6973f9962c585ebd7fa744d13e67dd0cabefe38509c70d289",
+      "tests/fixtures/file_semantics/verified_launcher.cpp": "31ee463d773e45e2a257d0effc9c3dec29696cac9891f5481d9ba805beb3e902",
+      "tests/files_read_sweep_guest.py": "47fe4f815a2acc52cf1449b5949902c955eac05956a0bbb21c5fcde4c0381eef"
+    },
+    "system_manifest_sha256": "fe56d29793edf4dd9d7f52522aa1bace61264f8e52f256dab61f8020b379e224",
+    "sdk_manifest_sha256": "5dac447d68fce2a850553af54c9032d73cb0ac38b7c69099ec3a18a76a129dd5",
+    "iso_sha256": "66b20b74517e3a6f904fcd95432ae7bbc5f741cc2c1a61647735b428adabaa00",
+    "launcher_sha256": "035bbc6797e8d7f58d9f3d38cdf20d20943520689d22c295371ac202a4d185af",
+    "good_sha256": "a5035cf3f2e95c8d2690e21977b7f2f2a974b52927f3379cdf378d045b9477ba",
+    "image_bytes": 131075,
+    "altered_sha256": "f4d4636e9439d16180027377c6d3c7687acb24857c628a98d38c05c0f612eb6e",
+    "disk_sha256": "6857fd07c65759726eb56698c4915616fc48b66afb1afa1644de30c94244e5f2",
+    "qemu": "QEMU emulator version 11.1.2",
+    "baseline": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "observations": {
+      "good": {
+        "digest_reads": 35,
+        "digest_bytes": 131075,
+        "followup_reads": 0
+      },
+      "altered": {
+        "digest_reads": 35,
+        "digest_bytes": 131075,
+        "followup_reads": 0
+      }
+    },
+    "after_good": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "after_altered": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "online_cpus": 1,
+    "failure": "limited launcher returned -5 after building the child"
+  },
+  {
+    "status": "passed",
+    "cpus": 1,
+    "system_build_id": "9754b02551e38b28",
+    "inputs": {
+      "tests/loader_verified_guest.py": "8b65efa5d2fe71f6973f9962c585ebd7fa744d13e67dd0cabefe38509c70d289",
+      "tests/fixtures/file_semantics/verified_launcher.cpp": "31ee463d773e45e2a257d0effc9c3dec29696cac9891f5481d9ba805beb3e902",
+      "tests/files_read_sweep_guest.py": "47fe4f815a2acc52cf1449b5949902c955eac05956a0bbb21c5fcde4c0381eef"
+    },
+    "system_manifest_sha256": "ce985bce973b34d17bde8138451f7779d2943bf4654258b3c913123fc6c260dd",
+    "sdk_manifest_sha256": "ea13ee6ca709fcb58ac5741def10d2a3fa9c464b32d5c372f3c4b463f7bb0b52",
+    "iso_sha256": "cb29c5d675433a353740026b6b9969319258a0a1dc9ebd2fa25b892261aca418",
+    "launcher_sha256": "4d8af77dfc25b6f702faa45fe5b1e33db2844377c31eca90ac2c21ff402d1d26",
+    "good_sha256": "a5035cf3f2e95c8d2690e21977b7f2f2a974b52927f3379cdf378d045b9477ba",
+    "image_bytes": 131075,
+    "altered_sha256": "f4d4636e9439d16180027377c6d3c7687acb24857c628a98d38c05c0f612eb6e",
+    "disk_sha256": "de2c84bc17de953e6c014532592456e72aff58e51a0792a536f4d63c2a1bf682",
+    "qemu": "QEMU emulator version 11.1.2",
+    "baseline": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "observations": {
+      "good": {
+        "digest_reads": 35,
+        "digest_bytes": 131075,
+        "followup_reads": 0
+      },
+      "altered": {
+        "digest_reads": 35,
+        "digest_bytes": 131075,
+        "followup_reads": 0
+      },
+      "budget": {
+        "digest_reads": 35,
+        "digest_bytes": 131075,
+        "followup_reads": 4
+      }
+    },
+    "after_good": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "after_altered": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "after_budget": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "online_cpus": 1
+  },
+  {
+    "status": "passed",
+    "cpus": 4,
+    "system_build_id": "9754b02551e38b28",
+    "inputs": {
+      "tests/loader_verified_guest.py": "8b65efa5d2fe71f6973f9962c585ebd7fa744d13e67dd0cabefe38509c70d289",
+      "tests/fixtures/file_semantics/verified_launcher.cpp": "31ee463d773e45e2a257d0effc9c3dec29696cac9891f5481d9ba805beb3e902",
+      "tests/files_read_sweep_guest.py": "47fe4f815a2acc52cf1449b5949902c955eac05956a0bbb21c5fcde4c0381eef"
+    },
+    "system_manifest_sha256": "ce985bce973b34d17bde8138451f7779d2943bf4654258b3c913123fc6c260dd",
+    "sdk_manifest_sha256": "ea13ee6ca709fcb58ac5741def10d2a3fa9c464b32d5c372f3c4b463f7bb0b52",
+    "iso_sha256": "cb29c5d675433a353740026b6b9969319258a0a1dc9ebd2fa25b892261aca418",
+    "launcher_sha256": "4d8af77dfc25b6f702faa45fe5b1e33db2844377c31eca90ac2c21ff402d1d26",
+    "good_sha256": "a5035cf3f2e95c8d2690e21977b7f2f2a974b52927f3379cdf378d045b9477ba",
+    "image_bytes": 131075,
+    "altered_sha256": "f4d4636e9439d16180027377c6d3c7687acb24857c628a98d38c05c0f612eb6e",
+    "disk_sha256": "de2c84bc17de953e6c014532592456e72aff58e51a0792a536f4d63c2a1bf682",
+    "qemu": "QEMU emulator version 11.1.2",
+    "baseline": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "observations": {
+      "good": {
+        "digest_reads": 35,
+        "digest_bytes": 131075,
+        "followup_reads": 0
+      },
+      "altered": {
+        "digest_reads": 35,
+        "digest_bytes": 131075,
+        "followup_reads": 0
+      },
+      "budget": {
+        "digest_reads": 35,
+        "digest_bytes": 131075,
+        "followup_reads": 4
+      }
+    },
+    "after_good": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "after_altered": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "after_budget": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "online_cpus": 4
+  },
+  {
+    "status": "passed",
+    "cpus": 1,
+    "system_build_id": "9754b02551e38b28",
+    "inputs": {
+      "tests/loader_verified_guest.py": "8b65efa5d2fe71f6973f9962c585ebd7fa744d13e67dd0cabefe38509c70d289",
+      "tests/fixtures/file_semantics/verified_launcher.cpp": "31ee463d773e45e2a257d0effc9c3dec29696cac9891f5481d9ba805beb3e902",
+      "tests/files_read_sweep_guest.py": "47fe4f815a2acc52cf1449b5949902c955eac05956a0bbb21c5fcde4c0381eef"
+    },
+    "system_manifest_sha256": "ce985bce973b34d17bde8138451f7779d2943bf4654258b3c913123fc6c260dd",
+    "sdk_manifest_sha256": "ea13ee6ca709fcb58ac5741def10d2a3fa9c464b32d5c372f3c4b463f7bb0b52",
+    "iso_sha256": "cb29c5d675433a353740026b6b9969319258a0a1dc9ebd2fa25b892261aca418",
+    "launcher_sha256": "f00656dd112d5dd402133216d07f02b34e1eab6833bb597134cae96595421525",
+    "good_sha256": "b2c82ce3b126d005ed6724a6f80bffb3a0cc582be7bc9fff198dd17504aaa419",
+    "image_bytes": 16777219,
+    "altered_sha256": "79f8a5f960cd7d932640f09dd186b91cf9d7978003a8c3d4a9057c851437c2cc",
+    "disk_sha256": "cb406de6f7b5af62e814a283fdf344b32170e48969cd2ed3f4f8df91ae5eb4a5",
+    "qemu": "QEMU emulator version 11.1.2",
+    "baseline": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "observations": {
+      "good": {
+        "digest_reads": 4418,
+        "digest_bytes": 16777219,
+        "followup_reads": 0
+      },
+      "altered": {
+        "digest_reads": 4418,
+        "digest_bytes": 16777219,
+        "followup_reads": 0
+      },
+      "budget": {
+        "digest_reads": 4418,
+        "digest_bytes": 16777219,
+        "followup_reads": 4
+      }
+    },
+    "after_good": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "after_altered": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "after_budget": [
+      [
+        129436,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "online_cpus": 1
+  },
+  {
+    "status": "passed",
+    "cpus": 4,
+    "system_build_id": "9754b02551e38b28",
+    "inputs": {
+      "tests/loader_verified_guest.py": "8b65efa5d2fe71f6973f9962c585ebd7fa744d13e67dd0cabefe38509c70d289",
+      "tests/fixtures/file_semantics/verified_launcher.cpp": "31ee463d773e45e2a257d0effc9c3dec29696cac9891f5481d9ba805beb3e902",
+      "tests/files_read_sweep_guest.py": "47fe4f815a2acc52cf1449b5949902c955eac05956a0bbb21c5fcde4c0381eef"
+    },
+    "system_manifest_sha256": "ce985bce973b34d17bde8138451f7779d2943bf4654258b3c913123fc6c260dd",
+    "sdk_manifest_sha256": "ea13ee6ca709fcb58ac5741def10d2a3fa9c464b32d5c372f3c4b463f7bb0b52",
+    "iso_sha256": "cb29c5d675433a353740026b6b9969319258a0a1dc9ebd2fa25b892261aca418",
+    "launcher_sha256": "f00656dd112d5dd402133216d07f02b34e1eab6833bb597134cae96595421525",
+    "good_sha256": "b2c82ce3b126d005ed6724a6f80bffb3a0cc582be7bc9fff198dd17504aaa419",
+    "image_bytes": 16777219,
+    "altered_sha256": "79f8a5f960cd7d932640f09dd186b91cf9d7978003a8c3d4a9057c851437c2cc",
+    "disk_sha256": "cb406de6f7b5af62e814a283fdf344b32170e48969cd2ed3f4f8df91ae5eb4a5",
+    "qemu": "QEMU emulator version 11.1.2",
+    "baseline": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "observations": {
+      "good": {
+        "digest_reads": 4418,
+        "digest_bytes": 16777219,
+        "followup_reads": 0
+      },
+      "altered": {
+        "digest_reads": 4418,
+        "digest_bytes": 16777219,
+        "followup_reads": 0
+      },
+      "budget": {
+        "digest_reads": 4418,
+        "digest_bytes": 16777219,
+        "followup_reads": 4
+      }
+    },
+    "after_good": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "after_altered": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "after_budget": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "online_cpus": 4
+  },
+  {
+    "status": "failed",
+    "cpus": 4,
+    "system_build_id": "9754b02551e38b28",
+    "inputs": {
+      "tests/loader_verified_guest.py": "8b65efa5d2fe71f6973f9962c585ebd7fa744d13e67dd0cabefe38509c70d289",
+      "tests/fixtures/file_semantics/verified_launcher.cpp": "31ee463d773e45e2a257d0effc9c3dec29696cac9891f5481d9ba805beb3e902",
+      "tests/files_read_sweep_guest.py": "47fe4f815a2acc52cf1449b5949902c955eac05956a0bbb21c5fcde4c0381eef"
+    },
+    "system_manifest_sha256": "ce985bce973b34d17bde8138451f7779d2943bf4654258b3c913123fc6c260dd",
+    "sdk_manifest_sha256": "ea13ee6ca709fcb58ac5741def10d2a3fa9c464b32d5c372f3c4b463f7bb0b52",
+    "iso_sha256": "cb29c5d675433a353740026b6b9969319258a0a1dc9ebd2fa25b892261aca418",
+    "launcher_sha256": "f00656dd112d5dd402133216d07f02b34e1eab6833bb597134cae96595421525",
+    "good_sha256": "b2c82ce3b126d005ed6724a6f80bffb3a0cc582be7bc9fff198dd17504aaa419",
+    "image_bytes": 16777219,
+    "altered_sha256": "79f8a5f960cd7d932640f09dd186b91cf9d7978003a8c3d4a9057c851437c2cc",
+    "disk_sha256": "cb406de6f7b5af62e814a283fdf344b32170e48969cd2ed3f4f8df91ae5eb4a5",
+    "qemu": "QEMU emulator version 11.1.2",
+    "baseline": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "observations": {
+      "good": {
+        "digest_reads": 4418,
+        "digest_bytes": 16777219,
+        "followup_reads": 0
+      },
+      "altered": {
+        "digest_reads": 4418,
+        "digest_bytes": 16777219,
+        "followup_reads": 0
+      }
+    },
+    "after_good": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "after_altered": [
+      [
+        129435,
+        2,
+        0
+      ],
+      [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        0,
+        0
+      ]
+    ],
+    "online_cpus": 4,
+    "interruption": "operator pause during budget case; excluded from completed runs"
+  }
+]

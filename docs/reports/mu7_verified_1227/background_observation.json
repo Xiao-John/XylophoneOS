@@ -1,0 +1,171 @@
+{
+  "status": "failed",
+  "cpus": 1,
+  "inputs": {
+    "system_build_id": "9754b02551e38b28",
+    "system_manifest_sha256": "ce985bce973b34d17bde8138451f7779d2943bf4654258b3c913123fc6c260dd",
+    "iso_sha256": "cb29c5d675433a353740026b6b9969319258a0a1dc9ebd2fa25b892261aca418",
+    "sdk_tree_sha256": "e253375002ec86770382122d6a48a4823a455faf696686e158c335c4c5333fe9",
+    "fixture_receipt_sha256": "60a5ae1576d497ac70620bce2e3f332429563f7955a391b9e46006c431986171",
+    "probe_sha256": "1927b366341a335db4c549aca694b55deb67a7e6355d30b3afcdb02d30230c1e",
+    "runners": {
+      "tests/mobius_mu7_window_resources_guest.py": "1484d4f48cfd41ad5fb343f92b431ded6b32e209b28868e5afec64b8e71b11c8",
+      "tests/mobius_mu7_startup_guest.py": "7c230a4bd7ce854ef92e86db375b168a284ff0f56748a71ef259607ee7c7950e",
+      "tests/shell_launch_support.py": "1b3a331d1aa7dea540db36664e3497ec8ad18b3f08ec3cbee88e5fbcb36e2cc8",
+      "tests/boot_smoke.py": "c239ec09e717c33445f7c67c21251309a3e4841972dd0162714848de1dec10bb",
+      "tests/process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "tests/task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808"
+    }
+  },
+  "cases": [
+    {
+      "role": "saturate",
+      "round": 1,
+      "shared": false,
+      "pid": 12,
+      "active": {
+        "resources": [
+          123112,
+          5,
+          3
+        ],
+        "ipc": {
+          "at_ns": 3620000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 3750000000,
+          "grants": 1,
+          "attached": 1,
+          "sessions": 1,
+          "windows": 5,
+          "drawables": 5,
+          "pending_inputs": 0
+        }
+      },
+      "retired_count": 70,
+      "first_retired": {
+        "after_s": 0.0,
+        "resources": [
+          123187,
+          4,
+          2
+        ],
+        "ipc": {
+          "at_ns": 3900000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 4020000000,
+          "grants": 1,
+          "attached": 0,
+          "sessions": 0,
+          "windows": 0,
+          "drawables": 0,
+          "pending_inputs": 0
+        }
+      },
+      "last_retired": {
+        "after_s": 29.793,
+        "resources": [
+          123187,
+          4,
+          2
+        ],
+        "ipc": {
+          "at_ns": 27370000000,
+          "endpoints": 0,
+          "notifications": 0,
+          "wait_sets": 0,
+          "grants": 0,
+          "mappings": 0,
+          "calls": 0,
+          "queued": 0,
+          "delivered": 0,
+          "backing_pages": 0,
+          "mapped_pages": 0
+        },
+        "mobius": {
+          "sampled_at_ns": 27480000000,
+          "grants": 1,
+          "attached": 0,
+          "sessions": 0,
+          "windows": 0,
+          "drawables": 0,
+          "pending_inputs": 0
+        }
+      }
+    }
+  ],
+  "initial_disk_sha256": "49911dd4ea2d74b8423767d3573573064a0ea61fa90fb96b3bbd12db7d290de8",
+  "qemu": "QEMU emulator version 11.1.2",
+  "base": {
+    "resources": [
+      129436,
+      2,
+      0
+    ],
+    "ipc": {
+      "at_ns": 1880000000,
+      "endpoints": 0,
+      "notifications": 0,
+      "wait_sets": 0,
+      "grants": 0,
+      "mappings": 0,
+      "calls": 0,
+      "queued": 0,
+      "delivered": 0,
+      "backing_pages": 0,
+      "mapped_pages": 0
+    }
+  },
+  "graphics": {
+    "resources": [
+      123187,
+      4,
+      2
+    ],
+    "ipc": {
+      "at_ns": 2960000000,
+      "endpoints": 0,
+      "notifications": 0,
+      "wait_sets": 0,
+      "grants": 0,
+      "mappings": 0,
+      "calls": 0,
+      "queued": 0,
+      "delivered": 0,
+      "backing_pages": 0,
+      "mapped_pages": 0
+    },
+    "mobius": {
+      "sampled_at_ns": 3110000000,
+      "grants": 0,
+      "attached": 0,
+      "sessions": 0,
+      "windows": 0,
+      "drawables": 0,
+      "pending_inputs": 0
+    }
+  },
+  "online_cpus": 1,
+  "failure": "Expected xsh to revoke the detached background ticket before its next admission"
+}

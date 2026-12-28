@@ -1,0 +1,805 @@
+[
+  {
+    "status": "passed",
+    "controller": "/probe.elf",
+    "cpus": 1,
+    "rounds": 1,
+    "system_build_id": "cb82d125ababd8df",
+    "system_manifest_sha256": "31801eb6a337b3950a4ad499f9fe8bc6ec5706fac48c61433a38ac06a8b44b0b",
+    "iso_sha256": "d5a64f145945f4349183598c30fbae9fd18dc520c2610bac54d603ff5bd1a064",
+    "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+    "disk_sha256": "66c5849ae00bbd167f41b1d39d6687e43c268a240bae1ea2df902129fc155c0a",
+    "runner_sha256": "7c230a4bd7ce854ef92e86db375b168a284ff0f56748a71ef259607ee7c7950e",
+    "samples": [
+      {
+        "status": "passed",
+        "initial_disk_sha256": "1d133c21de8c26c19f4b821703efc4802ac7091daa8748534174b1372e536cff",
+        "baseline": {
+          "resources": [
+            129436,
+            2,
+            0
+          ],
+          "ipc": {
+            "at_ns": 3340000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          }
+        },
+        "with_graphics": {
+          "resources": [
+            123187,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 5700000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 5810000000,
+            "grants": 0,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        },
+        "elapsed_wall_s": {
+          "desktop_started": 122.257,
+          "desktop_ready": 160.163,
+          "desktop_scanout": 160.547,
+          "demo_selected": 161.196,
+          "demo_opening": 163.721,
+          "demo_started": 293.686,
+          "demo_ready": 308.005,
+          "demo_scanout": 308.281,
+          "notes_selected": 308.924,
+          "notes_opening": 316.634,
+          "notes_started": 623.728,
+          "notes_ready": 666.699,
+          "notes_scanout": 667.023,
+          "notes_input": 668.301,
+          "survivor_scanout": 702.187,
+          "reopened_selected": 702.9,
+          "reopened_opening": 713.588,
+          "reopened_started": 994.517,
+          "reopened_ready": 1018.706,
+          "reopened_scanout": 1018.775,
+          "reopened_input": 1019.229,
+          "logout": 1027.741
+        },
+        "frames": [
+          "desktop",
+          "demo",
+          "notes",
+          "survivor",
+          "reopened"
+        ],
+        "launches": [
+          {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          {
+            "id": "xos.notes",
+            "pid": 15,
+            "generation": 1
+          },
+          {
+            "id": "xos.notes",
+            "pid": 16,
+            "generation": 1
+          }
+        ],
+        "reported_frame_ns": [
+          190000000,
+          270000000,
+          260000000,
+          380000000,
+          250000000,
+          260000000,
+          920000000,
+          210000000,
+          270000000,
+          570000000,
+          740000000,
+          790000000,
+          280000000,
+          120000000,
+          650000000,
+          170000000,
+          1940000000,
+          600000000,
+          450000000,
+          960000000,
+          250000000,
+          440000000,
+          550000000,
+          410000000,
+          1520000000,
+          640000000,
+          270000000,
+          290000000,
+          580000000,
+          930000000,
+          1260000000,
+          690000000,
+          180000000
+        ],
+        "after_logout": [
+          {
+            "after_s": 0.0,
+            "resources": [
+              123187,
+              4,
+              2
+            ],
+            "ipc": {
+              "at_ns": 526030000000,
+              "endpoints": 0,
+              "notifications": 0,
+              "wait_sets": 0,
+              "grants": 0,
+              "mappings": 0,
+              "calls": 0,
+              "queued": 0,
+              "delivered": 0,
+              "backing_pages": 0,
+              "mapped_pages": 0
+            },
+            "mobius": {
+              "sampled_at_ns": 526210000000,
+              "grants": 0,
+              "attached": 0,
+              "sessions": 0,
+              "windows": 0,
+              "drawables": 0,
+              "pending_inputs": 0
+            }
+          }
+        ],
+        "after_services": [
+          {
+            "after_s": 0.0,
+            "resources": [
+              129436,
+              2,
+              0
+            ],
+            "ipc": {
+              "at_ns": 526660000000,
+              "endpoints": 0,
+              "notifications": 0,
+              "wait_sets": 0,
+              "grants": 0,
+              "mappings": 0,
+              "calls": 0,
+              "queued": 0,
+              "delivered": 0,
+              "backing_pages": 0,
+              "mapped_pages": 0
+            }
+          }
+        ],
+        "durations_wall_s": {
+          "desktop": 160.547,
+          "demo": 147.085,
+          "notes": 358.099,
+          "reopened": 315.875
+        },
+        "online_cpus": 1,
+        "editor_dispatch_ns": {
+          "notes": 410000000,
+          "reopened": 180000000
+        },
+        "reported_rects": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          4,
+          1,
+          4,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          5,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "reported_stride_bytes": [
+          1280,
+          1440,
+          1280,
+          1440,
+          1440,
+          1280,
+          1440,
+          1280,
+          1440,
+          1280,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          1440,
+          1440,
+          1440,
+          1440,
+          1440,
+          1440,
+          1440,
+          1440,
+          1440,
+          1280,
+          1280,
+          2696,
+          2696,
+          2696
+        ],
+        "later_frame_reports": 5,
+        "stages": []
+      }
+    ],
+    "probe_controller_sha256": "d46aa0da427f9ee292f878320ea5c08c291023f111162c07690ec89c8aed4474",
+    "installed": {
+      "packages": {
+        "xos.mobius": "6418953d138314321efa6bb5fd51679372c5c7848ff6af2877159aed91c7aa91",
+        "xos.notes": "b560e57207de6684193e06f0ae8d107dc381654fbd7038e94b836e5e0151c39c",
+        "friends.qt_demo": "415aff80ad5eafd9727c75aa19989d8479ce1782f53751e0432281a63944f592"
+      },
+      "elfs": {
+        "/usr/bin/mobius.elf": "5517ad7f92b2f99997c50b0b5f748421019213183a629210c118d55ca1bbca23",
+        "/usr/bin/mobius-session.elf": "5873fb611c7e5636c27103bee6b56609a82c988d67cc115c4de5f7f3b41f957c",
+        "/usr/bin/notes.elf": "69f879f730a8dc8fbe7b90adc3a849ea3c81c80bba0e60fb9ca2fff0b03879db",
+        "/usr/bin/qt_demo.elf": "6012922f6d1ed689771ba7aa680dc4b7c28c68cfa17eb741ba122b813448887e"
+      },
+      "inventory": {
+        "files": 157
+      },
+      "controller_pins": {
+        "demo": "6012922f6d1ed689771ba7aa680dc4b7c28c68cfa17eb741ba122b813448887e",
+        "desktop": "5517ad7f92b2f99997c50b0b5f748421019213183a629210c118d55ca1bbca23",
+        "notes": "69f879f730a8dc8fbe7b90adc3a849ea3c81c80bba0e60fb9ca2fff0b03879db"
+      },
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+    },
+    "qemu": "QEMU emulator version 11.1.2",
+    "summary_wall_s": {
+      "desktop": {
+        "median": 160.547,
+        "max": 160.547
+      },
+      "demo": {
+        "median": 147.085,
+        "max": 147.085
+      },
+      "notes": {
+        "median": 358.099,
+        "max": 358.099
+      },
+      "reopened": {
+        "median": 315.875,
+        "max": 315.875
+      }
+    },
+    "diagnostic_controller": "budget_plain"
+  },
+  {
+    "status": "passed",
+    "controller": "/probe.elf",
+    "cpus": 4,
+    "rounds": 1,
+    "system_build_id": "4f7270741907c74d",
+    "system_manifest_sha256": "a5442fd2ae0d85c3bf01b8e401df394c5b8cf3d4b28c12e234d5ac348a945d4a",
+    "iso_sha256": "c94abcd8796d9044c2f8cd5045c7a473e745b8eab42cdb516886e13a273d39ed",
+    "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+    "disk_sha256": "66c5849ae00bbd167f41b1d39d6687e43c268a240bae1ea2df902129fc155c0a",
+    "runner_sha256": "7c230a4bd7ce854ef92e86db375b168a284ff0f56748a71ef259607ee7c7950e",
+    "samples": [
+      {
+        "status": "passed",
+        "initial_disk_sha256": "1d133c21de8c26c19f4b821703efc4802ac7091daa8748534174b1372e536cff",
+        "baseline": {
+          "resources": [
+            129435,
+            2,
+            0
+          ],
+          "ipc": {
+            "at_ns": 980000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          }
+        },
+        "with_graphics": {
+          "resources": [
+            123186,
+            4,
+            2
+          ],
+          "ipc": {
+            "at_ns": 1930000000,
+            "endpoints": 0,
+            "notifications": 0,
+            "wait_sets": 0,
+            "grants": 0,
+            "mappings": 0,
+            "calls": 0,
+            "queued": 0,
+            "delivered": 0,
+            "backing_pages": 0,
+            "mapped_pages": 0
+          },
+          "mobius": {
+            "sampled_at_ns": 2050000000,
+            "grants": 0,
+            "attached": 0,
+            "sessions": 0,
+            "windows": 0,
+            "drawables": 0,
+            "pending_inputs": 0
+          }
+        },
+        "elapsed_wall_s": {
+          "desktop_started": 78.396,
+          "desktop_ready": 87.542,
+          "desktop_scanout": 87.652,
+          "demo_selected": 88.262,
+          "demo_opening": 89.807,
+          "demo_started": 183.099,
+          "demo_ready": 186.948,
+          "demo_scanout": 187.226,
+          "notes_selected": 187.871,
+          "notes_opening": 189.844,
+          "notes_started": 305.704,
+          "notes_ready": 311.906,
+          "notes_scanout": 311.977,
+          "notes_input": 312.091,
+          "survivor_scanout": 315.083,
+          "reopened_selected": 315.694,
+          "reopened_opening": 317.891,
+          "reopened_started": 448.944,
+          "reopened_ready": 458.835,
+          "reopened_scanout": 458.902,
+          "reopened_input": 459.196,
+          "logout": 463.761
+        },
+        "frames": [
+          "desktop",
+          "demo",
+          "notes",
+          "survivor",
+          "reopened"
+        ],
+        "launches": [
+          {
+            "id": "friends.qt_demo",
+            "pid": 14,
+            "generation": 1
+          },
+          {
+            "id": "xos.notes",
+            "pid": 15,
+            "generation": 1
+          },
+          {
+            "id": "xos.notes",
+            "pid": 16,
+            "generation": 1
+          }
+        ],
+        "reported_frame_ns": [
+          50000000,
+          90000000,
+          50000000,
+          50000000,
+          30000000,
+          110000000,
+          120000000,
+          60000000,
+          120000000,
+          50000000,
+          60000000,
+          80000000,
+          130000000,
+          90000000,
+          90000000,
+          50000000,
+          160000000,
+          160000000,
+          40000000,
+          70000000,
+          220000000,
+          50000000,
+          110000000,
+          20000000,
+          20000000,
+          30000000,
+          20000000,
+          30000000,
+          40000000,
+          20000000,
+          140000000,
+          150000000,
+          130000000,
+          110000000,
+          160000000,
+          160000000,
+          260000000,
+          230000000
+        ],
+        "after_logout": [
+          {
+            "after_s": 0.0,
+            "resources": [
+              123186,
+              4,
+              2
+            ],
+            "ipc": {
+              "at_ns": 317000000000,
+              "endpoints": 0,
+              "notifications": 0,
+              "wait_sets": 0,
+              "grants": 0,
+              "mappings": 0,
+              "calls": 0,
+              "queued": 0,
+              "delivered": 0,
+              "backing_pages": 0,
+              "mapped_pages": 0
+            },
+            "mobius": {
+              "sampled_at_ns": 317150000000,
+              "grants": 0,
+              "attached": 0,
+              "sessions": 0,
+              "windows": 0,
+              "drawables": 0,
+              "pending_inputs": 0
+            }
+          }
+        ],
+        "after_services": [
+          {
+            "after_s": 0.0,
+            "resources": [
+              129435,
+              2,
+              0
+            ],
+            "ipc": {
+              "at_ns": 317530000000,
+              "endpoints": 0,
+              "notifications": 0,
+              "wait_sets": 0,
+              "grants": 0,
+              "mappings": 0,
+              "calls": 0,
+              "queued": 0,
+              "delivered": 0,
+              "backing_pages": 0,
+              "mapped_pages": 0
+            }
+          }
+        ],
+        "durations_wall_s": {
+          "desktop": 87.652,
+          "demo": 98.964,
+          "notes": 124.106,
+          "reopened": 143.208
+        },
+        "online_cpus": 4,
+        "editor_dispatch_ns": {
+          "notes": 40000000,
+          "reopened": 20000000
+        },
+        "reported_rects": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          4,
+          4,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          4,
+          5,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "reported_stride_bytes": [
+          1280,
+          1440,
+          1280,
+          1440,
+          1440,
+          1440,
+          1280,
+          1280,
+          1280,
+          1440,
+          1280,
+          1280,
+          1440,
+          1440,
+          1280,
+          1440,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          2696,
+          1440,
+          1440,
+          1440,
+          1280,
+          1280,
+          1440,
+          1280,
+          1280,
+          2696,
+          2696,
+          2696
+        ],
+        "later_frame_reports": 3,
+        "host_load": {
+          "guest_returncode": 0,
+          "host_cpus": 10,
+          "samples": [
+            {
+              "event": "before_disk_check",
+              "wall_s": 0.0,
+              "load_1m": 40.434
+            },
+            {
+              "event": "desktop_started",
+              "wall_s": 86.7,
+              "load_1m": 51.534
+            },
+            {
+              "event": "desktop_ready",
+              "wall_s": 95.845,
+              "load_1m": 53.251
+            },
+            {
+              "event": "desktop_scanout",
+              "wall_s": 95.955,
+              "load_1m": 53.251
+            },
+            {
+              "event": "demo_selected",
+              "wall_s": 96.565,
+              "load_1m": 53.251
+            },
+            {
+              "event": "demo_opening",
+              "wall_s": 98.11,
+              "load_1m": 53.251
+            },
+            {
+              "event": "demo_started",
+              "wall_s": 191.402,
+              "load_1m": 41.968
+            },
+            {
+              "event": "demo_ready",
+              "wall_s": 195.251,
+              "load_1m": 41.97
+            },
+            {
+              "event": "demo_scanout",
+              "wall_s": 195.529,
+              "load_1m": 41.97
+            },
+            {
+              "event": "notes_selected",
+              "wall_s": 196.175,
+              "load_1m": 41.97
+            },
+            {
+              "event": "notes_opening",
+              "wall_s": 198.147,
+              "load_1m": 41.97
+            },
+            {
+              "event": "notes_started",
+              "wall_s": 314.007,
+              "load_1m": 58.9
+            },
+            {
+              "event": "notes_ready",
+              "wall_s": 320.209,
+              "load_1m": 57.066
+            },
+            {
+              "event": "notes_scanout",
+              "wall_s": 320.28,
+              "load_1m": 57.066
+            },
+            {
+              "event": "notes_input",
+              "wall_s": 320.394,
+              "load_1m": 57.066
+            },
+            {
+              "event": "survivor_scanout",
+              "wall_s": 323.386,
+              "load_1m": 57.066
+            },
+            {
+              "event": "reopened_selected",
+              "wall_s": 323.997,
+              "load_1m": 58.502
+            },
+            {
+              "event": "reopened_opening",
+              "wall_s": 326.194,
+              "load_1m": 58.502
+            },
+            {
+              "event": "reopened_started",
+              "wall_s": 457.247,
+              "load_1m": 62.653
+            },
+            {
+              "event": "reopened_ready",
+              "wall_s": 467.138,
+              "load_1m": 59.644
+            },
+            {
+              "event": "reopened_scanout",
+              "wall_s": 467.205,
+              "load_1m": 59.644
+            },
+            {
+              "event": "reopened_input",
+              "wall_s": 467.499,
+              "load_1m": 59.644
+            },
+            {
+              "event": "logout",
+              "wall_s": 472.064,
+              "load_1m": 58.23
+            },
+            {
+              "event": "after_disk_check",
+              "wall_s": 477.688,
+              "load_1m": 56.851
+            }
+          ]
+        },
+        "stages": []
+      }
+    ],
+    "probe_controller_sha256": "d46aa0da427f9ee292f878320ea5c08c291023f111162c07690ec89c8aed4474",
+    "installed": {
+      "packages": {
+        "xos.mobius": "6418953d138314321efa6bb5fd51679372c5c7848ff6af2877159aed91c7aa91",
+        "xos.notes": "b560e57207de6684193e06f0ae8d107dc381654fbd7038e94b836e5e0151c39c",
+        "friends.qt_demo": "415aff80ad5eafd9727c75aa19989d8479ce1782f53751e0432281a63944f592"
+      },
+      "elfs": {
+        "/usr/bin/mobius.elf": "5517ad7f92b2f99997c50b0b5f748421019213183a629210c118d55ca1bbca23",
+        "/usr/bin/mobius-session.elf": "5873fb611c7e5636c27103bee6b56609a82c988d67cc115c4de5f7f3b41f957c",
+        "/usr/bin/notes.elf": "69f879f730a8dc8fbe7b90adc3a849ea3c81c80bba0e60fb9ca2fff0b03879db",
+        "/usr/bin/qt_demo.elf": "6012922f6d1ed689771ba7aa680dc4b7c28c68cfa17eb741ba122b813448887e"
+      },
+      "inventory": {
+        "files": 157
+      },
+      "controller_pins": {
+        "demo": "6012922f6d1ed689771ba7aa680dc4b7c28c68cfa17eb741ba122b813448887e",
+        "desktop": "5517ad7f92b2f99997c50b0b5f748421019213183a629210c118d55ca1bbca23",
+        "notes": "69f879f730a8dc8fbe7b90adc3a849ea3c81c80bba0e60fb9ca2fff0b03879db"
+      },
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+    },
+    "qemu": "QEMU emulator version 11.1.2",
+    "summary_wall_s": {
+      "desktop": {
+        "median": 87.652,
+        "max": 87.652
+      },
+      "demo": {
+        "median": 98.964,
+        "max": 98.964
+      },
+      "notes": {
+        "median": 124.106,
+        "max": 124.106
+      },
+      "reopened": {
+        "median": 143.208,
+        "max": 143.208
+      }
+    },
+    "diagnostic_controller": "budget_plain"
+  }
+]

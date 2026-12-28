@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "fa75748a00de17a442a8fe87cfeba930e9fc8da964f141bfd5ad27b0de1bf169",
+    "background_observation.json": "439440efdd5a14cd2b33ecc8d2214396aa84653f1cfb41eda5cf1ec2c47f2747",
+    "desktop.json": "52e91988e71aee971459e8b43ec1d7567024ea259945cadd41b6aaf660600bfb",
+    "reference_desktop.json": "0eeb947c92b83a82414cac49650dbb7a24b259828cb4960942f7f4dc82325a0d",
+    "verified_loader.json": "d6caa1cb012ff654f765c1875e89ff952d9976f6914a6fd6d36bcc5fc152014e",
+    "verified_serial.txt": "1f67a46aa62e91c265326c000997df4005736006a381565aaf7f54e05710d71c",
+    "window_resources.json": "a95163c62ea19213fad3540fa189b2bfb17cd4c898795d93c91254acdb790ad8"
+  }
+}

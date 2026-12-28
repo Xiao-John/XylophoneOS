@@ -8,8 +8,16 @@ MU1 已实现 xsh 与 Pumpkin 的常驻入口，Preview 4 已通过相同 XPK �
 详见[两组回执](../reports/mobius_resident_1227/README.md)。MU3 的外部 XPK 在常驻桌面
 完成两版安装、启动和卸载，[客体记录](../reports/mobius_installed_apps_1227/README.md)
 同时覆盖映像、声明和图标三类改动。
-MU7、MU8 已有分项实测，见[连续装载](../work_log/ea573233_loader_stream_and_files_sweep.md)
-及[共享上传与桌面回执](../reports/mobius_qpa_1227/checks.json)。各阶段通过独立 PR 交付，以实际源码、SDK、包、镜像和
+2026-12-28，MU4 [文本剪贴板](../work_log/84c57feb_mobius_mu4_session_text_clipboard.md)、
+MU5 [文件选择器](../reports/mobius_picker_focus_1228/README.md)与
+[会话通知](../work_log/8c01e743_mobius_mu5_session_notifications.md)已有分项实测。
+MU6 验证[中文输入及保存](../reports/mobius_input_daybreak_1228/README.md)
+和[运行中配色切换](../reports/mobius_appearance_1228/README.md)。
+MU7 在[共享上传](../reports/mobius_qpa_1227/checks.json)和
+[连续装载](../work_log/ea573233_loader_stream_and_files_sweep.md)基础上完成
+[五轮计时](../work_log/5e21de60_mu7_integrated_startup.md)，启动延迟仍需改进。
+MU8 完成[整套更新及回退](../reports/mobius_mu8_profile_1228/README.md)，
+自动选版另验。各阶段通过独立 PR 交付，以实际源码、SDK、包、镜像和
 客体回执登记完成情况。本文为产品与实施路线；新增协议在对应专项契约中冻结。
 
 ## 目标与首个可玩里程碑

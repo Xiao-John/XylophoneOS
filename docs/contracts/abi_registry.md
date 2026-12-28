@@ -824,7 +824,10 @@ binding 与 token，value 为同一控制者、同一 broker 和同一预算下�
 成功消费 token 并释放暂存对象，失败保持旧映像与 token，遵守原撤销和超时规则。
 ELF、参数、描述符及信号策略由用户态实现。回滚先关闭新消费者再更换 SDK 和内核。
 
-## F13-D4 受控进程页视图（预留）
+## F13-D4 受控进程页视图
+
+已在 x86-64 实现。[逐批撤销](../work_log/95e9d096_mwh_controlled_process_views.md)和
+[glibc 子进程启动](../work_log/18682eff_mwh_linux_glibc_posix_spawn.md)分别覆盖内核与代理。
 
 x86-64 sys128 沿用 request96 和已有操作，op40 `query_process_views` 返回
 独立 v11/240 字节回执，第二参数为 16 字节对齐的输出。v10 之后追加 feature

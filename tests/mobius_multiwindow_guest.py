@@ -26,6 +26,16 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def spawned_pid(output):
+    # A runnable child may print in the middle of the loader's status line.
+    # The two kernel trace records precede that first dispatch.
+    starts = re.findall(rb'\[process\] event=started pid=([1-9]\d*) parent=[1-9]\d*\r?\n', output)
+    spaces = re.findall(rb'\[process\] pid=([1-9]\d*) address_space=0x[0-9a-fA-F]+\r?\n', output)
+    if len(starts) != 1 or spaces != starts:
+        raise AssertionError(f'expected a single confirmed process start: {output!r}')
+    return int(starts[0])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('system', 'fixture', 'output'):
@@ -190,7 +200,7 @@ def main():
 
             occupied = command(guest, f'interactium-run --background /bin/mobwin.elf saturate {service}',
                                b'MOBIUS_SATURATED role=saturate', timeout=30)
-            worker = int(re.search(rb'\[loader\] started pid=(\d+)', occupied)[1])
+            worker = spawned_pid(occupied)
             full = observe_resources({'grants': 1, 'attached': 1, 'sessions': 1, 'windows': 5, 'drawables': 5})
             assert full['drawables']['capacity'] - full['drawables']['used'] == 3
             command(guest, f'kill {worker}', b'kill: accepted')
@@ -279,7 +289,7 @@ def main():
             command(guest, 'interactium-resources', b'[mobius-resources] unavailable error=')
             mark('service_death_wakes_client_and_revokes_session')
             output = command(guest, 'spawn-file /bin/mobwin.elf stall 0', b'MOBIUS_STALL_READY', timeout=20)
-            stalled = int(re.search(rb'\[loader\] started pid=(\d+)', output)[1])
+            stalled = spawned_pid(output)
             output = command(guest, f'exec-file /bin/mobwin.elf timeout {stalled}',
                              b'kind=exited code=0', timeout=15)
             assert b'MOBIUS_TIMEOUT_PASS' in output

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "prepared_manifest_sha256": "026d7df793f35a1889065b2fccfc65930292d5712798f7a10a0f465be74e084d",
+  "prepared_manifest_sha256": "c3d0fecc0e8cb50ffe24bceb67c692e345a12e5995f509226c04d0fed9ae04bc",
   "engine": {
     "name": "Android Open Source Project PinyinIME in Qt Virtual Keyboard 6.8.3",
     "license": "Apache-2.0",

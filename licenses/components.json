@@ -1195,7 +1195,7 @@
       "artifact_sha256": {
         "src/ports/qt6/input_method/licenses/noto_sans_sc_ofl.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9"
       },
-      "modifications": "Subset to 16,704 code points, instantiate weight 400, remove hints and rename the family to Mobius Han. Preserve the original copyright and license.",
+      "modifications": "Subset to 17,266 code points including all GB2312 double-byte characters, instantiate weight 400, remove hints and rename the family to Mobius Han. Preserve the original copyright and license.",
       "used_in": [
         "Mobius Notes and Qt Demo, opt-in simplified Chinese rendering"
       ],

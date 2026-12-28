@@ -74,10 +74,12 @@ def repertoire(dictionary):
     characters = set(map(ord, single_text + lemmas)) - {0}
     if len(characters) != 16462 or indices[-1] != 65101:
         raise ValueError("Unexpected PinyinIME lexicon")
-    common = {ord(char) for high in range(0xb0, 0xf8) for low in range(0xa1, 0xff)
+    common = {ord(char) for high in range(0xa1, 0xf8) for low in range(0xa1, 0xff)
               for char in bytes([high, low]).decode("gb2312", errors="ignore")}
-    if len(common) != 6763:
-        raise ValueError("Incomplete GB 2312 Han repertoire")
+    # Include symbols as well as Han. In particular, FontTools uses Bopomofo
+    # U+3105 to recognize simplified Chinese when recomputing code page bits.
+    if len(common) != 7445 or not {0x3105, 0x4e2d, 0x6587} <= common:
+        raise ValueError("Incomplete GB 2312 repertoire")
     punctuation = (set(range(0x20, 0x7f)) | set(range(0x3000, 0x3020)) |
                    set(range(0xff01, 0xff5f)) | set(map(ord, "·—…“”‘’￥")))
     return characters | common | punctuation
@@ -104,6 +106,16 @@ def subset_font(original, destination, codes):
     sub.populate(unicodes=codes)
     sub.subset(face)
     instantiateVariableFont(face, {"wght": font["weight"]}, inplace=True)
+    # Subsetting retains Unicode aliases for mirrored math glyphs such as
+    # U+220B. Keep the mappings exactly equal to the declared repertoire.
+    for table in face["cmap"].tables:
+        for code in table.cmap.keys() - codes:
+            del table.cmap[code]
+    # Qt's FreeType backend uses OS/2 bit 18 for simplified-Chinese fallback.
+    # Repertoire probes for other code pages can match isolated characters
+    # here. Keep only Latin and simplified Chinese in this field.
+    face["OS/2"].ulCodePageRange1 &= (1 << 18) | 1
+    face["OS/2"].ulCodePageRange2 = 0
     # Keep the upstream copyright, authorship and license text. Give the
     # static subset its own family, style and PostScript names.
     family = font["family"]
@@ -121,6 +133,7 @@ def subset_font(original, destination, codes):
     result = TTFont(destination)
     if (set(result.getBestCmap()) != codes or result["name"].getDebugName(1) != family
             or result["OS/2"].usWeightClass != font["weight"] or "fvar" in result
+            or not (result["OS/2"].ulCodePageRange1 & (1 << 18))
             or not all(result["name"].getDebugName(key) for key in (0, 13, 14))):
         raise ValueError("Unexpected static font output")
 
@@ -153,6 +166,8 @@ def verify_inputs(root):
 def stage_inputs(source, target):
     """Return all paths to bind in the existing relocatable Mobius build."""
     verify_inputs(source)
+    if target.resolve().is_relative_to(source.resolve()):
+        raise ValueError("Use a staging directory outside the PinyinIME source tree")
     shutil.copytree(source, target, symlinks=True)
     verify_inputs(target)
     inputs = [port / name for name in ("prepare_inputs.py", "source_lock.json", "pinyin.cmake",

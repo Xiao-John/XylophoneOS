@@ -1,0 +1,58 @@
+{
+  "tests": [
+    {
+      "build_id": "4ae4db0a6b50f4a7",
+      "cold_boots": 2,
+      "confirmed_shutdowns": 2,
+      "preserved_bytes": 10,
+      "profile": "apple_vz_aarch64_v1",
+      "saved_bytes": 8209,
+      "sha256": {
+        "host": "d7648bb2def96bd5ca9fe3d2d2ccf437cf115fef05b5ea3eec3d72934398b756",
+        "manifest": "73e9c49990965596811926eac44f0f77f7bf3971b8a8d7892f30daf9a0f3acfa",
+        "runner": "2e69d9676de2d94897c40aa152b556bc8f945fbf0d6a43ff44b06edbc9b07a1d",
+        "sdk": "00f37cb869dd7f8273f0af3b3f7d2c6d79e7b7d457c80f39fab39b494bfe17c9",
+        "source": "531fbfe8670d187539b6a0d54a2cffd4dc5b5c6a96c9211da0e770cb562138a3"
+      },
+      "status": "passed",
+      "desktop": "644f368380fce7a3fd94e8d256b36c8104d1e23c",
+      "apple": "4307d37ed3e2d03d5542b42204b078bfce9f6688",
+      "tree": "ed56dec817fc982e20cd17c0093c30afc9d4d4e4",
+      "input_count": 226,
+      "artifacts_checked": 16,
+      "host_inputs_checked": 23,
+      "original_record_sha256": "d82011c02611ffcd17124a8d40d91a353fcb2be23997ddf01a4efcab2ccde6b2"
+    },
+    {
+      "build_id": "f81b1f257e7fc1b3",
+      "cold_boots": 2,
+      "confirmed_shutdowns": 2,
+      "preserved_bytes": 10,
+      "profile": "apple_vz_aarch64_v1",
+      "saved_bytes": 8209,
+      "sha256": {
+        "host": "fe5685b9894acb3204bdfae023558d31e56d2a3ccfa73b1fe05e56fc72e59119",
+        "manifest": "c2835e4472f10e48e233e77c043ab06229e4aab2ff3724e587bcaa899b22e825",
+        "runner": "2e69d9676de2d94897c40aa152b556bc8f945fbf0d6a43ff44b06edbc9b07a1d",
+        "sdk": "47ffbd490c80380c38778cdec93538d7c550ee3d828dd73274ca64d64e190720",
+        "source": "531fbfe8670d187539b6a0d54a2cffd4dc5b5c6a96c9211da0e770cb562138a3"
+      },
+      "status": "passed",
+      "desktop": "82121b1bd9b884c5e77d8216f61c7c92bdd98f43",
+      "apple": "4307d37ed3e2d03d5542b42204b078bfce9f6688",
+      "tree": "ad09f60d3f8137578fd4598b0687d919f36cd86e",
+      "input_count": 226,
+      "artifacts_checked": 16,
+      "host_inputs_checked": 23,
+      "original_record_sha256": "1cb354281c8c62f97c8116587e46cb89335233a050b0b5a379b6f9a66f8cc5f5"
+    }
+  ],
+  "result_sha256": "38d63f0a51facaf49e3841f07bf29054d8828137548b504be838e08ce8b17372",
+  "original_sha256": "df97b139676e96f6867c5f881ea9ea3e202484212af86f0bdd8f3683ec1b57d0",
+  "image_sha256": "0f756dc377f3f59855ce89e14bf5413075ce0bcaa3925d42bfc3138073b184fe",
+  "host_tools": {
+    "macos_sdk": "27.3",
+    "swift": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+    "swiftc_sha256": "0cecabe736faa93e71043e52204cdf1fe59e7f714c2a469ff1da373a251efc21"
+  }
+}

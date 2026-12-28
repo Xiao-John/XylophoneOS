@@ -23,6 +23,8 @@ public:
     page& operator=(const page&) = delete;
 
     bool load(const char* file, int width, int height);
+    bool ready() const;
+    bool refresh();
     bool handle(request);
     bool cycle(bool& redraw);
     bool paint(int width, int height, uint32_t* pixels, size_t count);

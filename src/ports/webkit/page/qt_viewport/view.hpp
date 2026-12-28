@@ -33,6 +33,7 @@ class view final : public QWidget {
 
     QMutex mutex_;
     QWaitCondition changed_;
+    QWaitCondition cancelled_;
     std::array<request, 64> queue_ { };
     size_t count_ = 0;
     bool stopped_ = false;
@@ -50,6 +51,7 @@ class view final : public QWidget {
             return;
         if (count_ == queue_.size()) {
             stopped_ = true;
+            cancelled_.wakeOne();
             changed_.wakeOne();
             lock.unlock();
             std::fputs("ClarkE input queue full\n", stderr);
@@ -95,13 +97,45 @@ class view final : public QWidget {
         return !notify || QMetaObject::invokeMethod(this, &view::accept_frame, Qt::QueuedConnection);
     }
 
+    bool stopped()
+    {
+        QMutexLocker lock(&mutex_);
+        return stopped_;
+    }
+
+    void report_failure()
+    {
+        // The GUI may have closed while a failure was queued by the owner.
+        if (stopped())
+            return;
+        std::fputs("ClarkE page preparation or rendering failed\n", stderr);
+        QCoreApplication::exit(21);
+    }
+
     bool produce(QSize extent)
     {
+        if (stopped())
+            return true;
         page document;
         if (!document.load("/VIEW.HTM", extent.width(), extent.height()))
             return false;
+        // Let WebCore finish embedded images on its owner thread. Input
+        // stays queued and cannot consume the bounded refresh attempts.
+        for (int attempt = 0; !document.ready(); ++attempt) {
+            if (attempt == 200)
+                return false;
+            {
+                QMutexLocker lock(&mutex_);
+                if (!stopped_)
+                    cancelled_.wait(&mutex_, 5);
+                if (stopped_)
+                    return true;
+            }
+            if (!document.refresh())
+                return false;
+        }
         bool redraw = true;
-        for (;;) {
+        while (!stopped()) {
             if (redraw && !publish(document, extent))
                 return false;
             std::array<request, 64> batch;
@@ -123,12 +157,15 @@ class view final : public QWidget {
             }
             redraw = true;
             for (size_t i = 0; i < count; ++i) {
+                if (stopped())
+                    return true;
                 if (!document.handle(batch[i]))
                     return false;
                 if (batch[i].type == action::resize)
                     extent = QSize(batch[i].first, batch[i].second);
             }
         }
+        return true;
     }
 
     void paintEvent(QPaintEvent*) override
@@ -207,6 +244,8 @@ public:
 
     void start(std::function<void(int, int)> position)
     {
+        if (started_ || stopped())
+            return;
         position_ = std::move(position);
         initial_extent_ = size();
         // The XOS Widgets kit lacks QThread's optional stack-size hook.
@@ -221,10 +260,7 @@ public:
                 error = pthread_create(&owner_, &attributes, [](void* context) -> void* {
                     auto& self = *static_cast<view*>(context);
                     if (!self.produce(self.initial_extent_))
-                        QMetaObject::invokeMethod(&self, [] {
-                            std::fputs("ClarkE page preparation or rendering failed\n", stderr);
-                            QCoreApplication::exit(21);
-                        }, Qt::QueuedConnection);
+                        QMetaObject::invokeMethod(&self, &view::report_failure, Qt::QueuedConnection);
                     return context;
                 }, this);
             pthread_attr_destroy(&attributes);
@@ -232,7 +268,7 @@ public:
         started_ = !error;
         if (error) {
             std::fprintf(stderr, "ClarkE page owner startup failed (%d)\n", error);
-            QMetaObject::invokeMethod(this, [] { QCoreApplication::exit(21); }, Qt::QueuedConnection);
+            QMetaObject::invokeMethod(this, &view::report_failure, Qt::QueuedConnection);
         }
     }
 
@@ -247,6 +283,7 @@ public:
         {
             QMutexLocker lock(&mutex_);
             stopped_ = true;
+            cancelled_.wakeOne();
             count_ = 0;
             changed_.wakeOne();
         }

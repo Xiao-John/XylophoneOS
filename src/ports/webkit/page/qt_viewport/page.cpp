@@ -3,8 +3,6 @@
 #include "page.hpp"
 #include "../offline_viewport.hpp"
 
-#include <time.h>
-
 namespace clarke {
 
 struct page::state {
@@ -23,20 +21,18 @@ page::~page()
 
 bool page::load(const char* file, int width, int height)
 {
-    auto& view = engine_->view;
-    if (!view.load(file, width, height, true))
-        return false;
+    return engine_->view.load(file, width, height, true);
+}
 
-    // The local document embeds its images. Let WebCore finish those loads
-    // on its own RunLoop before handing the first frame to Qt.
-    constexpr timespec delay { 0, 5'000'000 };
-    for (int attempt = 0; attempt < 200; ++attempt) {
-        if (view.document()->readyState() == WebCore::Document::ReadyState::Complete)
-            return true;
-        if (nanosleep(&delay, nullptr) || !view.refresh())
-            return false;
-    }
-    return view.document()->readyState() == WebCore::Document::ReadyState::Complete;
+bool page::ready() const
+{
+    auto* document = engine_->view.document();
+    return document && document->readyState() == WebCore::Document::ReadyState::Complete;
+}
+
+bool page::refresh()
+{
+    return engine_->view.refresh();
 }
 
 bool page::handle(request event)

@@ -145,6 +145,17 @@ def preparing(frame):
                for x in range(330, 470) for y in range(287, 317)) >= 8
 
 
+def reader_help(frame):
+    if frame.size != (800, 600):
+        return False
+    # The white article is inset 36px, with a 24px left padding and teal headings.
+    return (near(frame.getpixel((6, 6)), (17, 47, 52))
+            and all(near(frame.getpixel((72, y)), (248, 247, 242)) and
+                    near(frame.getpixel((98, y)), (255, 255, 255)) for y in (275, 330, 385))
+            and sum(near(frame.getpixel((x, y)), (7, 93, 87))
+                    for x in range(112, 260) for y in range(215, 395)) > 20)
+
+
 def exercise(guest, args, report):
     from mobius_guest_frames import capture
 
@@ -244,6 +255,12 @@ def exercise(guest, args, report):
         # Leave the actual page event loop running with no injected input.
         time.sleep(args.idle_before_close)
     screenshot('expanded', lambda frame: atlas(frame, 696, False))
+    if args.navigation:
+        for name, check in [('help', reader_help), ('returned', lambda frame: atlas(frame, 696, False))]:
+            start = len(guest.output)
+            click(guest, 532, 33)
+            event(start, 696, 0)
+            screenshot(name, check)
 
     close_reader()
 
@@ -261,7 +278,7 @@ def run(args):
     report = {'status': 'failed', 'inputs': inputs, 'system_manifest_sha256': system_digest,
               'iso_sha256': iso_digest, 'build_id': system['build_id'], 'scanouts': {},
               'runner_sha256': digest(Path(__file__)), 'timeout_seconds': args.timeout,
-              'idle_before_close_seconds': args.idle_before_close}
+              'idle_before_close_seconds': args.idle_before_close, 'navigation': args.navigation}
     try:
         with TemporaryDirectory(dir=args.output) as temporary:
             disk = Path(temporary) / 'reader.img'
@@ -302,11 +319,14 @@ def main():
     parser.add_argument('--xos-source', type=lambda value: Path(value).absolute(), default=ROOT)
     parser.add_argument('--widgets-kit-sha256', required=True)
     parser.add_argument('--timeout', type=int, default=600)
+    parser.add_argument('--navigation', action='store_true', help='open Help and return to Atlas')
     parser.add_argument('--idle-before-close', type=int, default=0,
                         help='leave the page running without input for 0 to 30 seconds before the last scanout')
     parser.add_argument('--close-loading', action='store_true',
                         help='close the visible loading window before WebCore presents a frame')
     args = parser.parse_args()
+    if args.navigation and args.close_loading:
+        parser.error('Navigation requires a rendered page')
     if args.close_loading and args.idle_before_close:
         parser.error('Loading close cannot include a post-render idle period')
     if not 0 <= args.idle_before_close <= 30:

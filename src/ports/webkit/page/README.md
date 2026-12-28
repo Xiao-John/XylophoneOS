@@ -237,6 +237,10 @@ Qt 使用主线程。独立的 1 MiB 页线程创建并销毁 WebCore 页面，�
 运行器经 `interactium-run /PROBE.ELF` 启动该阅读器。该程序打开工作盘上的
 `/VIEW.HTM`，地址栏只读。可以点击页面的 Bookmark，按 K 切换相同标记，使用
 Compact 和 Expand 调节阅读宽度，通过方向键、Home、End 或翻页键滚动。
+Help 打开内置的 `about:reader`，Atlas 返回本地图册。F5 重载当前页，
+加载期间可点击 Cancel 或按 Esc 取消。新页面首帧获确认时才切换地址和内容。
+客体命令加 `--navigation` 可以在展开后依次点击 Help、Atlas 并核对两页的扫描输出。
+此选项与 `--close-loading` 互斥。
 按钮状态随脚本立即更新，页眉的标记点则通过 Promise 和 120 毫秒定时器更新。
 空闲期间页线程每 50 毫秒处理一次 WebCore 事件循环，观察 DOM 和样式更新。
 操作期间用 QEMU 扫描输出检查页面重排、字形、图片、脚本状态与页尾，关闭时检查

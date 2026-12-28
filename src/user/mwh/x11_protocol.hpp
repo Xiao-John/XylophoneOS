@@ -70,11 +70,13 @@ inline void copy_z_pixmap(u32* destination, u32 stride, rect r, const u8* first,
     }
 }
 
+inline constexpr u32 window_limit = 2;
 struct window {
     u32 id;
     i32 x, y;
     u32 width, height, background, events;
     bool mapped, north_west;
+    u32 buttons = 0;
 
     rect clip(i32 left, i32 top, u32 w, u32 h) const {
         // Origins and dimensions came from signed/unsigned 16-bit fields.
@@ -106,33 +108,38 @@ inline void align_pixels(u32* pixels, u32 width, u32 height, const window& next)
 
 template<class Backend>
 class connection {
+    using surfaces = Backend[window_limit];
+    static_assert(window_limit == 2, "Private stacking and input merging use exactly two slots");
     static constexpr u32 root = 0x100, colormap = 0x101, visual = 0x102;
     static constexpr u32 id_base = 0x200000, id_mask = 0x1fffff;
-    static constexpr u32 expose = 1u << 15, structure = 1u << 17;
+    static constexpr u32 expose = 1u << 15, structure = 1u << 17, focus_change = 1u << 21;
     static constexpr u32 pointer_motion = 1u << 6, button_motion = 1u << 13;
     static constexpr u32 supported_events = 15u | pointer_motion | button_motion |
-                                            (7u << 8) | expose | structure;
+                                            (7u << 8) | expose | structure | focus_change;
     enum error : u8 {
         bad_request = 1, bad_value = 2, bad_window = 3, bad_atom = 5, bad_match = 8,
         bad_drawable = 9, bad_alloc = 11, bad_color = 12, bad_gc = 13, bad_id = 14, bad_length = 16
     };
     struct graphics { u32 id, foreground, background; };
-    window win_{};
+    window windows_[window_limit]{};
     graphics contexts_[16]{};
     atom_table atoms_{};
     property_table properties_{};
     u8 request_[16384]{}, replies_[2048]{};
-    u32 used_ = 0, wanted_ = 12, queued_ = 0, sequence_ = 0, buttons_ = 0, modifiers_ = 0;
+    u32 used_ = 0, wanted_ = 12, queued_ = 0, sequence_ = 0;
+    u32 focus_ = 0, top_ = 0, modifiers_ = 0;
     bool ready_ = false, closed_ = false;
 
-    // A setup reply uses 132 bytes. Input can emit four 32-byte events. For
-    // longer replies reserve space by opcode before consuming the next frame.
+    // Reserve before consuming a frame. A focus sample can emit four records
+    // per mapped window, two focus changes and up to two lifecycle records.
     static constexpr u32 reply_budget(u8 op) {
+        if (op == 4 || op == 8 || op == 10 || op == 43) return 32 * (4 * window_limit + 4);
         if (op == 101) return 32 + (256 - 8) * 8;
         if (op == 20) return 32 + property::capacity;
         return 132;
     }
-    static_assert(reply_budget(101) <= sizeof(replies_) && reply_budget(20) <= sizeof(replies_));
+    static_assert(reply_budget(101) <= sizeof(replies_) && reply_budget(20) <= sizeof(replies_) &&
+                  reply_budget(8) <= sizeof(replies_));
     u8* record(u8 type, u32 bytes = 32) {
         u8* p = replies_ + queued_;
         for (u32 i = 0; i < bytes; ++i) p[i] = 0;
@@ -187,21 +194,30 @@ class connection {
         for (auto& item : contexts_) if (item.id == id) return &item;
         return nullptr;
     }
-    bool available(u32 id) {
-        return (id & ~id_mask) == id_base && id != win_.id && !context(id);
+    u32 slot(u32 id) const {
+        for (u32 i = 0; i < window_limit; ++i)
+            if (windows_[i].id == id) return i;
+        return window_limit;
     }
-    bool ours(u32 id) const { return id && id == win_.id; }
-    u8* notify(u8 type) {
-        if (!(win_.events & structure)) return nullptr;
+    bool ours(u32 id) const { return id && slot(id) < window_limit; }
+    bool available(u32 id) {
+        return (id & ~id_mask) == id_base && !ours(id) && !context(id);
+    }
+    u32 sibling(u32 id) const {
+        for (const auto& w : windows_) if (w.id && w.id != id) return w.id;
+        return 0;
+    }
+    u8* notify(const window& win, u8 type) {
+        if (!(win.events & structure)) return nullptr;
         auto* p = record(type);
-        put32(p + 4, win_.id);
-        put32(p + 8, win_.id);
+        put32(p + 4, win.id);
+        put32(p + 8, win.id);
         return p;
     }
-    void exposed(rect r, u32 remaining = 0) {
-        if (!(win_.events & expose) || !r.width) return;
+    void exposed(const window& win, rect r, u32 remaining = 0) {
+        if (!(win.events & expose) || !r.width) return;
         auto* p = record(12);
-        put32(p + 4, win_.id);
+        put32(p + 4, win.id);
         put16(p + 8, r.x); put16(p + 10, r.y);
         put16(p + 12, r.width); put16(p + 14, r.height);
         put16(p + 16, remaining);
@@ -212,10 +228,11 @@ class connection {
         const u32 id = get32(request_ + 4), mask = get32(request_ + fixed - 4);
         if (used_ != fixed + values_size(mask)) return reject(bad_length);
         if (mask & ~0x281au) return reject(bad_value, mask);
-        window next = win_;
+        const u32 index = slot(create ? 0 : id);
+        window next{};
         if (create) {
             if (!available(id)) return reject(bad_id, id);
-            if (win_.id) return reject(bad_alloc);
+            if (index == window_limit) return reject(bad_alloc);
             if (get32(request_ + 8) != root) return reject(bad_window, get32(request_ + 8));
             const u32 view = get32(request_ + 24);
             if ((request_[1] && request_[1] != 24) || (view && view != visual) ||
@@ -224,7 +241,10 @@ class connection {
                     get16(request_ + 16), get16(request_ + 18), 0, 0, false, false};
             if (!next.width || !next.height) return reject(bad_value);
             if (next.width > 800 || next.height > 600) return reject(bad_alloc);
-        } else if (!ours(id)) return reject(bad_window, id);
+        } else {
+            if (!id || index == window_limit) return reject(bad_window, id);
+            next = windows_[index];
+        }
         const auto* value = request_ + fixed;
         if (mask & 2) { next.background = get32(value); value += 4; }
         if (mask & 8) value += 4; // No border on this visual.
@@ -242,20 +262,24 @@ class connection {
             const u32 map = get32(value);
             if (map && map != colormap) return reject(bad_color, map);
         }
-        win_ = next;
+        windows_[index] = next;
+        if (create) top_ = id;
         return true;
     }
-    bool configure(Backend& out) {
+    bool configure(surfaces& screens) {
         if (used_ < 12) return reject(bad_length);
         const u32 id = get32(request_ + 4), mask = get16(request_ + 8);
         if (used_ != 12 + values_size(mask)) return reject(bad_length);
         if (mask & ~0x7fu) return reject(bad_value, mask);
         if (id == root) return true;
-        if (!ours(id)) return reject(bad_window, id);
+        const u32 index = slot(id);
+        if (!id || index == window_limit) return reject(bad_window, id);
+        auto& win = windows_[index];
+        auto& out = screens[index];
 
         // Each value occupies four bytes even for INT16 and CARD16 fields.
         // Reject the entire change before touching native or logical geometry.
-        window next = win_;
+        window next = win;
         const auto* value = request_ + 12;
         if (mask & 1) { next.x = coordinate(value); value += 4; }
         if (mask & 2) { next.y = coordinate(value); value += 4; }
@@ -267,16 +291,18 @@ class connection {
             if (get16(value)) return reject(bad_match); // Borderless profile.
             value += 4;
         }
-        // Our private root has a single child. No other XID can be a
-        // sibling and restacking alone cannot affect the native desktop.
+        // Native activation controls stacking. A stack-only operation is a
+        // no-op for a sole child, but cannot be promised for two siblings.
         if (mask & 32) {
-            const u32 sibling = get32(value);
-            if (!(mask & 64) || sibling == id || sibling == root) return reject(bad_match);
-            return reject(bad_window, sibling);
+            const u32 other = get32(value);
+            if (!(mask & 64) || other == id || other == root) return reject(bad_match);
+            if (!ours(other)) return reject(bad_window, other);
+            value += 4;
         }
         if ((mask & 64) && *value > 4) return reject(bad_value, *value);
-        const bool resized = next.width != win_.width || next.height != win_.height;
-        if (!resized && next.x == win_.x && next.y == win_.y) return true;
+        if ((mask & 64) && sibling(id)) return reject(bad_match);
+        const bool resized = next.width != win.width || next.height != win.height;
+        if (!resized && next.x == win.x && next.y == win.y) return true;
         rect damage[2]{};
         u32 count = 0;
         if (next.mapped) {
@@ -284,21 +310,22 @@ class connection {
             if (resized && !next.north_west) {
                 damage[count++] = {0, 0, next.width, next.height};
             } else if (resized) {
-                const u32 kept = win_.height < next.height ? win_.height : next.height;
-                if (next.width > win_.width)
-                    damage[count++] = {win_.width, 0, next.width - win_.width, kept};
+                const u32 kept = win.height < next.height ? win.height : next.height;
+                if (next.width > win.width)
+                    damage[count++] = {win.width, 0, next.width - win.width, kept};
                 if (next.height > kept)
                     damage[count++] = {0, kept, next.width, next.height - kept};
             }
             for (u32 i = 0; i < count; ++i) out.paint(damage[i], next.background);
             if (count && !out.present()) return false;
         }
-        win_ = next;
-        if (auto* event = notify(22)) {
+        win = next;
+        if (auto* event = notify(win, 22)) {
+            if (top_ == id) put32(event + 12, sibling(id));
             put16(event + 16, u32(next.x)); put16(event + 18, u32(next.y));
             put16(event + 20, next.width); put16(event + 22, next.height);
         }
-        for (u32 i = 0; i < count; ++i) exposed(damage[i], count - i - 1);
+        for (u32 i = 0; i < count; ++i) exposed(win, damage[i], count - i - 1);
         return true;
     }
     bool set_gc(bool create) {
@@ -319,18 +346,21 @@ class connection {
         if (mask & 8) slot->background = get32(request_ + fixed + (mask & 4 ? 4 : 0));
         return true;
     }
-    bool draw(Backend& out) {
+    bool draw(surfaces& screens) {
         if (used_ < 12 || ((used_ - 12) % 8)) return reject(bad_length);
         const u32 id = get32(request_ + 4), gc = get32(request_ + 8);
-        if (!ours(id)) return reject(bad_drawable, id);
+        const u32 index = slot(id);
+        if (!id || index == window_limit) return reject(bad_drawable, id);
+        const auto& win = windows_[index];
+        auto& out = screens[index];
         auto* brush = context(gc);
         if (!gc || !brush) return reject(bad_gc, gc);
-        if (!win_.mapped) return true;
+        if (!win.mapped) return true;
         // Validate the complete request before changing pixels. Limit work even
         // for many overlapping rectangles covering the entire screen.
         const auto rectangle = [&](u32 i) {
             const auto* p = request_ + i;
-            return win_.clip(coordinate(p), coordinate(p + 2), get16(p + 4), get16(p + 6));
+            return win.clip(coordinate(p), coordinate(p + 2), get16(p + 4), get16(p + 6));
         };
         u32 budget = 800 * 600 * 4;
         for (u32 i = 12; i < used_; i += 8) {
@@ -344,12 +374,15 @@ class connection {
         }
         return out.present();
     }
-    bool put_image(Backend& out) {
+    bool put_image(surfaces& screens) {
         constexpr u32 header = 24;
         if (used_ < header) return reject(bad_length);
         const auto* p = request_;
         const u32 id = get32(p + 4), gc = get32(p + 8);
-        if (!ours(id)) return reject(bad_drawable, id);
+        const u32 index = slot(id);
+        if (!id || index == window_limit) return reject(bad_drawable, id);
+        const auto& win = windows_[index];
+        auto& out = screens[index];
         if (!gc || !context(gc)) return reject(bad_gc, gc);
         if (p[1] > 2) return reject(bad_value, p[1]);
         if (p[1] != 2 || p[20] || p[21] != 24) return reject(bad_match);
@@ -359,8 +392,8 @@ class connection {
         const u32 width = get16(p + 12), height = get16(p + 14);
         if (u64(width) * height != (used_ - header) / 4) return reject(bad_length);
         const i32 x = coordinate(p + 16), y = coordinate(p + 18);
-        const auto clipped = win_.clip(x, y, width, height);
-        if (!win_.mapped || !clipped.width) return true;
+        const auto clipped = win.clip(x, y, width, height);
+        if (!win.mapped || !clipped.width) return true;
 
         // The wire scanline pitch follows the original width. Top and left
         // clipping advances the source without changing the distance between rows.
@@ -463,53 +496,88 @@ class connection {
         if (p[1] && match && count == available) slot->owner = 0;
         return true;
     }
-    bool dispatch(Backend& out) {
+    bool dispatch(surfaces& screens) {
         const auto* p = request_;
         const u32 id = used_ >= 8 ? get32(p + 4) : 0;
         switch (p[0]) {
         case 1: case 2: return attributes(p[0] == 1);
         case 4: case 8: case 10: { // DestroyWindow, MapWindow, UnmapWindow
             if (used_ != 8) return reject(bad_length);
-            if (!ours(id)) return reject(bad_window, id);
+            const u32 index = slot(id);
+            if (!id || index == window_limit) return reject(bad_window, id);
+            auto& win = windows_[index];
+            auto& out = screens[index];
             if (p[0] == 8) {
-                if (win_.mapped) return true;
-                if (!out.create(win_)) return reject(bad_alloc);
-                win_.mapped = true;
-                const rect all{0, 0, win_.width, win_.height};
-                out.paint(all, win_.background);
+                if (win.mapped) return true;
+                if (!out.create(win)) return reject(bad_alloc);
+                win.mapped = true;
+                const rect all{0, 0, win.width, win.height};
+                out.paint(all, win.background);
                 if (!out.present()) return false;
-                notify(19);
-                exposed(all);
+                notify(win, 19);
+                exposed(win, all);
+                if (!sample(screens)) return false;
+                // A newly mapped native window is placed behind an existing
+                // sibling if some other application holds activation.
+                if (const auto other = sibling(id); other && windows_[slot(other)].mapped)
+                    top_ = focus_ ? focus_ : other;
             } else {
-                if (win_.mapped) {
+                if (win.mapped) {
                     if (!out.destroy()) return false;
-                    win_.mapped = false;
-                    buttons_ = modifiers_ = 0;
-                    notify(18);
+                    win.mapped = false;
+                    win.buttons = 0;
+                    notify(win, 18);
+                    if (!sample(screens)) return false;
                 }
-                if (p[0] == 4) { notify(17); properties_.clear(id); win_ = {}; }
+                if (p[0] == 4) {
+                    notify(win, 17);
+                    properties_.clear(id);
+                    if (top_ == id) top_ = sibling(id);
+                    win = {};
+                }
             }
             return true;
         }
-        case 12: return configure(out);
+        case 12: return configure(screens);
         case 14: { // GetGeometry
             if (used_ != 8) return reject(bad_length);
             if (!ours(id) && id != root) return reject(bad_drawable, id);
             auto* reply = record(1);
             reply[1] = 24;
             put32(reply + 8, root);
-            put16(reply + 12, id == root ? 0 : u32(win_.x));
-            put16(reply + 14, id == root ? 0 : u32(win_.y));
-            put16(reply + 16, id == root ? 800 : win_.width);
-            put16(reply + 18, id == root ? 600 : win_.height);
+            if (id == root) {
+                put16(reply + 16, 800);
+                put16(reply + 18, 600);
+            } else {
+                const auto& win = windows_[slot(id)];
+                put16(reply + 12, u32(win.x));
+                put16(reply + 14, u32(win.y));
+                put16(reply + 16, win.width);
+                put16(reply + 18, win.height);
+            }
+            return true;
+        }
+        case 15: { // QueryTree returns the private children from bottom to top.
+            if (used_ != 8) return reject(bad_length);
+            if (id != root && !ours(id)) return reject(bad_window, id);
+            const u32 lower = sibling(top_);
+            const u32 count = id != root || !top_ ? 0 : lower ? 2 : 1;
+            auto* reply = record(1, 32 + 4 * count);
+            put32(reply + 4, count);
+            put32(reply + 8, root);
+            put32(reply + 12, id == root ? 0 : root);
+            put16(reply + 16, count);
+            if (count == 2) put32(reply + 32, lower);
+            if (count) put32(reply + 32 + 4 * (count - 1), top_);
             return true;
         }
         case 16: case 17: return atom_request();
         case 18: case 19: case 20: case 21: return properties_request();
         case 43: { // GetInputFocus is also XCB's checked-request fence.
             if (used_ != 4) return reject(bad_length);
+            if (!sample(screens)) return false;
             auto* reply = record(1);
-            put32(reply + 8, win_.mapped ? win_.id : root);
+            put32(reply + 8, focus_ ? focus_ : root);
             return true;
         }
         case 55: case 56: return set_gc(p[0] == 55);
@@ -522,20 +590,23 @@ class connection {
         }
         case 61: { // ClearArea
             if (used_ != 16) return reject(bad_length);
-            if (!ours(id)) return reject(bad_window, id);
+            const u32 index = slot(id);
+            if (!id || index == window_limit) return reject(bad_window, id);
+            auto& out = screens[index];
+            const auto& win = windows_[index];
             if (p[1] > 1) return reject(bad_value, p[1]);
             const i32 x = coordinate(p + 8), y = coordinate(p + 10);
             const u32 w = get16(p + 12), h = get16(p + 14);
-            const auto r = win_.clip(x, y, w ? w : 65535, h ? h : 65535);
-            if (win_.mapped && r.width) {
-                out.paint(r, win_.background);
+            const auto r = win.clip(x, y, w ? w : 65535, h ? h : 65535);
+            if (win.mapped && r.width) {
+                out.paint(r, win.background);
                 if (!out.present()) return false;
-                if (p[1]) exposed(r);
+                if (p[1]) exposed(win, r);
             }
             return true;
         }
-        case 70: return draw(out);
-        case 72: return put_image(out);
+        case 70: return draw(screens);
+        case 72: return put_image(screens);
         case 98: // QueryExtension: this core server advertises no extensions.
             if (used_ < 8 || used_ != 8 + padded(get16(p + 4))) return reject(bad_length);
             record(1);
@@ -569,21 +640,21 @@ class connection {
         }
     }
 
-    void input(const interactium::input_payload& e, u32 time) {
+    void input(window& win, const interactium::input_payload& e, u32 time) {
         using interactium::input_kind;
         const auto previous = modifiers_;
         modifiers_ = (e.modifiers & 1) | ((e.modifiers & 8) >> 2) | ((e.modifiers & 6) << 1);
         u32 state = modifiers_;
         const auto event = [&](u8 type, u8 detail) {
-            const u32 motion = pointer_motion | (buttons_ ? button_motion : 0) | (buttons_ << 8);
+            const u32 motion = pointer_motion | (win.buttons ? button_motion : 0) | (win.buttons << 8);
             const u32 mask = type == 6 ? motion : 1u << (type - 2);
-            if (!(win_.events & mask)) return;
+            if (!(win.events & mask)) return;
             auto* p = record(type);
             p[1] = detail;
-            put32(p + 4, time); put32(p + 8, root); put32(p + 12, win_.id);
+            put32(p + 4, time); put32(p + 8, root); put32(p + 12, win.id);
             put16(p + 20, u32(e.x)); put16(p + 22, u32(e.y));
-            put16(p + 24, u32(e.x) - u32(win_.x)); put16(p + 26, u32(e.y) - u32(win_.y));
-            put16(p + 28, state | (buttons_ << 8));
+            put16(p + 24, u32(e.x) - u32(win.x)); put16(p + 26, u32(e.y) - u32(win.y));
+            put16(p + 28, state | (win.buttons << 8));
             p[30] = 1;
         };
         if (e.kind == input_kind::key_press || e.kind == input_kind::key_release) {
@@ -596,28 +667,76 @@ class connection {
             return;
         }
         const u32 next = (e.buttons & 1) | ((e.buttons & 2) << 1) | ((e.buttons & 4) >> 1);
-        if (e.kind == input_kind::resync) { buttons_ = next; return; }
+        if (e.kind == input_kind::resync) { win.buttons = next; return; }
         for (u8 i = 0; i < 3; ++i) {
             const u32 bit = 1u << i;
-            if ((buttons_ ^ next) & bit) {
+            if ((win.buttons ^ next) & bit) {
                 event((next & bit) ? 4 : 5, u8(i + 1));
-                buttons_ ^= bit;
+                win.buttons ^= bit;
             }
         }
         if (e.dx || e.dy || e.kind == input_kind::pointer_motion) event(6, 0);
     }
+    void change_focus(u32 next) {
+        if (focus_ == next) return;
+        const auto event = [&](u32 id, u8 type) {
+            if (!ours(id) || !(windows_[slot(id)].events & focus_change)) return;
+            auto* p = record(type);
+            p[1] = focus_ && next ? 3 : 0; // Nonlinear between siblings, Ancestor at root.
+            put32(p + 4, id);
+        };
+        event(focus_, 10);
+        event(next, 9);
+        focus_ = next;
+        if (next && windows_[0].mapped && windows_[1].mapped) top_ = next;
+    }
+    bool sample(surfaces& screens) {
+        // The service keeps a FIFO per native object. Consume at most one
+        // sample from each in a round, retaining the original target even
+        // for a captured release delivered after a focus change.
+        struct pending {
+            interactium::input_payload event;
+            u32 time, index;
+        };
+        pending samples[window_limit]{};
+        u32 next = 0, count = 0, mapped = 0;
+        // Sample the previous focus first. If activation moves between
+        // the two reads, prefer the other window's newer observation.
+        const u32 first = focus_ && focus_ == windows_[1].id ? 1 : 0;
+        for (u32 n = 0; n < window_limit; ++n) {
+            const u32 i = first ^ n;
+            if (!windows_[i].mapped) continue;
+            ++mapped;
+            auto& item = samples[count];
+            bool focused = false;
+            const i64 status = screens[i].poll(item.event, item.time, focused);
+            if (status == 0) {
+                item.index = i;
+                ++count;
+            } else if (status != -11) return false;
+            if (focused) next = windows_[i].id;
+        }
+        if (!mapped) modifiers_ = 0;
+        change_focus(next);
+        const bool reverse = count == 2 && samples[1].event.input_sequence < samples[0].event.input_sequence;
+        for (u32 i = 0; i < count; ++i) {
+            const auto& item = samples[reverse ? 1 - i : i];
+            input(windows_[item.index], item.event, item.time);
+        }
+        return true;
+    }
 
 public:
     void reset() {
-        win_ = {};
+        for (auto& win : windows_) win = {};
         for (auto& gc : contexts_) gc = {};
         atoms_.reset();
         properties_.clear();
-        used_ = queued_ = sequence_ = buttons_ = modifiers_ = 0;
+        used_ = queued_ = sequence_ = focus_ = top_ = modifiers_ = 0;
         wanted_ = 12;
         ready_ = closed_ = false;
     }
-    i64 send(Backend& out, const u8* data, u32 bytes) {
+    i64 send(surfaces& screens, const u8* data, u32 bytes) {
         if (closed_) return 0;
         u32 done = 0;
         while (done < bytes) {
@@ -632,19 +751,13 @@ public:
                 if (wanted_ > 4) continue;
             }
             if (ready_) ++sequence_;
-            if (!(ready_ ? dispatch(out) : setup())) { closed_ = true; break; }
+            if (!(ready_ ? dispatch(screens) : setup())) { closed_ = true; break; }
             used_ = 0; wanted_ = 4;
         }
         return done ? i64(done) : -11;
     }
-    i64 receive(Backend& out, u8* data, u32 capacity) {
-        if (!queued_ && !closed_ && win_.mapped) {
-            interactium::input_payload e{};
-            u32 time = 0;
-            const i64 status = out.poll(e, time);
-            if (status == 0) input(e, time);
-            else if (status != -11) closed_ = true;
-        }
+    i64 receive(surfaces& screens, u8* data, u32 capacity) {
+        if (!queued_ && !closed_ && !sample(screens)) closed_ = true;
         if (!queued_) return closed_ ? 0 : -11;
         const u32 n = capacity < queued_ ? capacity : queued_;
         for (u32 i = 0; i < n; ++i) data[i] = replies_[i];

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "files": {
+    "README.md": "8c25bb57a2176f980c5d66947db9194bd951fc0d2c96763d05549992ab2ce333",
+    "a_alone.png": "82efcd5d539bf01a8ffce9a1596ffabc6ec716f316abbe55cbb2e519b03ca729",
+    "a_final.png": "0066098ae1c3b11dfb6fe2739bb1e7fbec4c9d7acbaee3f7f1a2064de05ae43a",
+    "a_moved.png": "58d4d36c5d2b9c30bdca5c38752fdb0ced5a394a3435ef6b7a5f1f973706e3fc",
+    "a_raised.png": "faa43455bfc3f41147ed259dc478fe5e7c0567ba66abc83e40dca85872a5b2e3",
+    "b_moved.png": "284b529b8bb5b384420bc40499314bee6b9af8e50d73eb56bbe997a25c54db24",
+    "b_raised.png": "317f5ae2268727efaa50550dab68420dd2f6d5d5eb9c64b6039aee5b7d3c165a",
+    "both.png": "8b87a6d498836fc70605e4b88ae9265724cced04dd35a7e368dabe430c6f6e62",
+    "closed.png": "912dab90d58272fefc837d4a334d6848509e8b9cff80d223b1c7c879a2a97f26",
+    "linux_1.txt": "553f2248280b95034ffef85e6c3fee72956ea5bd0061387d439022c6da80ff16",
+    "linux_4.txt": "360187fd7d462b0ef04c550c96db5f048052d3ec250b4c0b0b11d8642ec79f39",
+    "xos_1.txt": "fc902fe7d8bda3e2b8be6e0df8a66d826820e3c14df31b46552ad25c9e889ac3",
+    "xos_4.txt": "c2731810a551b4d29271e11c24be57385c19d726de0729a079c1a2152365126d"
+  }
+}

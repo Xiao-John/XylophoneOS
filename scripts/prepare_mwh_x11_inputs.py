@@ -96,7 +96,7 @@ def prepare(output):
     print('MWH_X11_INPUTS_VERIFIED', len(receipt['files']))
 
 
-def bindings(inputs, headers, runtime):
+def bindings(inputs, headers, runtime, client=source):
     lock = read_lock()
     header_files = inventory(headers / 'sysroot')
     header_digest = digest(json.dumps(header_files, sort_keys=True, separators=(',', ':')).encode())
@@ -111,11 +111,11 @@ def bindings(inputs, headers, runtime):
     return {'x11_lock_sha256': sha(lock_path), 'x11_files': verify(inputs),
             'thread_lock_sha256': sha(thread_path), 'thread_files_sha256': header_digest,
             'runtime_lock_sha256': sha(runtime_path), 'runtime_files': runtime_files,
-            'source_sha256': sha(source), 'builder_sha256': sha(Path(__file__))}
+            'source_sha256': sha(client), 'builder_sha256': sha(Path(__file__))}
 
 
-def build_probe(inputs, headers, runtime, output):
-    report = bindings(inputs, headers, runtime)
+def build_probe(inputs, headers, runtime, output, client=source):
+    report = bindings(inputs, headers, runtime, client)
     output.mkdir(parents=True, exist_ok=False)
     env, _ = clean_build_environment(os.environ)
     cc = 'x86_64-elf-gcc'
@@ -127,14 +127,14 @@ def build_probe(inputs, headers, runtime, output):
     libgcc = Path(query('-print-libgcc-file-name'))
     linux = headers / 'sysroot/usr'
     crt = linux / 'lib/x86_64-linux-gnu'
-    obj = output / 'x11_probe.o'
-    executable = output / 'x11_probe.elf'
+    obj = output / (client.stem + '.o')
+    executable = output / (client.stem + '.elf')
     deps = output / 'includes.d'
     search = ':'.join(str(path) for path in (inputs / libraries, runtime / libraries, runtime / 'rootfs/lib64'))
     commands = [[cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-D_GNU_SOURCE',
                  '-fPIE', '-fno-stack-protector', '-nostdinc', '-isystem', inputs / 'sysroot/usr/include',
                  '-isystem', linux / 'include', '-isystem', linux / 'include/x86_64-linux-gnu',
-                 '-isystem', intrinsic, '-MD', '-MF', deps, '-c', source, '-o', obj],
+                 '-isystem', intrinsic, '-MD', '-MF', deps, '-c', client, '-o', obj],
                 [cc, '-nostdlib', '-pie', '-Wl,--build-id=none,--no-undefined,-z,noexecstack,-z,max-page-size=4096',
                  '-Wl,--dynamic-linker,/lib64/ld-linux-x86-64.so.2', '-Wl,-rpath-link,' + search,
                  crt / 'Scrt1.o', crt / 'crti.o', obj, inputs / libraries / 'libxcb.so.1',
@@ -143,7 +143,7 @@ def build_probe(inputs, headers, runtime, output):
     with (output / 'build.log').open('w') as log:
         for command in commands:
             subprocess.run(command, check=True, env=env, stdout=log, stderr=subprocess.STDOUT)
-    require(bindings(inputs, headers, runtime) == report, 'X11 inputs changed during build')
+    require(bindings(inputs, headers, runtime, client) == report, 'X11 inputs changed during build')
     aliases = [(inputs, '$X11'), (headers, '$HEADERS'), (runtime, '$LINUX'), (output, '$OUTPUT'),
                (intrinsic, '$INTRINSIC'), (libgcc, '$LIBGCC'), (root, '$REPO')]
 

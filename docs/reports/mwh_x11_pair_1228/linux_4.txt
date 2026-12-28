@@ -1,0 +1,38 @@
+Linux (none) 5.15.0-25-generic #25-Ubuntu SMP Wed Mar 30 15:54:22 UTC 2022 x86_64 GNU/Linux
+LINUX_CPUS 4
+3c7b4791fe647ab1037a05af80ecf5810acc0be4a8c2376898a44fd953b40f14  /bin/x11_pair
+a87fec14aeedb537d0b2a80c6a3308b82e774d86541dff4654a75ab1fd22df0a  /lib64/ld-linux-x86-64.so.2
+4ebb1967c395ca547dcfeaeeab7a2819724604a331aede44e8a749a7e1a4628e  /lib/x86_64-linux-gnu/libc.so.6
+98343a8324ea62ed75a13c923ed5dea96b7a8ad41aeba9f18126c4cbf7178064  /lib/x86_64-linux-gnu/libXau.so.6
+1dc3ff1269a5ede69ef9a8ec2436d73fccbcd10531055b359292e0bde4e29b46  /lib/x86_64-linux-gnu/libXdmcp.so.6
+aabc489094abd96c876d1c989a2da8a8aa6d28f5a676c4a84dd6d0a0c34aec5d  /lib/x86_64-linux-gnu/libxcb.so.1
+e4ad21c203d8e8b9b7f49071311339af6b438026e1ad236403e3b379b022f23d  /lib/x86_64-linux-gnu/libbsd.so.0
+bb376813876bb214535bbbdac70f2c0c4b00baecb81557dab78a79518248df06  /lib/x86_64-linux-gnu/libmd.so.0
+MWH_PAIR_BOTH
+LINUX_PAIR_FRAME both 2 B
+MWH_PAIR_B_MOVED
+LINUX_PAIR_FRAME b_moved 2 B
+MWH_PAIR_A_RAISED
+LINUX_PAIR_FRAME a_raised 2 A
+MWH_PAIR_A_MOVED
+LINUX_PAIR_FRAME a_moved 2 A
+MWH_PAIR_B_RAISED
+LINUX_PAIR_FRAME b_raised 2 B
+MWH_PAIR_A_ALONE
+LINUX_PAIR_FRAME a_alone 1 A
+MWH_PAIR_A_FINAL
+LINUX_PAIR_FRAME a_final 1 A
+MWH_PAIR_CLOSED
+LINUX_PAIR_FRAME closed 0 -
+LINUX_PAIR_PASS
+LINUX_RESULT 0
+9270d18dbb4f2418d4b7a24860d9afd4a118a1a2abfddead2b14fea42035e7ea  both.rgb
+7be024ee0b74dbfe8e52179dc7052573393b367cff74248da9afc588bc5ea2d0  b_moved.rgb
+7a82fe42b96cb5b464d483d2328a8de68c3e5a3a522e44b81f5c8261d115a40a  a_raised.rgb
+4288fc52580ffc9fea59d989c500dc7d0b46480b404fe5f4002379313bc4b86e  a_moved.rgb
+929cffbf2bc9b6d2afd45042274b190b2619f2865e67548f58ed7b2a0aae7baa  b_raised.rgb
+6d2c0e2ad59ca7c2dae35722323fcf6c03b260366eec8ad27631dd32dec0a7cc  a_alone.rgb
+2970643ef4bffab6396a41e172c3e4250c3dada5bb995235a20d721873a0ad3a  a_final.rgb
+9cd06ed1ddd1b7eef56cf40cda6a34057043249d2585f8b3bb42d0bf0b97131a  closed.rgb
+LINUX_TEST_DONE
+[    5.505119] reboot: Power down

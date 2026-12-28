@@ -108,7 +108,7 @@ def prepare(args, lock, expected, xvfb):
     return files, pixels
 
 
-def click(guest):
+def click(guest, x=80, y=66):
     def event(kind, **values):
         guest.qmp('input-send-event', {'events': [{'type': kind, 'data': values}]})
         xos.pump(guest, 0.07)
@@ -122,12 +122,12 @@ def click(guest):
     # Clip at the top-left corner, then move to exactly the Linux control point.
     move('x', -800)
     move('y', -600)
-    move('x', 80)
-    move('y', 66)
+    move('x', x)
+    move('y', y)
     event('btn', button='left', down=True)
     event('btn', button='left', down=False)
-    move('x', 320)
-    move('y', 234)
+    move('x', 400 - x)
+    move('y', 300 - y)
 
 
 def check_idle(guest, record, report):
@@ -181,12 +181,12 @@ def run_xos(guest, out, report, pixels):
     xos.stop_desktop(guest, report, processes)
 
 
-def boot_xos(args, out, files, report, pixels):
+def boot_xos(args, out, files, report, pixels, *, label='xwud', runner=run_xos):
     native = xos.build(args.system, out / 'native')
     receipt = json.loads((out / 'native/build_receipt.json').read_bytes())
     report.update(native_sha256=sha(native), build_receipt_sha256=sha(out / 'native/build_receipt.json'))
     require(receipt['elf_sha256'] == report['native_sha256'], 'unexpected MWH binary')
-    with TemporaryDirectory(prefix='mwh_xwud_') as temporary:
+    with TemporaryDirectory(prefix='mwh_' + label + '_') as temporary:
         temp = Path(temporary)
         disk = temp / 'work.img'
         xos.create_fat32(disk, 512)
@@ -199,12 +199,12 @@ def boot_xos(args, out, files, report, pixels):
             source.write_bytes(data)
             xos.transfer(disk, 'import', '/mwh/rootfs/' + name, source)
         report['disk_sha256'] = sha(disk)
-        guest = xos.Guest(args.system / 'xos-install.iso', 'xwud', work_disk=disk, log_dir=out, cpus=args.cpus)
+        guest = xos.Guest(args.system / 'xos-install.iso', label, work_disk=disk, log_dir=out, cpus=args.cpus)
         try:
-            run_xos(guest, out, report, pixels)
+            runner(guest, out, report, pixels)
         finally:
             guest.close()
-            report['serial_sha256'] = sha(out / 'xwud_serial.log')
+            report['serial_sha256'] = sha(out / (label + '_serial.log'))
     require(all(sha(root / name) == value for name, value in receipt['sources'].items()) and
             sha(out / 'native/build_receipt.json') == report['build_receipt_sha256'] and
             sha(native) == report['native_sha256'], 'MWH sources, receipts or binary changed')
@@ -276,17 +276,17 @@ def check_xos(out, report, pixels):
     return frames
 
 
-def boot_linux(args, out, files, clients, report, frames):
-    with TemporaryDirectory(prefix='mwh_xwud_xvfb_') as temporary:
+def boot_linux(args, out, files, clients, report, frames, *, controller=driver, init=startup, checker=check_linux):
+    with TemporaryDirectory(prefix='mwh_xvfb_') as temporary:
         temp = Path(temporary)
         report['compiler'] = linux.compile_driver(temp, files, args.thread_inputs, args.x11_inputs,
-                                                  args.inputs, source=driver)
+                                                  args.inputs, source=controller)
         files['bin/busybox'] = args.busybox.read_bytes()
         require(digest(files['bin/busybox']) == busybox_sha and sha(args.kernel) == kernel_sha,
                 'wrong Linux reference kernel or BusyBox')
         files.update(clients)
         archive = temp / 'initrd.cpio'
-        archive.write_bytes(linux.initramfs(files, startup))
+        archive.write_bytes(linux.initramfs(files, init))
         report.update(initramfs_sha256=sha(archive), control_sha256=digest(files['bin/x11_control']),
                       kernel_sha256=kernel_sha, busybox_sha256=busybox_sha)
         command = ['qemu-system-x86_64', '-machine', 'pc,accel=tcg', '-cpu', 'max',
@@ -297,7 +297,7 @@ def boot_linux(args, out, files, clients, report, frames):
         with serial.open('wb') as stream:
             subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, timeout=240, check=True)
         report['linux_serial_sha256'] = sha(serial)
-        check_linux(serial.read_text(errors='replace'), args.cpus, clients, frames)
+        checker(serial.read_text(errors='replace'), args.cpus, clients, frames)
 
 
 def sources():

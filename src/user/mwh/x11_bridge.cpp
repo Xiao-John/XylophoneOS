@@ -14,9 +14,11 @@ u64 deadline() {
 
 // Only the native broker holds the desktop admission and the channel. The
 // Linux client supplies XIDs and pixels, never a service PID or session token.
+client* session = nullptr;
+u64 service = 0;
+
 struct surface {
-    client* session = nullptr;
-    u64 service = 0, object = 0, serial = 0;
+    u64 object = 0, serial = 0;
     u32 width = 0, height = 0;
     u32 pixels[800 * 600]{};
     x11::rect dirty{};
@@ -86,9 +88,12 @@ struct surface {
         dirty = {};
         return true;
     }
-    i64 poll(input_payload& event, u32& time) {
-        const auto result = session->input(object, event, deadline());
-        if (result) return result == process_error_would_block ? -11 : -5;
+    i64 poll(input_payload& event, u32& time, bool& focused) {
+        input_state_reply state{};
+        if (session->input_state(object, state, deadline())) return -5;
+        focused = (state.flags & input_focused) != 0;
+        if (!(state.flags & input_present)) return -11;
+        event = state.event;
         const i64 now = sdk::syscall(sys_clock_monotonic);
         if (now < 0) return -5;
         time = u32(u64(now) / 1000000);
@@ -96,35 +101,38 @@ struct surface {
     }
 };
 
-surface screen;
+surface screens[x11::window_limit];
 x11::connection<surface> protocol;
 } // namespace
 
-void bind(interactium::client& session, u64 service) {
-    screen.session = &session;
-    screen.service = service;
+void bind(interactium::client& client, u64 pid) {
+    session = &client;
+    service = pid;
 }
 
 i64 open() {
-    if (!screen.session || !screen.service || screen.session->session()) return -111;
-    if (screen.session->open(screen.service, deadline())) {
-        screen.session->close();
+    if (!session || !service || session->session()) return -111;
+    if (session->open(service, deadline(), interactium::capability_input_state)) {
+        session->close();
         return -111;
     }
     protocol.reset();
     return 0;
 }
 
-i64 send(const u8* data, u32 bytes) { return protocol.send(screen, data, bytes); }
-i64 receive(u8* data, u32 capacity) { return protocol.receive(screen, data, capacity); }
+i64 send(const u8* data, u32 bytes) { return protocol.send(screens, data, bytes); }
+i64 receive(u8* data, u32 capacity) { return protocol.receive(screens, data, capacity); }
 
 void close() {
-    if (!screen.session) return;
-    if (screen.session->session())
-        (void)screen.session->status(interactium::message_type::disconnect, 0, nullptr, 0, deadline());
-    screen.session->close();
-    screen.object = screen.serial = 0;
-    screen.dirty = {};
+    if (!session) return;
+    if (session->session())
+        (void)session->status(interactium::message_type::disconnect, 0, nullptr, 0, deadline());
+    session->close();
+    for (auto& screen : screens) {
+        screen.object = screen.serial = 0;
+        screen.width = screen.height = 0;
+        screen.dirty = {};
+    }
     protocol.reset();
 }
 } // namespace xos::mwh::x11_bridge

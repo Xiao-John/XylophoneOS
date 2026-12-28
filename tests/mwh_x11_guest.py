@@ -242,6 +242,19 @@ def run_window(guest, out, mode, baseline, counters, record):
     print('PASS', line, flush=True)
 
 
+def desktop_pids(started):
+    # A scheduler migration can split a supervisor line at any byte on SMP.
+    # Strip only complete migration records from the parsing copy.
+    reply = re.sub(rb'\[sched\] event=migrate pid=\d+ from=\d+ to=\d+\r?\n', b'', started)
+    displays = re.findall(rb'\[display-start\] pid=(\d+) result=0\r?\n', reply)
+    services = re.findall(rb'\[interactium-start\] pid=(\d+) display=(\d+)\r?\n', reply)
+    require(len(displays) == len(services) == 1 and displays[0] == services[0][1],
+            'missing or inconsistent desktop startup records: ' + repr(started[-1200:]))
+    service, display = map(int, services[0])
+    require(service > 0 and display > 0 and service != display, 'invalid desktop PIDs')
+    return service, display
+
+
 def start_desktop(guest, report):
     guest.expect(b'xos64> ', timeout=60)
     send_bytes(guest, b'run\r')
@@ -258,11 +271,10 @@ def start_desktop(guest, report):
     require(initial[1:] == (2, 0), 'startup tasks did not settle')
     report['initial'] = initial
     started = command(guest, 'interactium-start', b'[interactium-service] ready', timeout=60)
-    service = int(re.search(rb'\[interactium-start\] pid=(\d+)', started)[1])
-    display = int(re.search(rb'\[display-start\] pid=(\d+)', started)[1])
+    processes = desktop_pids(started)
     report['baseline'] = resources(guest)
     report['desktop_baseline'] = vacant(guest)
-    return service, display
+    return processes
 
 
 def stop_desktop(guest, report, processes):

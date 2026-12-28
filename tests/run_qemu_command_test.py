@@ -80,6 +80,15 @@ class work_disk_test(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_command("qemu", self.image, self.disk, None)
 
+    def test_nic_does_not_share_the_virtio_disk_irq(self):
+        for storage, nic, pcm in ((self.virtio, "07.0", "05.0"), (self.ata, "05.0", "07.0")):
+            self.write_metadata("manifest.json", storage)
+            args = qemu_command(self.image, iso=True, work_disk=self.disk, network=True,
+                                pcm_capture=self.root / "out.wav")
+            for device, slot in (("virtio-net-pci", nic), ("virtio-sound-pci", pcm)):
+                value, = [part for part in args if part.startswith(device + ",")]
+                self.assertIn("addr=" + slot, value.split(","))
+
 
 class CaptureArgumentTest(unittest.TestCase):
     @patch("run_qemu.shutil.which", return_value="qemu-system-x86_64")

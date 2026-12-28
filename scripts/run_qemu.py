@@ -163,6 +163,12 @@ def find_ovmf_code():
     raise SystemExit("OVMF firmware not found; set XOS_OVMF_CODE=/path/to/edk2-x86_64-code.fd")
 
 
+def pc_driver_instances(work_disk_backend):
+    # i440fx routes slots 5 and 6 to the same IRQ. The NIC requires exclusive
+    # delivery, whereas the sound driver polls and can share the disk's line.
+    return (57, 41) if work_disk_backend in ("virtio", "virtio-transitional") else (41, 57)
+
+
 def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="unix", debug_port=None,
                  cpu="qemu64,+rdrand", work_disk=None, iso=False, uefi=False, network=False, network_capture=None,
                  network_peer_port=None, network_device_id=None, qtest_pipe=None,
@@ -269,15 +275,16 @@ def qemu_command(image, *, vga=False, display=None, qmp=None, qmp_transport="uni
                         "-device", f"virtio-blk-pci,drive=xoswork,disable-legacy={legacy},disable-modern=off,addr=06.0"]
     if dma_remapping:
         command += ["-device", "intel-iommu,intremap=off,caching-mode=on,device-iotlb=off,aw-bits=39"]
+    nic, sound = pc_driver_instances(work_disk_backend if work_disk is not None and network else "ata")
     if pcm_capture is not None:
         # Explicit finite WAV capture; never select a host speaker backend.
         capture_path = str(pcm_capture).replace(",", ",,")
         command += ["-audiodev", f"wav,id=xospcm,path={capture_path},out.frequency=48000,out.channels=2,out.format=s16",
-                    "-device", "virtio-sound-pci,audiodev=xospcm,streams=1,addr=07.0,id=xossound"]
+                    "-device", f"virtio-sound-pci,audiodev=xospcm,streams=1,addr={(sound-1)//8:02x}.0,id=xossound"]
     if network:
         backend = ("user,id=xosnet" if network_peer_port is None else
                    f"socket,id=xosnet,connect=127.0.0.1:{network_peer_port}")
-        device = "virtio-net-pci,disable-legacy=on,romfile=,netdev=xosnet,addr=05.0,mac=52:54:00:12:34:56"
+        device = f"virtio-net-pci,disable-legacy=on,romfile=,netdev=xosnet,addr={(nic-1)//8:02x}.0,mac=52:54:00:12:34:56"
         if network_device_id is not None:
             device += ',id=' + network_device_id
         command += ["-netdev", backend, "-device", device]
@@ -303,7 +310,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vga", action="store_true", help="open an SDL VGA window")
     parser.add_argument("--display", help="QEMU display backend (for example sdl, gtk, or none)")
-    parser.add_argument("--network", action="store_true", help="enable the explicit modern VirtIO-net user-driver profile (instance 41)")
+    parser.add_argument("--network", action="store_true", help="enable Virtio-net (instance 57 with Virtio work disk, otherwise 41)")
     parser.add_argument("--real-mode", action="store_true", help="run the original 16-bit exercise")
     parser.add_argument("--debug-port", type=int, help="pause at reset and listen on loopback for LLDB/GDB")
     parser.add_argument("--work-disk", type=Path, help="existing work disk image matching the sealed storage profile")

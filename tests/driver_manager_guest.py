@@ -13,6 +13,8 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(root / 'scripts'), str(root / 'tests')]
 from boot_smoke import Guest
+from release_launcher import storage_backend
+from run_qemu import pc_driver_instances
 from f20_ipc_resource_guest import snapshot
 from make_work_disk import create_fat32
 from process_smoke import command, resources
@@ -49,6 +51,7 @@ def sample(guest):
 
 
 def run(guest, report, args):
+    nic, sound = pc_driver_instances(report['work_disk_backend'])
     guest.expect(b'xos64> ', timeout=60)
     send_bytes(guest, b'run\r')
     guest.expect_supervisor(trace=True, timeout=60)
@@ -62,14 +65,14 @@ def run(guest, report, args):
     def show(name, mode, instance, phase='ready'):
         return status(driver('show ' + name), name, mode, instance, phase)
 
-    def start_net(mode='raw', instance=41, grant_error=None):
+    def start_net(mode='raw', instance=nic, grant_error=None):
         suffix = ' raw' if mode == 'raw' else ''
         phase = 'ready' if grant_error is None else 'failed'
         return status(driver(f'start net {instance}{suffix}'), 'net', mode, instance, phase, grant_error)
 
     def start_pcm(grant_error=None):
         phase = 'ready' if grant_error is None else 'failed'
-        return status(driver('start pcm 57'), 'pcm', 'output', 57, phase, grant_error)
+        return status(driver(f'start pcm {sound}'), 'pcm', 'output', sound, phase, grant_error)
 
     def stop(name, mode, instance, attempt):
         ended = status(driver('stop ' + name), name, mode, instance, 'exited')
@@ -87,34 +90,34 @@ def run(guest, report, args):
     checks.append('list_and_invalid_instance_without_activation')
 
     if b'net=stack,raw' not in listing:
-        missing = driver('start net 41')
-        status(missing, 'net', 'stack', 41, 'failed')
+        missing = driver(f'start net {nic}')
+        status(missing, 'net', 'stack', nic, 'failed')
         check(b'stage=stack_unavailable' in missing, missing)
         checks.append('missing_stack_requires_explicit_raw')
     if args.deny_dma:
         start_net(grant_error=-3)
         start_pcm(grant_error=-3)
-        show('net', 'raw', 41, 'failed')
-        show('pcm', 'output', 57, 'failed')
+        show('net', 'raw', nic, 'failed')
+        show('pcm', 'output', sound, 'failed')
         checks.append('default_dma_policy_denies_both_drivers')
         return
 
     start_net(instance=249, grant_error=-7)  # PCI 00:1f.0 is empty in this profile.
     show('net', 'raw', 249, 'failed')
     checks.append('absent_device_failure')
-    for name, mode, instance, suffix in (('net', 'raw', 57, ' raw'), ('pcm', 'output', 41, '')):
+    for name, mode, instance, suffix in (('net', 'raw', sound, ' raw'), ('pcm', 'output', nic, '')):
         mismatch = driver(f'start {name} {instance}{suffix}')
         status(mismatch, name, mode, instance, 'failed')
         check(b'phase=ready' not in mismatch, mismatch)
     checks.append('wrong_device_type_never_ready')
-    data = command(guest, 'net-probe 41', b'kind=exited code=0', timeout=30)
+    data = command(guest, f'net-probe {nic}', b'kind=exited code=0', timeout=30)
     check(b'NET_USER_DRIVER_PASS' in data and b'[net] close=0' in data, data)
     checks.append('one_shot_arp_irq_and_reset')
 
     # Legacy launches return their PID before the service publishes its endpoint.
     for name, line, ready, mode, instance in (
-            ('net', 'net-start 41 raw', b'[net] ready user_driver=1', 'raw', 41),
-            ('pcm', 'pcm-start 57', b'[pcm] ready rate=48000', 'output', 57)):
+            ('net', f'net-start {nic} raw', b'[net] ready user_driver=1', 'raw', nic),
+            ('pcm', f'pcm-start {sound}', b'[pcm] ready rate=48000', 'output', sound)):
         offset = len(guest.output)
         prefix = f'[{name}-start] pid='.encode()
         receipt = command(guest, line, prefix)
@@ -127,24 +130,24 @@ def run(guest, report, args):
     checks.append('legacy_launch_manager_stop_and_single_reap')
 
     net = start_net()
-    driver('start net 41 raw', b'[driver] blocked=')
-    driver('start pcm 41', b'[driver] blocked=')
-    check(show('net', 'raw', 41) == net, 'duplicate start replaced network owner')
+    driver(f'start net {nic} raw', b'[driver] blocked=')
+    driver(f'start pcm {nic}', b'[driver] blocked=')
+    check(show('net', 'raw', nic) == net, 'duplicate start replaced network owner')
     pcm = start_pcm()
     check(pcm[0] > net[0] and pcm[1] != net[1], 'driver identities overlap')
     command(guest, 'pcm-play 160', b'PCM_PROBE_PASS frames=7680', timeout=30)
     command(guest, 'pcm-stop', b'[pcm-stop] exited')
-    check(show('pcm', 'output', 57, 'exited') == (pcm[0], 0), 'PCM exit not collected')
-    check(show('net', 'raw', 41) == net, 'PCM stop broke network')
+    check(show('pcm', 'output', sound, 'exited') == (pcm[0], 0), 'PCM exit not collected')
+    check(show('net', 'raw', nic) == net, 'PCM stop broke network')
     command(guest, 'net-stop', f'[wait] pid={net[1]} kind=exited code=0'.encode())
-    check(show('net', 'raw', 41, 'exited') == (net[0], 0), 'network exit not collected')
+    check(show('net', 'raw', nic, 'exited') == (net[0], 0), 'network exit not collected')
     checks.append('manager_launch_legacy_stop_conflicts_coexistence_and_playback')
 
     if args.stack:
         stack = start_net('stack')
         command(guest, 'net-info', b'[net-info] sessions=')
-        check(show('net', 'stack', 41) == stack, 'stack identity changed')
-        stop('net', 'stack', 41, stack[0])
+        check(show('net', 'stack', nic) == stack, 'stack identity changed')
+        stop('net', 'stack', nic, stack[0])
         checks.append('net2_resources_and_stop')
 
     report['baseline'] = sample(guest)
@@ -153,9 +156,9 @@ def run(guest, report, args):
         net, pcm = start_net(), start_pcm()
         check(previous < net[0] < pcm[0], f'non-increasing attempt in round {cycle + 1}')
         previous = pcm[0]
-        stop('net', 'raw', 41, net[0])
-        check(show('pcm', 'output', 57) == pcm, 'network stop broke PCM')
-        stop('pcm', 'output', 57, pcm[0])
+        stop('net', 'raw', nic, net[0])
+        check(show('pcm', 'output', sound) == pcm, 'network stop broke PCM')
+        stop('pcm', 'output', sound, pcm[0])
         current = sample(guest)
         report['samples'].append(current)
         check(current == report['baseline'], f'resource drift after round {cycle + 1}: {current}')
@@ -165,11 +168,11 @@ def run(guest, report, args):
     net, pcm = start_net(), start_pcm()
     command(guest, f'kill {net[1]}', b'kill: accepted')
     command(guest, f'wait {net[1]}', f'[wait] pid={net[1]} kind=killed'.encode())
-    check(show('net', 'raw', 41, 'failed') == (net[0], 0), 'explicit wait lost exit')
+    check(show('net', 'raw', nic, 'failed') == (net[0], 0), 'explicit wait lost exit')
     command(guest, f'wait {net[1]}', b'wait: error=-1')
     command(guest, f'kill {pcm[1]}', b'kill: accepted')
     pump(guest, .2)
-    check(show('pcm', 'output', 57, 'failed') == (pcm[0], 0), 'show did not reap PCM')
+    check(show('pcm', 'output', sound, 'failed') == (pcm[0], 0), 'show did not reap PCM')
     command(guest, f'wait {pcm[1]}', b'wait: error=-1')
     checks.append('abrupt_exit_explicit_wait_and_show_each_reap_once')
     # The killed NIC has unconfirmed DMA. Verify a real kernel refusal on a new attempt.
@@ -202,7 +205,8 @@ def main():
     image = system / 'xos-install.iso'
     check_hash(image, manifest['artifacts'][image.name]['sha256'], 'system ISO')
     out.mkdir(parents=True, exist_ok=False)
-    report = {'status': 'not_run', 'build_id': manifest['build_id'], 'profile': policy,
+    report = {'status': 'not_run', 'work_disk_backend': storage_backend(manifest['storage_backend']),
+              'build_id': manifest['build_id'], 'profile': policy,
               'iso_sha256': sha(image), 'runner_sha256': sha(Path(__file__)), 'checks': [],
               'stack': args.stack, 'rounds': 0 if args.deny_dma else args.rounds, 'samples': []}
     with tempfile.TemporaryDirectory(prefix='xos_driver_manager_') as temp:

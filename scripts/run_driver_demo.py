@@ -7,7 +7,8 @@ import subprocess
 import tempfile
 
 from make_work_disk import create_fat32
-from run_qemu import qemu_command
+from run_qemu import pc_driver_instances, qemu_command
+from release_launcher import image_backend
 
 
 def main():
@@ -21,9 +22,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix='xos_driver_demo_') as folder:
         disk = Path(folder) / 'work.img'
         create_fat32(disk, 512)
-        command = qemu_command(image, iso=True, work_disk=disk, network=True,
+        backend = image_backend(image)
+        nic, pcm = pc_driver_instances(backend)
+        command = qemu_command(image, iso=True, work_disk=disk, network=True, work_disk_backend=backend,
                                pcm_capture=Path(folder) / 'capture.wav')
-        print('Enter run, then demo quiet, driver scan and driver list. NIC 41, PCM 57. Ctrl-C exits QEMU.')
+        print(f'Enter run, then demo quiet, driver scan and driver list. NIC {nic}, PCM {pcm}. Ctrl-C exits QEMU.')
         print('The work disk and WAV capture are temporary.', flush=True)
         try:
             subprocess.run(command, check=True)

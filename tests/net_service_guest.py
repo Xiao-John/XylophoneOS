@@ -15,6 +15,8 @@ import threading
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'scripts'), str(ROOT / 'tests')]
 from boot_smoke import Guest
+from release_launcher import storage_backend
+from run_qemu import pc_driver_instances
 from f20_ipc_resource_guest import snapshot as ipc_snapshot
 from build_net_lifecycle_probe import INPUTS
 from make_work_disk import create_fat32
@@ -82,7 +84,7 @@ def main():
 
     def start_service():
         start = len(guest.output)
-        output = command(guest, 'net-start 41', b'[net-start] pid=', timeout=60)
+        output = command(guest, f'net-start {nic}', b'[net-start] pid=', timeout=60)
         match = re.search(rb'\[net-start\] pid=(\d+)', output)
         if not match:
             raise AssertionError('missing service PID')
@@ -123,6 +125,7 @@ def main():
 
     try:
         manifest = json.loads((system / 'manifest.json').read_text())
+        nic, _ = pc_driver_instances(storage_backend(manifest['storage_backend']))
         receipt = json.loads((fixtures / 'receipt.json').read_text())
         verify_inputs()
         if 'net_lwip_inputs.json' not in manifest['artifacts']:
@@ -145,7 +148,7 @@ def main():
             guest.expect_supervisor(trace=True, timeout=60)
             command(guest, 'demo quiet', b'demo tasks'); pump(guest, 0.2)
             command(guest, 'audio stop', b'audio: service stopped')
-            warmup = command(guest, 'net-probe 41', b'NET_USER_DRIVER_PASS', timeout=60)
+            warmup = command(guest, f'net-probe {nic}', b'NET_USER_DRIVER_PASS', timeout=60)
             if b'[net] close=0' not in warmup:
                 raise AssertionError('NIC warmup reset failed')
             before_service = resources(guest)
@@ -168,7 +171,7 @@ def main():
             for _ in range(4):
                 holders.append(spawn('hold_session', b'NET_SESSION_READY')[0])
             info(13, 8)
-            command(guest, 'driver show net', b'net mode=stack instance=41 phase=ready')
+            command(guest, 'driver show net', f'net mode=stack instance={nic} phase=ready'.encode())
             run('info', b'NET_LIFECYCLE_FAIL', code=91)
             info(13, 8); report['checks'].append('twelve_applications_eight_connections_controller_reserved_budget')
             for pid in holders:
@@ -300,7 +303,7 @@ def main():
             # F24/F27 keeps the dead owner's process record, root and charges
             # while device_store.retains_process(pid). The two 64-entry queues
             # alone account for 2 * (4096 + 64 * 2048) bytes, or 66 pages.
-            lost = command(guest, 'driver show net', b'net mode=stack instance=41 phase=failed')
+            lost = command(guest, 'driver show net', f'net mode=stack instance={nic} phase=failed'.encode())
             if f'last_pid={service}'.encode() not in lost or b'outcome=killed' not in lost:
                 raise AssertionError('manager did not collect the killed service')
             quarantined = resources(guest)
@@ -311,7 +314,7 @@ def main():
             # Compare all counters to the pre-regrant sample. Even the first
             # rejected launch must retire its own building child completely.
             for _ in range(3):
-                output = command(guest, 'net-start 41', b'net: start error=-11', timeout=30)
+                output = command(guest, f'net-start {nic}', b'net: start error=-11', timeout=30)
                 if b'[net-start] pid=' in output:
                     raise AssertionError('quarantined NIC acquired by a new owner')
                 restored(quarantined)
@@ -331,7 +334,7 @@ def main():
             guest.expect_supervisor(trace=True, timeout=60)
             command(guest, 'demo quiet', b'demo tasks'); pump(guest, 0.2)
             command(guest, 'audio stop', b'audio: service stopped')
-            warmup = command(guest, 'net-probe 41', b'NET_USER_DRIVER_PASS', timeout=60)
+            warmup = command(guest, f'net-probe {nic}', b'NET_USER_DRIVER_PASS', timeout=60)
             if b'[net] close=0' not in warmup:
                 raise AssertionError('reboot NIC warmup reset failed')
             restored(before_service)

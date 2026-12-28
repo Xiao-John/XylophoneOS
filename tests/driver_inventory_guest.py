@@ -224,13 +224,14 @@ def main():
                     marker = Path(folder) / 'pending'
                     marker.write_bytes(b'pending recovery')
                     transfer(disk, 'import', '/var/lib/xypm/transaction', marker)
-                cmd = qemu_command(image, iso=True, work_disk=disk, network=41 in nics,
-                                   work_disk_backend='virtio' if storage else 'ata',
+                cmd = qemu_command(image, iso=True, work_disk=disk, network=bool(nics) if storage else 41 in nics,
                                    pcm_capture=out / (name + '.wav') if audio else None)
-                if audio == 41:
-                    cmd = [part.replace('addr=07.0', 'addr=05.0') if part.startswith('virtio-sound-pci,')
+                if name == 'shared_irq':
+                    # Deliberately undo the normal QEMU placement for this negative case.
+                    cmd = [part.replace('addr=07.0', 'addr=05.0') if part.startswith('virtio-net-pci,')
+                           else part.replace('addr=05.0', 'addr=07.0') if part.startswith('virtio-sound-pci,')
                            else part for part in cmd]
-                if 57 in nics:
+                if not storage and 57 in nics:
                     cmd += ['-netdev', 'user,id=second', '-device',
                             'virtio-net-pci,netdev=second,disable-legacy=on,romfile=,addr=07.0']
                 if other:

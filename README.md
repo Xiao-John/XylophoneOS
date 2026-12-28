@@ -4,6 +4,17 @@
 可在系统内编辑、保存、编译和运行程序。AArch64 可在 QEMU virt 上启动 Xsh，读写工作盘并运行原生静态程序。
 两种架构共用一套支持直接 EFI 和 GRUB EFI 的 A/B 引导管理器。
 
+## XOS 1.0.0
+
+从[发行页](https://github.com/Xiao-John/XylophoneOS/releases/tag/v1.0.0)下载适合自己环境的安装介质。
+
+- **x86-64 虚拟机**　把 `XOS-1.0.0-x86_64.iso` 挂到光驱，用传统 BIOS 从光盘启动。
+  准备一块空盘，按提示检查并确认安装。移除光盘后，硬盘直接启动 Mobius Qt 桌面。
+- **Apple Silicon Mac**　安装 `XEW-1.0.0-arm64.pkg`，在终端运行 `xew`。
+  安装包包含原生 AArch64 XOS 1.0.0、工作盘模板和 SDK。
+
+[安装步骤、虚拟机参数与版本说明](docs/releases/1.0.0.md)
+
 ## SDK 预发布
 
 [xos-sdk-glibc-preview-4](https://github.com/Xiao-John/XylophoneOS/releases/tag/xos-sdk-glibc-preview-4)
@@ -19,9 +30,9 @@ mkdir consumer
 
 详见[应用开发示例](docs/releases/glibc_host_sdk.md)。旧 newlib 工具链仍可从
 [Preview 2](https://github.com/Xiao-John/XylophoneOS/releases/tag/xos-sdk-preview-2) 获取。
-想体验已发布的 XOS 镜像，从下方稳定发行开始。要参与开发，可直接跳到[从源码构建](#从源码构建)。
+开发者可直接跳到[从源码构建](#从源码构建)。
 
-## 稳定发行 0.0.2-1103
+## 历史发行 0.0.2-1103
 
 [XylophoneOS Revival version 0.0.2-1103](https://github.com/Xiao-John/XylophoneOS/releases/tag/v0.0.2-1103)
 

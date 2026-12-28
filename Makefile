@@ -41,7 +41,7 @@ smoke_aarch64_native: smoke_aarch64
 	$(PYTHON) tests/aarch64_sdk_host.py --system "$(AARCH64_WORK_BUILD)"
 	$(PYTHON) tests/aarch64_native_smoke.py --system "$(AARCH64_WORK_BUILD)" --denied build/aarch64
 
-.PHONY: xew run_xew package_xew smoke_xew
+.PHONY: xew run_xew package_xew package_xew_pkg smoke_xew
 xew:
 	$(PYTHON) scripts/build_xew.py
 
@@ -50,6 +50,9 @@ run_xew: xew
 
 package_xew: xew
 	$(PYTHON) scripts/package_xew.py
+
+package_xew_pkg: xew
+	$(PYTHON) scripts/package_xew_installer.py --output build/XEW-$(shell cat VERSION)-arm64.pkg
 
 smoke_xew: package_xew
 	$(PYTHON) tests/xew_host.py

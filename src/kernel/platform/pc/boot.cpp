@@ -86,5 +86,9 @@ u64 boot_payload_size;
 #if XOS_EASTER_EGGS
     xos::format::text("The underscores made it to 64 bits.\r\n");
 #endif
+#if XOS_START_RUNTIME
+    xos::tasks_start();
+#else
     xos::run_console();
+#endif
 }

@@ -1,12 +1,12 @@
 # 已发布版本与下一次发行准备
 
-2026-12-28 核对。[0.0.2-1103](https://github.com/Xiao-John/XylophoneOS/releases/tag/v0.0.2-1103)
-为当前稳定发行。[glibc SDK Preview 4](https://github.com/Xiao-John/XylophoneOS/releases/tag/xos-sdk-glibc-preview-4)
+2026-12-28，当前版本 [1.0.0](1.0.0.md) 提供可独立安装的桌面 ISO 和 XEW macOS 安装包。
+[glibc SDK Preview 4](https://github.com/Xiao-John/XylophoneOS/releases/tag/xos-sdk-glibc-preview-4)
 为独立的 Linux x86-64 静态应用开发套件。
 
 ## 下一版准备
 
-1. 先确定新版本并更新 `VERSION` 与对应发行说明。当前值仍与已发布版本相同。
+1. 先确定新版本并更新 `VERSION` 与对应发行说明。桌面光盘与 XEW 按[安装介质流程](../work_log/9d12884a_xos_1_0_0_desktop_iso_and_xew_macos_installer.md)配套复建。
 2. 按[统一 glibc 流程](glibc_pipeline.md)从同一提交构建普通 ISO、安装 ISO、SDK、
    发行盘和实际随包软件。PC 默认使用受信 QEMU 的现代 Virtio 工作盘，安装清单也携带
    `storage_backend`。从解压目录验证 `launch.py`、空盘安装、有数据盘冷启和回退。

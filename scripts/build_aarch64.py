@@ -14,6 +14,7 @@ from build_uefi import build_fat32_esp_image, find_clang
 from aarch64_cxx import TARGET, linker, verify as verify_sdk
 from elf_to_efi import EM_AARCH64, convert_elf_to_efi, parse_elf64
 from run_aarch64 import DEFAULT_BUILD, ESP_NAME
+from release_version import read_release_version
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCH = "src/kernel/arch/aarch64"
@@ -65,7 +66,8 @@ def loader_flags(platform):
 def input_hashes(clang: str, platform: str = "virt") -> dict:
     # Ask the cross compiler for the active include closure, without including
     # a stale generated build_info.hpp or unrelated backends in the build ID.
-    inputs = {KERNEL_LINK, LOADER_LINK, "scripts/build_aarch64.py", "scripts/build_uefi.py",
+    inputs = {KERNEL_LINK, LOADER_LINK, "VERSION", "scripts/release_version.py",
+              "scripts/build_aarch64.py", "scripts/build_uefi.py",
               "scripts/elf_to_efi.py", "scripts/run_aarch64.py"}
     inputs.update({"scripts/aarch64_users.py", *users.SDK_FILES.values(),
                    *users.headers().values()})
@@ -117,6 +119,7 @@ def build(output: Path, trusted_virtio: bool = False, platform: str = "virt") ->
     tools = {"clang": tool_identity([clang]), "ld": tool_identity(ld),
              "ar": tool_identity([ar]), "objcopy": tool_identity([objcopy])}
     sources = input_hashes(clang, platform)
+    version = read_release_version(ROOT / "VERSION")
     identity = {"arch": "aarch64", "platform": platform, "firmware": "uefi",
                 "stage": "native", "trusted_virtio": trusted_virtio, "tools": tools, "sources": sources}
     build_id = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:16]
@@ -125,6 +128,7 @@ def build(output: Path, trusted_virtio: bool = False, platform: str = "virt") ->
     with tempfile.TemporaryDirectory(prefix="arm_", dir=output) as folder:
         scratch = Path(folder)
         (scratch / "build_info.hpp").write_text(
+            f'#define XOS_RELEASE_VERSION "{version}"\n'
             f'#define XOS_BUILD_ID "{build_id}"\n#define XOS_CAPACITY_PROBE 0\n#define XOS_COW_SELF_CHECK 1\n'
             f'#define XOS_HOST_AGENT {int(platform == "apple_vz")}\n'
             f'#define XOS_BLOCK_VIRTIO_INSTANCE {17 if trusted_virtio and platform == "virt" else 0}u\n', encoding="ascii")
@@ -169,7 +173,7 @@ def build(output: Path, trusted_virtio: bool = False, platform: str = "virt") ->
         files = (kernel, loader, efi, esp, *sorted(scratch.glob("user_*.elf")))
         artifacts = {p.relative_to(scratch).as_posix(): {"bytes": p.stat().st_size, "sha256": sha256(p)} for p in (*files, sdk / "manifest.json")}
         manifest = scratch / "manifest.json"
-        manifest.write_text(json.dumps(dict(identity, build_id=build_id, commands=commands,
+        manifest.write_text(json.dumps(dict(identity, version=version, build_id=build_id, commands=commands,
                                             artifacts=artifacts, user_images=user_images), indent=2, sort_keys=True) + "\n")
         previous = output / "sdk"
         if previous.exists() or previous.is_symlink():

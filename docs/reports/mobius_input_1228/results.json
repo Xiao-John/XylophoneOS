@@ -1,0 +1,389 @@
+{
+  "checked_frames": [
+    "desktop",
+    "preedit",
+    "sentence",
+    "second_page",
+    "path",
+    "reopened",
+    "demo",
+    "quick_preedit",
+    "quick_commit",
+    "source_exited",
+    "saved"
+  ],
+  "earlier_run": {
+    "application_git_tree": "9457881a2d3466275090d4fa9b4a7c6f080f25ff",
+    "outcome": "rejected: missing Han fallback, stale modified status and unwanted focus-change commit",
+    "path_suffix_ink": 0,
+    "reopened_body_ink": [
+      76,
+      83,
+      92,
+      0,
+      0
+    ]
+  },
+  "guest": {
+    "after_logout": [
+      122665,
+      4,
+      2
+    ],
+    "after_services": [
+      129428,
+      2,
+      0
+    ],
+    "apps": [
+      {
+        "generation": 1,
+        "id": "xos.notes",
+        "pid": 14
+      },
+      {
+        "generation": 1,
+        "id": "friends.qt_demo",
+        "pid": 15
+      }
+    ],
+    "baseline": [
+      129428,
+      2,
+      0
+    ],
+    "cpus": 1,
+    "driver_sha256": {
+      "boot_smoke.py": "c239ec09e717c33445f7c67c21251309a3e4841972dd0162714848de1dec10bb",
+      "desktop_product_packages.py": "a13dd3f921858bbc70fead52e5657fa1a0f294c94fb033fc1d79aad0cbaf6c41",
+      "graphics_guest.py": "649488fdd9812b2afbb0286648a637369768b40de5d265720adbc21e21223db2",
+      "mobius_build_receipt.py": "ededce73713be809e730ae67515bc490718dca1ccfdf6e0126bf7dd942661d61",
+      "mobius_guest_frames.py": "790fd7cf92797dbd2e9a29f0d11395566c4d472b5e38997672d791051e0b5847",
+      "mobius_input_guest.py": "c67ba120d9021021a77da2cf093b29aeca5b767d3e7a5443443123ef2e24c0d8",
+      "mobius_mu1_product_disk.py": "c1cbf7f20dad8fff0fe6d7a5dd6a036d8ad28b7aaba91d91f83d9e35b27466c5",
+      "mobius_mu1_qt_guest.py": "e1df7844e5fee4d40c3ce04060e6811e6cbe6bcecfdd7ee304e0521c09bd321a",
+      "mobius_mu2_qt_guest.py": "43748660b4ab85b5cfb8d2b3ed3bda877b0be08f609f7fd9247ad86f8fd86abb",
+      "process_smoke.py": "3baba24476625671e6b82b87272eb5dceed0f7bb53ea62b99b0d9ae980efd093",
+      "run_qemu.py": "1a63f6b0801cc79fb735b2fa153f664940a745cf6ae7f5e3679c7c6df634d88e",
+      "task_smoke.py": "3c2721eb254772b9197f6f7546ea57cd77f77fbcc20a633e84083f856ca64808",
+      "xypm_format.py": "ff357fdbce0150297904e54a0bd40cec44d057b8bc8b3a3230a4881aa8afcb12",
+      "xypm_image.py": "0bf5bc7a724c6e79058450e86250c02438f9c58bc41bdac60f4568989789402c"
+    },
+    "installed": {
+      "controller_pins": {
+        "demo": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731",
+        "desktop": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+        "notes": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a"
+      },
+      "elfs": {
+        "/usr/bin/mobius-session.elf": "824648cc521dd900b55ecc05d10e307fdc22c310d160520ddc716e49d7310854",
+        "/usr/bin/mobius.elf": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+        "/usr/bin/notes.elf": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a",
+        "/usr/bin/qt_demo.elf": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731"
+      },
+      "inventory": {
+        "files": 157
+      },
+      "packages": {
+        "friends.qt_demo": "3213871802675520d786b72cea3b1a474cadc89c40c861b2a803a92a3059c53d",
+        "xos.mobius": "456db5cdb05e229af6e616c5e7864aa3a97bbba8ba4e7e688ef087ba9e3d3745",
+        "xos.notes": "ab7d3c375d66f0ffd1766324b547709485b108bf434c47156ccfe6c7e5bf0d97"
+      },
+      "widgets_kit_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+    },
+    "panels": {
+      "path": {
+        "caret": [
+          242,
+          58,
+          10,
+          15
+        ],
+        "choices": 47,
+        "owner": [
+          114,
+          20,
+          674,
+          480
+        ],
+        "page": 1,
+        "panel": [
+          242,
+          76,
+          430,
+          59
+        ]
+      },
+      "preedit": {
+        "caret": [
+          286,
+          148,
+          2,
+          19
+        ],
+        "choices": 62,
+        "owner": [
+          114,
+          20,
+          674,
+          480
+        ],
+        "page": 1,
+        "panel": [
+          244,
+          170,
+          430,
+          59
+        ]
+      },
+      "quick_preedit": {
+        "caret": [
+          18,
+          68,
+          10,
+          19
+        ],
+        "choices": 100,
+        "owner": [
+          408,
+          174,
+          360,
+          320
+        ],
+        "page": 1,
+        "panel": [
+          0,
+          90,
+          360,
+          59
+        ]
+      },
+      "second_page": {
+        "caret": [
+          350,
+          148,
+          2,
+          32
+        ],
+        "choices": 61,
+        "owner": [
+          114,
+          20,
+          674,
+          480
+        ],
+        "page": 2,
+        "panel": [
+          244,
+          183,
+          430,
+          59
+        ]
+      },
+      "sentence": {
+        "caret": [
+          327,
+          148,
+          2,
+          19
+        ],
+        "choices": 63,
+        "owner": [
+          114,
+          20,
+          674,
+          480
+        ],
+        "page": 1,
+        "panel": [
+          244,
+          170,
+          430,
+          59
+        ]
+      }
+    },
+    "path": "/中文.txt",
+    "profile_sha256": "48a1366917b9f7d931d65ed6579921abb5495c253d7857bb6817866e87bc9d4c",
+    "qemu": "QEMU emulator version 11.1.2",
+    "reopened_pixels": {
+      "body_ink": [
+        103,
+        108,
+        132,
+        146,
+        127
+      ],
+      "distinct_first_five": 5,
+      "path_suffix_ink": 16
+    },
+    "saved_pixels": {
+      "body_ink": [
+        103,
+        108,
+        132,
+        146,
+        127,
+        132,
+        146
+      ],
+      "distinct_first_five": 5,
+      "path_suffix_ink": 16
+    },
+    "saved_sha256": "6d9cfdad88aafeda402196454c87f94a1e0a7870a09ebb7304366f59520a99fc",
+    "serial_sha256": "3809a2c9e2a8697f3a0f2eab4762a19302bfce028c4d73bbefeebc744e4b2956",
+    "source_disk_sha256": "da4af0f6746222f435b993591815477aa71f4f28b2130853d4e94cf4ae4af129",
+    "status": "passed",
+    "system_build_id": "ee6a216738edaae9",
+    "text": "你好世界妮世界",
+    "with_graphics": [
+      122665,
+      4,
+      2
+    ]
+  },
+  "host": {
+    "bindings": 40,
+    "checks": [
+      "font resource and renamed family",
+      "Chinese glyph indices and nonempty raster",
+      "prepared character list",
+      "direct glyph coverage of dictionary, full GB 2312, ASCII and punctuation",
+      "Qt FreeType metadata advertises simplified Chinese",
+      "mixed-script Qt layout selects five Han fallback glyphs",
+      "runtime notices",
+      "active plain text editor",
+      "Latin mode at startup",
+      "candidate child retains focus",
+      "preedit leaves document and modification flag intact",
+      "candidate bar near caret and inside owner",
+      "capture preedit",
+      "Escape cancels composition before application shortcut",
+      "idle Escape reaches application",
+      "pointer outside candidates cancels composition",
+      "erase last letter cancels composition",
+      "sentence conversion commits once",
+      "single undo for one composition",
+      "partial candidate retains remaining syllable",
+      "remaining syllable and prefix committed together",
+      "cancel leaves selected text untouched",
+      "selected text replaced only on commit",
+      "apostrophe separates two syllables",
+      "select alternate word with arrow and space",
+      "page two second candidate",
+      "mouse selection after paging back",
+      "editing then explicit Qt commit",
+      "literal input when no candidate exists",
+      "32-key bound on vowels",
+      "32-key bound on initials",
+      "save shortcut cancels unfinished text",
+      "focus change clears pending text",
+      "line editor composition",
+      "line editor commit",
+      "line selection survives reset",
+      "password stays direct",
+      "sensitive field stays direct",
+      "prediction opt-out stays direct",
+      "read-only field has no candidates",
+      "narrow lower-right candidate placement after resize",
+      "return to Latin mode",
+      "held toggle changes language once",
+      "transient editor composition",
+      "destroyed focus releases pending composition",
+      "hide cancels composition without commit",
+      "Mobius PinyinIME host"
+    ],
+    "coverage": 17266,
+    "dictionary_sha256": "6bf0bbde4e3134cce38d08524a9f4dc1af40435243c8e36b38eb68d1e14462b2",
+    "gb2312_double_byte": 7445,
+    "prepared_manifest_sha256": "c3d0fecc0e8cb50ffe24bceb67c692e345a12e5995f509226c04d0fed9ae04bc",
+    "qt": "6.12.0",
+    "rejected_inputs": [
+      "changed dictionary",
+      "changed font",
+      "changed decoder",
+      "changed header",
+      "changed notice",
+      "missing notice",
+      "extra file",
+      "linked font",
+      "linked manifest",
+      "rewritten inventory with changed dictionary",
+      "staging nested in input"
+    ],
+    "sources": {
+      "src/ports/qt6/input_method/.gitattributes": "277e7c61173e786e4f1f15f61f45ca3d505465c94daca197a56f08bcabe2ae95",
+      "src/ports/qt6/input_method/candidate_bar.hpp": "cd7f68f230bc951c6418d9cdbc88624b47188e464eb1dfbb326d39a1c2924fdf",
+      "src/ports/qt6/input_method/licenses/noto_sans_sc_ofl.txt": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+      "src/ports/qt6/input_method/licenses/pinyinime_notice.txt": "554aa1a1047c04056ad6206ce942a43f11c2b2daa0c01cb029f2b165072342d8",
+      "src/ports/qt6/input_method/patches/bounded_search.patch": "f6a4658dca94530aafd4c8b7466093e4167a0313aa6458ff65190ddc9ebbd031",
+      "src/ports/qt6/input_method/patches/resource_only.patch": "2d153dd479e4e4b2dbc4e1f875c58a329b611bd3bba2a040ce9578f30a211233",
+      "src/ports/qt6/input_method/pinyin.cmake": "59a9b9668b9a78a22786fbc056f681f8160a0d11bdb1b51928512c31977ec5e3",
+      "src/ports/qt6/input_method/pinyin_context.cpp": "463aa827fdd73976d9a016dc38af2a4f572d830b551cb40ad741eec4a1063610",
+      "src/ports/qt6/input_method/pinyin_context.hpp": "8cf3fc466d67f2ec6ad17a5ae7e1b0c641f1d6671f40500f4099450550a4cfc8",
+      "src/ports/qt6/input_method/prepare_inputs.py": "34a31d3e1ee1e0541ae38232cd8d64519eebb147f949a4086821897c90930f5b",
+      "src/ports/qt6/input_method/source_lock.json": "4b3263daf354f11c8b19860724345ef1418d7afc6a3814a6fec9fd1618c6a242",
+      "tests/fixtures/mobius_input/CMakeLists.txt": "b319228d59e5c3bff33653ce547792dd232b5ed7d768fd14e216f4dc208910a0",
+      "tests/fixtures/mobius_input/input_host.cpp": "5f82756693a058d9c786f266d4a1c9f3639fd5d5f3763a71355c2af427925554",
+      "tests/mobius_input_host.py": "f266255263a3c8e71b00f171c11b7bb3851071065ddac96c3dbb0e4f4e7e2aa0"
+    },
+    "typeface_sha256": "bfa7b9799a42d03cca713cacfc5c9965d97eb9f6d4737956c6c3347a7610784c"
+  },
+  "host_runs": [
+    "ordinary",
+    "ASan and UBSan, detect_leaks=0"
+  ],
+  "machine": {
+    "accelerator": "tcg",
+    "cpu": "qemu64,+rdrand",
+    "disk": "IDE FAT32",
+    "display": "800x600 VGA",
+    "memory_mib": 512,
+    "qt": "6.8.3",
+    "type": "pc-i440fx-10.0"
+  },
+  "original_reports": {
+    "guest_sha256": "f81b818f792a78b76eaca741fb12caf55da9f15afbaf4f60216471becd3e42a3",
+    "instrumented_sha256": "f955f4b21786a7ab7abe9ed69cca0969a88933cbdcb80ef60c91560d11b264fa",
+    "ordinary_sha256": "1f255d83ba8217f0d6b40632a4ab59c080fc7e32dbbcf88c75ff3043b99c126f"
+  },
+  "scope": "Installed Notes and Quick note, x86-64 resident desktop, MU5 system and independently built PinyinIME applications",
+  "verified_inputs": {
+    "application_git_tree": "e84e1fece3f7b8a60f2671eafff4ae0d9d2deb1c",
+    "products": {
+      "mobius": {
+        "bindings": 429,
+        "elf_sha256": "006d89ad59eb9f1421345ace6422bb84813092dac3fd98a00cab357556b57f3c",
+        "receipt_sha256": "5c1ce7f176af067e13690d9033c8add364e3e5fac5bc90e9809bac8325318fee",
+        "source_count": 246
+      },
+      "mobius_session": {
+        "bindings": 429,
+        "elf_sha256": "824648cc521dd900b55ecc05d10e307fdc22c310d160520ddc716e49d7310854",
+        "receipt_sha256": "95e302a634155a05c7c983cdea590a8e9c001c31782dae86e04ede67f9376561",
+        "source_count": 246
+      },
+      "notes": {
+        "bindings": 429,
+        "elf_sha256": "66170ee1652450f6eb6044378e9346e06c88a964cded8140029d673d883d796a",
+        "receipt_sha256": "dfe03c55cf0855705506b0524f57f1bb68f1ff25ede08135288765a8fb5186cb",
+        "source_count": 246
+      },
+      "qt_demo": {
+        "bindings": 429,
+        "elf_sha256": "460897011bac5bb664b4a59ce69b9f68d3b00110b0a567d5ebd1e67eaf13d731",
+        "receipt_sha256": "9ac88136dc8deea5599585c5bdbd30874a032eaebf8a1e585c4ae6d7c735e609",
+        "source_count": 246
+      }
+    },
+    "sdk_manifest_sha256": "9bd27efae657fa4bbc38fff4602f26f82e53f664c09a5363d6084f50efcc64b1",
+    "sdk_tree_sha256": "add229a6d7e26fc1bae418c904ad8a2edfc5eb11decc40f02875a9635eb0572e",
+    "system": {
+      "inputs": 3294,
+      "iso_sha256": "c55b32d5d6e918b68aa4b73701d4defc8d5005e9d75df8218b401b794a79bc9b",
+      "manifest_sha256": "b17cc2f07a7aef141b6d449291c73cc8dfac5bd5280ac2e89b6c0b17e62eaf4c",
+      "source_sha256": "ee6a216738edaae910a850d2e6552b122bfe9ed0efc7f6d941273e8bfa923bb3"
+    },
+    "widgets_kit_manifest_sha256": "3297816e09fa0147d3e40be86d7861803d2bfd5c7bb48e4dd326a2185f9a5343"
+  }
+}

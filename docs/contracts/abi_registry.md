@@ -797,7 +797,7 @@ op8/9 增加本绑定共享视图。见[共享页契约](mwh_shared_pages.md)。
 `reserved:u64=0`。调用方须先核验整个回执。
 
 op1 flags=2 `bind_process_child` 与 length=0 用于同一 controller 为同一 broker
-预留空白子目标，只允许经确认后由 op36 启动。op36 `process_clone` 以父 binding
+预留空白子目标，确认后仅允许由 op36 或经过 v11 协商的 op41 启动。op36 `process_clone` 以父 binding
 及已交付的 syscall token、value=子 binding 分批复制单主上下文的私有页与现场。
 返回 -8 表示需用原 token 继续，成功返回子原生 PID 并保留父 token，子返回值为
 零。发布时转移真实亲子及完成记录归属，遵守同一预算并拒绝原生特权继承。
@@ -823,4 +823,19 @@ binding 与 token，value 为同一控制者、同一 broker 和同一预算下�
 原子替换用户映像、入口现场和映像代次，保持 PID、TID、亲子、完成槽与原绑定。
 成功消费 token 并释放暂存对象，失败保持旧映像与 token，遵守原撤销和超时规则。
 ELF、参数、描述符及信号策略由用户态实现。回滚先关闭新消费者再更换 SDK 和内核。
-op40 以上未分配。
+
+## F13-D4 受控进程页视图（预留）
+
+x86-64 sys128 沿用 request96 和已有操作，op40 `query_process_views` 返回
+独立 v11/240 字节回执，第二参数为 16 字节对齐的输出。v10 之后追加 feature
+bit12、`view_batch_pages:u32=16`、`stack_alignment:u32=16` 和
+`reserved:u64=0`。完整核验成功后才可启用。
+
+op41 `process_view` 沿用 op36 的身份、单主上下文、同预算及亲子发布规则。
+binding、token 指向已交付的父系统调用，value 为同一控制者及代理的已确认
+空白子绑定，address 为 16 字节对齐的子栈顶，入栈区须在可写用户映射内。
+每批最多 16 页，保持原页权限并分别持有页引用。多批继续须保持操作、父子
+身份、栈地址和 token 一致。未完成返回 −8，发布成功返回子 PID，子从新栈
+返回零，父 token 留给代理。权限、页面引用、预算、失败与撤销回收由内核管理。
+父进程用户态何时继续执行、文件动作及出错处理由代理决定。旧版回执及 op36
+私有复制语义保持。回滚先停用该消费者，再替换 SDK 和内核。op42 以上未分配。
